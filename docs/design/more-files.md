@@ -6,7 +6,7 @@ OBJ models, Blender's own files, SketchUp, CSV tables, and files dropped on the 
 
 | Who | Models | Units and way up | Tables |
 | --- | --- | --- | --- |
-| HPL3 | DAE, and FBX, which its wiki calls [more likely to crash](https://wiki.frictionalgames.com/page/Blender) | The wiki says to [change the `up_axis` tag in the DAE by hand](https://wiki.frictionalgames.com/page/Blender). Its page for HPL1 wants metres; nothing was found for HPL3 | None found in one search and in our notes on The Bunker. |
+| HPL3 | DAE, and FBX, which its wiki calls [more likely to crash](https://wiki.frictionalgames.com/page/Blender) | The wiki says to [change the `up_axis` tag in the DAE by hand](https://wiki.frictionalgames.com/page/Blender). Its page for HPL1 wants metres; nothing was found for HPL3 | None found in one search. |
 | Unreal | Copies the file into the project and asks a few questions | Part of those questions, kept with the asset | [Data tables](https://docs.unrealengine.com/4.26/InteractiveExperiences/DataDriven): the first column names the row, and a struct made first gives each column its type |
 
 Taken: Unreal's copy into the project and its rows by name. Not taken: the questions at each import, since a usual reading fits most files and can be corrected after; and the struct, because a cell shows by itself whether it is a number.
@@ -17,14 +17,14 @@ Taken: Unreal's copy into the project and its rows by name. Not taken: the quest
 - Dropped on the 3D view, models are placed too. Each placing is one step that Undo takes away.
 - A name that is there asks: *Replace*, *Keep Both* or *Cancel*. A model with other files goes into a folder of its own when both are kept, so its links still fit.
 - *File > Take Back Dropped Files* removes the last drop and puts back what it replaced, from `work/editor/replaced`. A file that changed since is left.
-- Copying runs beside the editor. A stop in the middle leaves no half file. The limit is 1 GB a file.
+- Copying runs beside the editor. A stop in the middle leaves no half file. Limit: 1 GB a file.
 - `winit` tells no mouse position while files are dragged on Windows. The editor waits 0.4 s for the mouse to move after the drop; without that, the files only go into the folder.
 
 ## OBJ
 
 `crates/tickora-render/src/import/obj.rs`, our own. `tobj` and `obj-rs` were known by name and not compared, because a new crate needs Felipe's answer.
 
-- Read: groups, MTL materials, painted corners, negative numbers, polygons with inner corners (cut by ears, with a limit on the work), smoothing groups, all line ends, a comma as decimal point.
+- Read: groups, MTL materials, painted corners, negative numbers, polygons with inner corners (cut by ears), smoothing groups, all line ends, a comma as decimal point.
 - `UBX_`, `UCX_` and the other names for collision work as in glTF.
 - The usual reading is one metre a step with Y up, as Blender writes it. A comment such as `# File units = inches` is followed. A model over 100 m or under 1 cm is told in the warnings.
 - Not drawn, and told: glass, pictures of roughness, curves, lines.
@@ -68,7 +68,7 @@ let cost = cell("prices", "lamp", "cost");
 - No floats: numbers are hundredths, as everywhere in the simulation. `007` stays text.
 - A mistake is told with its line and only that row is left out. A table that cannot be read at all leaves a running game as it was.
 - A change is read while the game plays in the editor.
-- Double-click a table to see it. An agent has `tickora_read_table` and `tickora_write_table`.
+- A double-click shows it. An agent has `tickora_read_table` and `tickora_write_table`.
 - Tables are not in the hash of the state, but belong to what a recording was made with, only in projects that have some.
 - Limits: 4,096 rows, 64 columns, 256 tables.
 
