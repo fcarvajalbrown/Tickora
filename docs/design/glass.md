@@ -1,6 +1,6 @@
 # Glass
 
-Panes, bottles, lamp glasses and dirty windows: a material with `"drawn": "glass"` shows what is behind it. The first plan is in [surfaces.md](surfaces.md) ("Glass"); this page is what was built.
+Panes, bottles, lamp glasses and dirty windows: a material with `"drawn": "glass"` shows what is behind it.
 
 ## What the others do
 
@@ -47,22 +47,19 @@ A model's own material is glass when glTF calls it `BLEND` and something shows t
 4. **Giving.** Added on top: dirt lit by every lamp from both sides, half as strong from behind; glints; the light of the room mirrored, strongest at a flat angle; and its fog.
 5. With `bend`, both are one draw that reads a copy of the part of the picture behind it.
 
-Fog is exact: a clean pane in fog changes nothing but its tint.
-
-**Light goes through.** Glass throws no shadow, does not hide what is behind it from the renderer, and does not stop baked light. It does not tint light that passes.
+**Light goes through.** Glass throws no shadow, does not hide what is behind it from the renderer, and does not stop baked light. It does not tint light that passes. A lamp before a flat pane shows as a glare, which `shine` lowers.
 
 ## What it stops
 
-Glass is a look. Walking, grabbing and hearing follow the mesh or shape as always. Whether creatures see through is `collision_profile` on the object: `see_through` stops bodies and lets sight and sound pass, for players' eyes and creatures alike. A pane left at `block_all` is looked through by the player and not by creatures. See `notes/overnight-decisions.md`.
+Glass is a look. Walking, grabbing and hearing follow the mesh or shape as always. Whether creatures see through is `collision_profile` on the object: `see_through` stops bodies and lets sight and sound pass, for players' eyes and creatures alike. Left at `block_all`, only the player looks through.
 
 ## Limits
 
 - 64 pieces in a picture; the farthest are left out.
 - Two pieces that cut through each other, or one mesh part that folds before itself, are drawn in a wrong order somewhere. Panes of one window belong in parts of their own.
-- What is mirrored is the soft light of the room, not the room. A bottle beside a real one lacks that most.
+- What is mirrored is the soft light of the room, not the room. Beside a real bottle that is what lacks most, then the darker edge and the thick foot.
 - Haze of a beam before a pane is dimmed with what is behind it.
 - Stains on glass lie behind its tint.
-- The debug views Triangles and Culling paint it solid.
 
 ## Cost
 
