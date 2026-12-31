@@ -63,7 +63,7 @@ impl Cutter {
 
     pub fn cut(&mut self, points: &[[f32; 3]]) -> Vec<[usize; 3]> {
         let count = points.len();
-        if count < 4 || count > MOST_CLIPPED {
+        if !(4..=MOST_CLIPPED).contains(&count) {
             return fan(count);
         }
         let flat = flattened(points);

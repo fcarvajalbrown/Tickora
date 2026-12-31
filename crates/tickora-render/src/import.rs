@@ -1,5 +1,6 @@
 mod check;
 mod collision;
+mod links;
 mod moving;
 mod mtl;
 mod obj;
@@ -22,6 +23,7 @@ use percent_encoding::percent_decode_str;
 use serde_json::Value;
 
 pub use collision::{CollisionKind, CollisionPiece};
+pub use links::links_of;
 pub use obj::MOST_BYTES as MOST_OBJ_BYTES;
 pub use reading::{LARGEST_UNIT_CM, Reading, SMALLEST_UNIT_CM, Up};
 

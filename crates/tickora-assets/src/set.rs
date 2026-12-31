@@ -81,6 +81,7 @@ pub struct AssetSet {
     pub faults: Vec<AssetError>,
     pub dropped: Vec<AssetError>,
     pub dressings: Dressings,
+    pub readings: BTreeMap<String, Reading>,
 }
 
 impl AssetSet {
@@ -835,7 +836,10 @@ impl Loader<'_> {
         let file = known(READINGS_FILE)?;
         let read = self.text_of(&file, |bytes| readings_in(&json::parse(&file, bytes)?));
         match read {
-            Ok(readings) => self.readings = readings,
+            Ok(readings) => {
+                self.set.readings.clone_from(&readings);
+                self.readings = readings;
+            }
             Err(error) if error.problem == Problem::Missing => {}
             Err(error) => self.fault(error)?,
         }
