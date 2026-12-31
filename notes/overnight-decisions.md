@@ -1761,3 +1761,22 @@ On `overnight/creature-views`, `docs/design/creature-minds.md`. "Amnesia" is the
 | The agent's server looks at every tick it steps | a. Always, so the first reading knows the past (recommended: the cost is measured by `starter/tests/minds.rs`). b. Only after the first reading | a | No agents | `step` in `game.rs` of `tickora-mcp` |
 | May an agent look into the game a person plays in the open editor | a. Not yet: it plays its own (recommended for now: it needs a new message between them). b. A reading through `tickora_play` | a | No agents | Nothing to undo |
 | The mine | a. It does not tell yet (recommended: its creatures are its own code, and the game waits at its step 5). b. The same two functions for its three creatures | a | Not applicable | Nothing to undo |
+
+## State machines drawn as a graph (open, for Felipe)
+
+On `overnight/state-machines`, `docs/design/state-machines.md`. "Amnesia" is the public source of HPL2: `LuxEnemyMover.cpp` and `LuxEnemy.cpp`.
+
+**A question by itself, about the format:** the graph file `tickora-graph 0` got two new kinds of box, `play` (a state) and `blend` (the time of a change). ADR 0009 and 0020 say what the file is, and not which boxes it has, so no record was changed.
+
+| Question | Options | Taken, and why | Amnesia | Undo |
+| --- | --- | --- | --- | --- |
+| How a state machine is written | a. As a function of the graph file, with the two new boxes; questions are the boxes that were there (recommended: one file, one panel, one undo, and an older version keeps the boxes). b. A section `machines` in the same file, with arrows that carry their rule and blend, drawn as Unreal does: fewer boxes for a big machine, but a second kind of drawing and editing. c. A file of its own | a | No file: C++ | `Step::Play` and `Step::Blend` in `graph.rs` of `tickora-project`, and `machine.rs` of `tickora-script` |
+
+| Question | Options | Taken, and why | Amnesia | Undo |
+| --- | --- | --- | --- | --- |
+| Is the state part of the hash and the saves | a. No (recommended: it only chooses the look, and older games keep their hashes). b. Yes: a loaded game shows the same moment of the same animation, but every change of a look changes hashes | a | Saves the name of the animation | `acting` in `Told` of `stages.rs` |
+| What *speed* and *animation ended* are | a. Questions only inside a machine (recommended: a script could else read a value that is not hashed). b. Readings of every creature, hashed | a | The speed is read from the body | `machine.rs` of `tickora-script` |
+| What a machine on an animated mesh does with the mesh's own three animations | a. They go on unseen, with their events (recommended: scripts that wait for them keep working). b. They stop | a | Not applicable | `in_its_state` in `acting.rs` |
+| How the feet keep to the ground | a. A switch *in step* on each state (recommended: standing and one-time animations go by time). b. By the speed of the animation alone | a | Speed follows the body, and walk and run keep the same foot | `by_steps` |
+| Numbers of the starter's walker | a. Runs from 320 cm/s, walks again below 280, blends of 0.3, 0.5 and 0.7 s (recommended: between its search and hunt speeds, and near Amnesia's blends). b. Others by eye | a | 0.5 and 0.7 s | `state_room.graph.json` |
+| A new question `is_searching` of every creature | a. Also for scripts and graphs (recommended: it is hashed already). b. Only inside a machine | a | Scripts cannot ask | `engine_kinds.rs` |
