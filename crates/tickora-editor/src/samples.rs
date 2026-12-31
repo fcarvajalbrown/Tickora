@@ -10,6 +10,8 @@ const BEHIND: [u8; 4] = [62, 62, 66, 255];
 const BAR_WIDE: f32 = 0.4;
 const BAR_HIGH: f32 = 6.0;
 const BARS_ASIDE: i32 = 2;
+const BEFORE_A_MIRROR: f64 = 9.0;
+const BESIDE_A_MIRROR: f64 = -7.5;
 const BAR_COLOR: [f32; 4] = [0.5, 0.36, 0.2, 1.0];
 const HALF_SIDE_CM: f32 = 50.0;
 const AROUND: usize = 48;
@@ -158,20 +160,24 @@ fn bar() -> Mesh {
     })
 }
 
-pub(crate) fn stand_bars_behind_glass(scene: &mut Scene3, turn: Rotator, radius: f64) {
+pub(crate) fn stand_bars_for_glass(scene: &mut Scene3, turn: Rotator, radius: f64) {
     static BAR: LazyLock<Arc<Mesh>> = LazyLock::new(|| Arc::new(bar()));
     let parts = scene.instances.iter().flat_map(|it| &it.mesh.primitives);
     let mut drawn = parts.map(|part| scene.material(&part.material).drawn);
-    if !drawn.any(|drawn| drawn == Drawn::Glass) {
+    let Some((ahead, beside)) = drawn.find_map(|drawn| match drawn {
+        Drawn::Glass => Some((2.0, 0.0)),
+        Drawn::Mirror => Some((-BEFORE_A_MIRROR, BESIDE_A_MIRROR)),
+        Drawn::Solid | Drawn::CutOut | Drawn::Layers => None,
+    }) else {
         return;
-    }
+    };
     let [forward, right, _] = turn.axes();
     for place in -BARS_ASIDE..=BARS_ASIDE {
-        let aside = f64::from(place) * 2.0 * f64::from(BAR_WIDE) * radius;
-        let at = [0, 1, 2].map(|axis| forward[axis] * radius * 2.0 + right[axis] * aside);
+        let aside = (f64::from(place) * 2.0 * f64::from(BAR_WIDE) + beside) * radius;
+        let at = [0, 1, 2].map(|axis| forward[axis] * radius * ahead + right[axis] * aside);
         let mut bar = MeshInstance::new(BAR.clone(), at);
         bar.rotation = turn;
-        bar.scale = radius;
+        bar.scale = radius * ahead.signum();
         bar.color = Some(BAR_COLOR);
         scene.instances.push(bar);
     }
@@ -183,7 +189,7 @@ mod tests {
     use tickora_render::Material;
 
     #[test]
-    fn bars_stand_behind_glass_and_behind_nothing_else() {
+    fn bars_stand_behind_glass_and_before_a_mirror_and_nowhere_else() {
         let turn = Rotator::default();
         let camera = PerspectiveCamera::new([-300.0, 0.0, 0.0], turn, 40.0).unwrap();
         let count = |material: Material| {
@@ -191,11 +197,12 @@ mod tests {
             let ball = Sample::Ball.wearing(&AssetSet::default(), "thing");
             scene.instances = vec![MeshInstance::new(ball, [0.0; 3])];
             scene.materials.insert("thing".to_string(), material);
-            stand_bars_behind_glass(&mut scene, turn, RADIUS_CM);
+            stand_bars_for_glass(&mut scene, turn, RADIUS_CM);
             scene.instances.len()
         };
         assert_eq!(count(Material::MATTE), 1);
         assert_eq!(count(Material::glass(0.9)), 6);
+        assert_eq!(count(Material::mirror(0.9)), 6);
     }
 
     #[test]
