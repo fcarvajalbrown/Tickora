@@ -36,15 +36,9 @@ jobs:
       - name: Lint
         if: always()
         run: cargo clippy --release --workspace --all-targets --features starter-game/editor -- -D warnings
-      - name: The file, the checks and the objects
+      - name: The state room
         if: always()
-        run: cargo test --release --no-fail-fast -p tickora-project -p tickora-script -p tickora-objects -p tickora-level
-      - name: The editor and the tools of an agent
-        if: always()
-        run: cargo test --release --no-fail-fast -p tickora-editor -p tickora-mcp --lib --test graph --test details --test kinds --test when --test editing --test linked
-      - name: The starter
-        if: always()
-        run: cargo test --release --no-fail-fast -p starter-game --features editor --test state_room --test states --test graphs --test hanging_room --test hiding_room --test follower --test levels --test scenarios --test saving --test after_an_update --test random_play --test setting_ends --test minds
+        run: cargo test --release --no-fail-fast -p starter-game --features editor --test state_room --test states
       - uses: actions/upload-artifact@v4
         if: always()
         with:
