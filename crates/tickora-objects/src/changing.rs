@@ -67,6 +67,20 @@ pub(crate) fn acts_at_once(kind: &str, setting: &str) -> bool {
             "amount", "delay", "dullness", "fade", "priority", "ring", "size",
         ],
         "exit" => &["ending", "leave_by", "locked_text", "prompt", "size"],
+        "hiding_spot" => &[
+            "breath",
+            "eyes",
+            "lets_out",
+            "looked_into",
+            "looked_into_within",
+            "looks_around",
+            "looks_up",
+            "loudness",
+            "prompt",
+            "seen_within",
+            "size",
+        ],
+        "path_node" => &["next", "waits"],
         "key" => &["label", "loudness", "used_up"],
         "loose_thing" => &["can_be_held", "loudness"],
         "note" => &["stays", "text", "title"],
@@ -87,6 +101,8 @@ pub(crate) fn acts_at_once(kind: &str, setting: &str) -> bool {
             "gives_up_after",
             "hears_to",
             "hunt_speed",
+            "keeps_to_path",
+            "path",
             "prowl_speed",
             "search_speed",
             "sees_dark_to",
@@ -113,8 +129,10 @@ pub(crate) fn moves_at_once(kind: &str) -> bool {
             | "checkpoint"
             | "echo_zone"
             | "exit"
+            | "hiding_spot"
             | "ladder"
             | "ledge"
+            | "path_node"
             | "sound"
             | "trigger"
     )

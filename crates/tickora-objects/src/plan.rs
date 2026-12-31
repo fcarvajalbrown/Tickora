@@ -10,7 +10,10 @@ use tickora_core::limits::{SURE_LOOSE_SIDE_CM, THINNEST_LOOSE_PART_CM};
 use tickora_core::noise::Location;
 use tickora_core::save::SaveError;
 use tickora_physics::PhysicsWorld;
-use tickora_project::{ANIMATED_MESH, Hundredths, Kind, Line, Object, ObjectId, Type, Value};
+use tickora_project::{
+    ANIMATED_MESH, HIDING_SPOT, Hundredths, Kind, Line, NO_GO_AREA, Object, ObjectId, PATH_NODE,
+    Type, Value,
+};
 use tickora_script::{Kept, Thing};
 
 use crate::animation::{AnimatedPlan, AnimationState};
@@ -21,14 +24,17 @@ use crate::creature::{CreaturePlan, CreatureState, HunterState};
 use crate::door::{DoorPlan, DoorState};
 use crate::events::hash_text;
 use crate::exit::{ExitPlan, ExitState};
+use crate::hiding::{SeekerState, SpotPlan, has_spots};
 use crate::hung::{HungPlan, HungState};
 use crate::item::{ItemPlan, ItemState};
 use crate::key::{KeyPlan, KeyState};
 use crate::lamp::{LampPlan, LampState};
 use crate::lift::{LiftPlan, LiftState};
 use crate::loose::{LoosePlan, LooseState};
+use crate::no_go::NoGoPlan;
 use crate::note::{NotePlan, NoteState};
 use crate::oil::{OilPlan, OilState};
+use crate::rounds::{NodePlan, RoundState, has_nodes};
 use crate::saving::{CheckpointPlan, CheckpointState, SavePlacePlan, SavePlaceState};
 use crate::sound::{SoundPlan, SoundState};
 use crate::stages::Setup;
@@ -77,6 +83,9 @@ pub(crate) enum Body {
     Climb(ClimbPlan),
     Crank(Box<CrankPlan>),
     Lift(Box<LiftPlan>),
+    Spot(Box<SpotPlan>),
+    NoGo(NoGoPlan),
+    Node(NodePlan),
     Other,
 }
 
@@ -211,6 +220,9 @@ impl Row {
             "lever" => Body::Crank(Box::new(CrankPlan::lever(&row))),
             "wheel" => Body::Crank(Box::new(CrankPlan::wheel(&row))),
             "lift" => Body::Lift(Box::new(LiftPlan::new(&row))),
+            HIDING_SPOT => Body::Spot(Box::new(SpotPlan::new(object, &row))),
+            NO_GO_AREA => Body::NoGo(NoGoPlan::new(object, &row)),
+            PATH_NODE => Body::Node(NodePlan::new(&row)),
             _ => Body::Other,
         };
         row
@@ -258,7 +270,7 @@ impl Row {
             }
             Body::SavePlace(_) => drop(world.insert(entity, SavePlaceState::default())?),
             Body::Checkpoint(_) => drop(world.insert(entity, CheckpointState::default())?),
-            Body::Climb(_) | Body::Other => {}
+            Body::Climb(_) | Body::Spot(_) | Body::NoGo(_) | Body::Node(_) | Body::Other => {}
         }
         self.entity = Some(entity);
         Ok(())
@@ -399,6 +411,27 @@ fn join_the_wheels(rows: &mut [Row]) {
     }
 }
 
+fn tell_the_creatures_apart(rows: &[Row], world: &mut World) -> Result<(), EcsError> {
+    let (spots, nodes) = (has_spots(rows), has_nodes(rows));
+    if spots {
+        world.register::<SeekerState>();
+    }
+    if nodes {
+        world.register::<RoundState>();
+    }
+    let creatures = rows.iter();
+    let creatures = creatures.filter(|row| matches!(row.body, Body::Creature(_)));
+    for entity in creatures.filter_map(|row| row.entity) {
+        if spots {
+            world.insert(entity, SeekerState::default())?;
+        }
+        if nodes {
+            world.insert(entity, RoundState::default())?;
+        }
+    }
+    Ok(())
+}
+
 impl Plan {
     pub fn open(setup: &Setup, world: &mut World) -> Result<Plan, String> {
         let (level, kinds) = (setup.level, setup.kinds);
@@ -481,6 +514,7 @@ impl Plan {
         for row in rows.iter_mut().filter(|row| row.kind.is_working()) {
             row.spawn(world).map_err(|error| error.to_string())?;
         }
+        tell_the_creatures_apart(&rows, world).map_err(|error| error.to_string())?;
         let world_kind = kinds.world();
         let settings = world_kind.settings().filter_map(|it| {
             let value = level.world().get(world_kind, &it.name)?;

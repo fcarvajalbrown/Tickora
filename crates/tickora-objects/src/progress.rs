@@ -202,7 +202,12 @@ fn done_with(world: &World, row: &Row) -> Option<ObjectProgress> {
         Body::Hung(plan) => hung::keep(world, row, plan, &mut done),
         Body::Crank(plan) => crank::keep(world, row, plan, &mut done),
         Body::Lift(plan) => lift::keep(world, row, plan, &mut done),
-        Body::Loose(_) | Body::Climb(_) | Body::Other => {}
+        Body::Loose(_)
+        | Body::Climb(_)
+        | Body::Spot(_)
+        | Body::NoGo(_)
+        | Body::Node(_)
+        | Body::Other => {}
     }
     (done != ObjectProgress::default()).then(|| ObjectProgress {
         kind: row.kind.base().to_string(),
@@ -232,7 +237,12 @@ fn lay_one(world: &mut World, physics: &mut PhysicsWorld, row: &Row, done: &Obje
         Body::Hung(plan) => hung::lay(world, physics, row, plan, done),
         Body::Crank(plan) => crank::lay(world, row, plan, done),
         Body::Lift(plan) => lift::lay(world, physics, row, plan, done),
-        Body::Loose(_) | Body::Climb(_) | Body::Other => {}
+        Body::Loose(_)
+        | Body::Climb(_)
+        | Body::Spot(_)
+        | Body::NoGo(_)
+        | Body::Node(_)
+        | Body::Other => {}
     }
 }
 

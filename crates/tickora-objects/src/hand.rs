@@ -6,7 +6,7 @@ use crate::plan::{Body, Plan, Row};
 use crate::stages::{Objects, Seen};
 use crate::volume::Volume;
 use crate::{
-    climb, crank, door, exit, hung, item, key, lamp, lift, loose, note, oil, saving, trigger,
+    climb, crank, door, exit, hiding, hung, item, key, lamp, lift, loose, note, oil, saving, trigger,
 };
 
 pub(crate) struct Offer {
@@ -32,6 +32,7 @@ fn offer(objects: &Objects, world: &World, plan: &Plan, row: &Row) -> Option<Off
         Body::Climb(it) => climb::offer(it),
         Body::Crank(crank) => crank::offer(world, row, crank),
         Body::Lift(lift) => lift::offer(world, row, lift),
+        Body::Spot(spot) => hiding::offer(spot),
         Body::Loose(it) => {
             let is_heavy = GrabTuning::default().way_to_move(it.weight) == Way::Drag;
             loose::offer(world, row, it, is_heavy)
@@ -40,6 +41,8 @@ fn offer(objects: &Objects, world: &World, plan: &Plan, row: &Row) -> Option<Off
         | Body::Animated(_)
         | Body::Creature(_)
         | Body::Checkpoint(_)
+        | Body::NoGo(_)
+        | Body::Node(_)
         | Body::Other => None,
     }
 }
@@ -49,6 +52,9 @@ impl Objects {
         let is_busy = self.in_his_hand().is_some() || self.is_climbing();
         if self.has_ended() || self.is_reading() || is_busy {
             return None;
+        }
+        if self.hides_in().is_some() {
+            return self.come_out_prompt();
         }
         let plan = self.plan();
         let placed = plan.rows.iter();

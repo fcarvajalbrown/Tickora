@@ -8,6 +8,7 @@ pub const SHOWN: &[&str] = &[
     "You have the {1}",
     "You should keep this.",
     "climb",
+    "come out",
     "drag",
     "fill the lamp",
     "it does not move",

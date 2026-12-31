@@ -23,6 +23,7 @@ use crate::drawn::{self, Drawn};
 use crate::dropped::{self, Dropped};
 use crate::events::{Event, hash_text, name_of};
 use crate::exit::ExitState;
+use crate::hiding::{self, HIDES, Hidden};
 use crate::holding::Held;
 use crate::hung::HungState;
 use crate::key::KeyState;
@@ -146,6 +147,7 @@ struct State {
     dropped: Vec<Dropped>,
     held: Option<Held>,
     climbed: Option<Climbed>,
+    hidden: Option<Hidden>,
     sounds_going_on: Vec<u32>,
 }
 
@@ -256,6 +258,7 @@ impl Objects {
             Body::Oil(plan) => oil::act_used(self, world, row, plan),
             Body::SavePlace(plan) => saving::act_used(self, world, row, plan),
             Body::Lift(plan) => lift::act_used(self, world, row, plan),
+            Body::Spot(plan) => hiding::act_used(self, row, plan),
             Body::Loose(_)
             | Body::Hung(_)
             | Body::Climb(_)
@@ -264,6 +267,8 @@ impl Objects {
             | Body::Sound(_)
             | Body::Creature(_)
             | Body::Checkpoint(_)
+            | Body::NoGo(_)
+            | Body::Node(_)
             | Body::Other => {
                 self.note(row, None, "cannot be used");
             }
@@ -396,7 +401,7 @@ impl Objects {
             if !self.is_here(world, row) {
                 continue;
             }
-            points.look_at_the_doors(&plan, world);
+            points.look_at_the_doors(&plan, world, &row.id);
             let ground = Ground {
                 plan: &plan,
                 points: &points,
@@ -622,6 +627,9 @@ impl Objects {
         dropped::hash_into(&state.dropped, hasher);
         self.hash_held(hasher);
         self.hash_climbed(hasher);
+        if let Some(hidden) = &state.hidden {
+            hidden.hash_into(hasher);
+        }
         if !state.sounds_going_on.is_empty() {
             hash_text(hasher, SOUNDS_GOING_ON);
             for left in &state.sounds_going_on {
@@ -658,6 +666,9 @@ impl Objects {
         if let Some(climbed) = &state.climbed {
             parts.put(CLIMBS, climbed)?;
         }
+        if let Some(hidden) = &state.hidden {
+            parts.put(HIDES, hidden)?;
+        }
         if !state.sounds_going_on.is_empty() {
             parts.put(SOUNDS_GOING_ON, &state.sounds_going_on)?;
         }
@@ -686,6 +697,7 @@ impl Objects {
             dropped: parts.take_if_there(DROPPED)?.unwrap_or_default(),
             held: parts.take_if_there(HELD)?,
             climbed: parts.take_if_there(CLIMBS)?,
+            hidden: parts.take_if_there(HIDES)?,
             sounds_going_on: parts.take_if_there(SOUNDS_GOING_ON)?.unwrap_or_default(),
         };
         for one in &self.state.dropped {
@@ -697,6 +709,11 @@ impl Objects {
         {
             let reason = format!("{id} is no note of this level");
             return Err(SaveError::misfit(OPEN_NOTE, reason));
+        }
+        let hidden = self.state.hidden.as_ref();
+        if hidden.is_some_and(|hidden| !hiding::is_a_spot(&self.plan, hidden)) {
+            let gone = "the place the player hides in is gone";
+            return Err(SaveError::misfit(HIDES, gone));
         }
         self.told = Told::default();
         Ok(())
@@ -815,6 +832,14 @@ impl Objects {
         &mut self.state.climbed
     }
 
+    pub(crate) fn hidden(&self) -> Option<&Hidden> {
+        self.state.hidden.as_ref()
+    }
+
+    pub(crate) fn hidden_mut(&mut self) -> &mut Option<Hidden> {
+        &mut self.state.hidden
+    }
+
     pub(crate) fn hand_mut(&mut self) -> &mut [i32; 2] {
         &mut self.told.hand
     }
@@ -885,6 +910,7 @@ impl Objects {
     pub fn begin_crossing(&mut self, world: &World) -> Option<Crossing> {
         let crossing = self.state.crossing.take()?;
         self.close_the_note(world);
+        self.state.hidden = None;
         self.state.saves_on_arrival = false;
         let what = format!("the player goes to {}", crossing.into);
         self.enter(name_of(&Thing::Level), None, None, what);
@@ -1128,11 +1154,17 @@ impl Objects {
                 let changed = saving::save_now(self, world, row);
                 self.note_action(row, action, changed);
             }
+            Body::Spot(_) => {
+                let changed = hiding::act(self, row);
+                self.note_action(row, action, changed);
+            }
             Body::Trigger(_)
             | Body::Oil(_)
             | Body::SavePlace(_)
             | Body::Loose(_)
             | Body::Climb(_)
+            | Body::NoGo(_)
+            | Body::Node(_)
             | Body::Other => {
                 let what = format!(
                     "{action}: nothing happens, a {} cannot do that yet",
@@ -1177,6 +1209,7 @@ impl Objects {
             ("is_climbed", _) => Some(self.climbs() == Some(row.id.as_str())),
             (_, Body::Lift(_)) => lift::answer(world, row, reading),
             ("is_open", Body::Hung(_)) => world.get::<HungState>(entity).map(|it| it.open),
+            ("is_occupied", Body::Spot(_)) => Some(self.hides_in() == Some(row.id.as_str())),
             ("is_occupied", _) => world
                 .get::<TriggerState>(entity)
                 .map(TriggerState::is_occupied),

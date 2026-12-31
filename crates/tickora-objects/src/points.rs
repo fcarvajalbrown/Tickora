@@ -1,4 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use tickora_core::ecs::{Entity, World};
 use tickora_core::fx::Fx;
@@ -10,7 +11,9 @@ use tickora_project::Warning;
 
 use crate::creature;
 use crate::door::{self, DoorPlan, Passage};
+use crate::no_go;
 use crate::plan::{Body, Plan, Row};
+use crate::rounds;
 use crate::stages::Objects;
 use crate::way::{Around, Person, Solids};
 
@@ -40,6 +43,7 @@ pub(crate) struct Region {
 pub(crate) struct Points {
     pub person: Option<Person>,
     pub passages: Vec<Passage>,
+    no_go: Vec<bool>,
     regions: Vec<Region>,
     region_of: BTreeMap<String, usize>,
 }
@@ -172,12 +176,19 @@ impl Points {
             }
         };
         let Found {
-            points,
-            warnings,
+            mut points,
+            mut warnings,
             stand_at,
             ..
         } = found;
-        let mut warnings = warnings;
+        let person = solids.person();
+        for region in &mut points.regions {
+            for (_, area) in no_go::areas(plan) {
+                region.gates.add(|at| area.closes(*at, &person));
+            }
+        }
+        warnings.extend(no_go::warnings(plan, &points, &stand_at, &person));
+        warnings.extend(rounds::warnings(plan, &points, &person));
         for row in &plan.rows {
             if let Body::Creature(creature) = &row.body
                 && let Some(reason) = creature.mistake_in_its_tree()
@@ -188,7 +199,6 @@ impl Points {
                 });
             }
         }
-        let person = solids.person();
         for (id, at) in stand_at {
             if let Some(row) = plan.row(&id) {
                 let nodes = points.region(&id).map(|region| region.gates.all());
@@ -316,14 +326,40 @@ impl Points {
         })
     }
 
-    pub fn look_at_the_doors(&mut self, plan: &Plan, world: &World) {
+    pub fn look_at_the_doors(&mut self, plan: &Plan, world: &World, creature: &str) {
         let passages = doors(plan).map(|(row, door)| door::passage(world, row, door));
         self.passages = passages.collect();
+        let no_go = no_go::areas(plan);
+        let no_go = no_go.map(|(row, area)| row.is_on(world) && area.keeps_out(creature));
+        self.no_go = no_go.collect();
         let closed = self.passages.iter().map(|it| *it == Passage::Closed);
-        let closed: Vec<bool> = closed.collect();
+        let closed: Vec<bool> = closed.chain(self.no_go.iter().copied()).collect();
         for region in &mut self.regions {
             region.gates.shut(&closed);
         }
+    }
+
+    pub fn has_no_go_areas(&self) -> bool {
+        self.no_go.contains(&true)
+    }
+
+    pub fn is_no_go(&self, region: &Region, tile: Tile) -> bool {
+        let first = self.passages.len();
+        let mut shut = self.no_go.iter().enumerate().filter(|(_, is_shut)| **is_shut);
+        shut.any(|(area, _)| region.gates.closes(first + area).contains(&tile))
+    }
+
+    pub fn is_in_a_no_go_area(&self, plan: &Plan, at: Location) -> bool {
+        let person = self.person.as_ref();
+        self.has_no_go_areas()
+            && person.is_some_and(|person| no_go::holds_a_place(plan, &self.no_go, at, person))
+    }
+
+    pub fn with_doors_alone(&self, region: &Region) -> Arc<Nodes> {
+        let doors = self.passages.iter().enumerate();
+        let closed = doors.filter(|(_, passage)| **passage == Passage::Closed);
+        let closed = closed.flat_map(|(door, _)| region.gates.closes(door));
+        region.gates.all().with_closed(&closed.copied().collect())
     }
 
     pub fn region(&self, creature: &str) -> Option<&Region> {
@@ -335,7 +371,7 @@ impl Objects {
     pub fn points(&mut self, world: &World, creature: &str) -> Option<&Nodes> {
         let plan = self.plan();
         let points = self.points_mut();
-        points.look_at_the_doors(&plan, world);
+        points.look_at_the_doors(&plan, world, creature);
         points.region(creature).map(|region| region.gates.left())
     }
 }

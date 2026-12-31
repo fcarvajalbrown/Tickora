@@ -70,6 +70,24 @@ impl Volume {
         self.space.contains(&self.inward(minus(at, self.middle)))
     }
 
+    pub fn is_near(&self, at: Location, aside: Fx, [below, above]: [Fx; 2]) -> bool {
+        let at = self.inward(minus(at, self.middle));
+        let (low, high) = (self.space.min, self.space.max);
+        let within = |at: Fx, low: Fx, high: Fx| at > low && at < high;
+        within(at.x, low.x - aside, high.x + aside)
+            && within(at.y, low.y - aside, high.y + aside)
+            && within(at.z, low.z - below, high.z + above)
+    }
+
+    pub fn point(&self, inside: Location) -> Location {
+        plus(self.middle, self.axes.turn(inside))
+    }
+
+    pub fn before_its_foot(&self, away: Fx) -> Location {
+        let (low, high) = (self.space.min, self.space.max);
+        self.point(Location::new(high.x + away, Fx::ZERO, low.z))
+    }
+
     pub fn met_by(&self, eye: Location, gaze: Location, reach: Fx) -> Option<Location> {
         let from = self.inward(minus(eye, self.middle));
         let along = self.inward(gaze);

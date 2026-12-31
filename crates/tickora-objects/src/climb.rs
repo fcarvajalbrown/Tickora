@@ -146,7 +146,9 @@ impl Objects {
         (movement, feet): (&mut CharacterMovement, &mut Location),
         input: &CharacterInput,
     ) -> CharacterStep {
-        if self.climb(world, physics, body, (&mut *movement, &mut *feet), input) {
+        if self.stays_hidden(world, movement, input)
+            || self.climb(world, physics, body, (&mut *movement, &mut *feet), input)
+        {
             return CharacterStep::default();
         }
         let wanted = input.direction();

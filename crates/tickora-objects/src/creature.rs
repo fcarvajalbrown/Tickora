@@ -9,7 +9,7 @@ use tickora_core::noise::{Location, Noise};
 use tickora_core::rng::Rng;
 use tickora_physics::PhysicsWorld;
 use tickora_physics::turn::sin_cos;
-use tickora_play::mover::{approach, distance, heading};
+use tickora_play::mover::{approach, distance, footfall, heading};
 use tickora_play::stalker::{Heard, Mode, Quarry, Senses, StalkerTuning, Temper};
 use tickora_play::{
     Act, Branch, Brief, Burden, Fact, Grid, Hunter, HunterTuning, Mind, Nodes, Place, Report,
@@ -21,9 +21,11 @@ use tickora_script::Thing;
 use crate::door::{self, DoorState, Passage, Standing};
 use crate::drawn::{Drawn, Posed};
 use crate::events::hash_text;
+use crate::hiding::{Moment, SeekerState, Sought};
 use crate::plan::{Body, Plan, Row};
 use crate::points::{Points, Region, door_at, index_of_the_door};
 use crate::progress::{ObjectProgress, changed};
+use crate::rounds::{Before, PathPlan, RoundState};
 use crate::stages::{Objects, Setup};
 use crate::volume::Volume;
 use crate::waiting::{TICKS_PER_SECOND, ticks};
@@ -147,6 +149,7 @@ pub(crate) struct CreaturePlan {
     step_sounds: Vec<String>,
     hunter: Option<Box<HunterPlan>>,
     look: Option<Box<Look>>,
+    pub path: Option<PathPlan>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -177,6 +180,7 @@ struct Among<'a> {
     plan: &'a Plan,
     nodes_ahead: usize,
     catch_cm: i32,
+    is_leaving: bool,
     held_up_by: RefCell<Option<HeldUp>>,
 }
 
@@ -512,6 +516,7 @@ impl CreaturePlan {
             step_sounds: steps.into_iter().filter(|file| !file.is_empty()).collect(),
             hunter,
             look,
+            path: PathPlan::new(row),
         }
     }
 
@@ -556,6 +561,17 @@ impl CreaturePlan {
 }
 
 impl Among<'_> {
+    fn is_no_go(&self, tile: Tile) -> bool {
+        !self.is_leaving && self.points.is_no_go(self.region, tile)
+    }
+
+    fn walks_out(&self, from: Location, speed: Fx) -> Location {
+        let here = self.around.tile_of(from);
+        let is_outside = |tile: Tile| !self.points.is_no_go(self.region, tile);
+        let out = self.around.nodes.nearest_where(here, is_outside);
+        out.map_or(from, |out| self.step_towards(from, out, speed))
+    }
+
     fn is_covered(&self, door: usize, tile: Tile) -> bool {
         self.region.gates.closes(door).contains(&tile)
     }
@@ -626,7 +642,8 @@ impl Among<'_> {
             nodes: &side,
             ..self.around
         };
-        let walk = around.walk(from, nearest, speed, self.nodes_ahead, |_| false);
+        let is_no_go = |tile: Tile| self.is_no_go(tile);
+        let walk = around.walk(from, nearest, speed, self.nodes_ahead, is_no_go);
         Aside::To(walk.to)
     }
 
@@ -637,6 +654,7 @@ impl Among<'_> {
         speed: Fx,
         keeps_off: impl Fn(Tile) -> bool,
     ) -> Location {
+        let keeps_off = |tile: Tile| keeps_off(tile) || self.is_no_go(tile);
         let walk = self
             .around
             .walk(from, target, speed, self.nodes_ahead, keeps_off);
@@ -756,7 +774,9 @@ impl Place for Among<'_> {
     }
 
     fn within_reach(&self, from: Location, to: Location) -> bool {
+        let is_no_go = |tile: Tile| self.is_no_go(tile);
         self.around.within_reach(from, to)
+            && !(self.points.has_no_go_areas() && self.around.runs_over(from, to, is_no_go))
     }
 
     fn step_towards(&self, from: Location, target: Tile, speed: Fx) -> Location {
@@ -921,6 +941,29 @@ pub(crate) struct Ground<'a> {
     pub person: Person,
 }
 
+fn walks_out(creature: &CreaturePlan, state: &mut CreatureState, among: &Among) -> Report {
+    let mode = state.stalker.mode;
+    let speed = if mode == Mode::Hunt {
+        creature.tuning.hunt_cm_per_tick
+    } else {
+        creature.tuning.bold.patrol_cm_per_tick
+    };
+    let from = state.at;
+    let to = among.walks_out(from, speed);
+    if to != from {
+        state.stalker.facing = among.around.ahead(from, to);
+    }
+    let walked = distance(from, to);
+    Report {
+        to,
+        before: mode,
+        after: mode,
+        alerted: false,
+        footfall: footfall(&mut state.stalker.stride, walked, STRIDE_CM),
+        caught: false,
+    }
+}
+
 pub(crate) fn step(
     objects: &mut Objects,
     world: &mut World,
@@ -936,7 +979,24 @@ pub(crate) fn step(
         return;
     }
     let from = state.at;
-    let left = region.gates.left();
+    let seeker = row.entity.and_then(|it| world.get::<SeekerState>(it));
+    let mut seeker = seeker.cloned();
+    let quarry = Quarry {
+        at: prey.feet,
+        lit: prey.is_lit,
+    };
+    let tuning = creature.tuning;
+    let sought = Sought::new(
+        objects,
+        ground.plan,
+        seeker.as_ref(),
+        tuning,
+        quarry,
+        prey.noises,
+    );
+    let is_leaving = ground.points.is_in_a_no_go_area(ground.plan, from);
+    let on_the_way_out = is_leaving.then(|| ground.points.with_doors_alone(region));
+    let left = on_the_way_out.as_deref().unwrap_or(region.gates.left());
     let has_arrived = left
         .point(state.stalker.target)
         .is_none_or(|target| distance(from, target) == Fx::ZERO);
@@ -953,37 +1013,70 @@ pub(crate) fn step(
             physics: ground.physics,
             nodes: without_some.as_deref().unwrap_or(left),
             creature: from,
-            player: prey.feet,
+            player: sought.quarry.at,
             person: ground.person,
         },
         region,
         points: ground.points,
         plan: ground.plan,
         nodes_ahead: state.headway.nodes_ahead(),
-        catch_cm: creature.tuning.catch_cm,
+        catch_cm: sought.tuning.catch_cm,
+        is_leaving,
         held_up_by: RefCell::new(None),
     };
     let of_nobody_like_it = objects.noises().iter().filter(|it| it.instigator.is_none());
-    let noises = prey.noises.iter().chain(of_nobody_like_it);
+    let noises = sought.noises.iter().chain(of_nobody_like_it);
+    let heard = Heard::loudest(from, creature.hears_to, noises);
+    let heard = match &mut seeker {
+        Some(seeker) => sought.what_calls_it(seeker, &state, &among.around, heard),
+        None => heard,
+    };
     let senses = Senses {
-        quarry: Quarry {
-            at: prey.feet,
-            lit: prey.is_lit,
-        },
-        heard: Heard::loudest(from, creature.hears_to, noises),
+        quarry: sought.quarry,
+        heard,
         shunned_light: None::<&BTreeSet<Tile>>,
         drone: None,
     };
+    let before = Before {
+        mode: state.stalker.mode,
+        target: state.stalker.target,
+        timer: state.stalker.timer,
+    };
     let kept = row.entity.and_then(|it| world.get::<HunterState>(it));
     let mut mind = creature.hunter.as_deref().zip(kept.copied());
-    let report = match &mut mind {
-        Some((plan, mind)) => plan.think(&creature.tuning, mind, &mut state, &among, senses),
+    let mut report = match &mut mind {
+        _ if is_leaving => walks_out(creature, &mut state, &among),
+        Some((plan, mind)) => plan.think(&sought.tuning, mind, &mut state, &among, senses),
         None => {
             let stalker = &mut state.stalker;
-            stalker.step(&creature.tuning, &among, from, senses, &mut state.rng)
+            stalker.step(&sought.tuning, &among, from, senses, &mut state.rng)
         }
     };
+    if !is_leaving && ground.points.is_in_a_no_go_area(ground.plan, report.to) {
+        report.to = from;
+    }
     state.at = among.around.on_the_floor(report.to);
+    let act = mind.as_ref().map(|(_, mind)| mind.hunter.act);
+    let walks_around = act.is_none_or(|act| act == Act::Prowl);
+    let round = row.entity.and_then(|it| world.get::<RoundState>(it));
+    let mut round = creature.path.as_ref().zip(round.cloned());
+    if let Some((path, round)) = &mut round
+        && walks_around
+        && !is_leaving
+        && state.stalker.mode == Mode::Patrol
+    {
+        let walker = (&mut state, round);
+        path.walk(ground.plan, world, &among.around, before, walker);
+    }
+    if let Some(seeker) = seeker.as_mut().filter(|_| !is_leaving) {
+        let moment = Moment {
+            row,
+            before: report.before,
+            creature: &mut state,
+        };
+        let here = (ground.plan, &*world);
+        report.caught |= sought.looks(objects, here, seeker, &among.around, moment);
+    }
     state.headway.walks(from, state.at);
     let patience = creature.tuning.bold.search_ticks.max(1);
     let held_up = among.held_up_by.take();
@@ -1044,6 +1137,16 @@ pub(crate) fn step(
         && let Some(kept) = world.get_mut::<HunterState>(entity)
     {
         *kept = mind;
+    }
+    if let Some((seeker, entity)) = seeker.zip(row.entity)
+        && let Some(kept) = world.get_mut::<SeekerState>(entity)
+    {
+        *kept = seeker;
+    }
+    if let Some(((_, round), entity)) = round.zip(row.entity)
+        && let Some(kept) = world.get_mut::<RoundState>(entity)
+    {
+        *kept = round;
     }
     let player = || Some(Thing::Player);
     if report.alerted {
