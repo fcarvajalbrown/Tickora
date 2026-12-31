@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use tickora_core::input::{InputCodec, InputLog, log_of};
 use tickora_core::save::{Save, SaveError};
-use tickora_core::sim::{Origin, Runner, Sim};
+use tickora_core::sim::{Loaded, Opened, Origin, Runner, Sim};
 use tickora_render::Scene3;
 use winit::keyboard::KeyCode;
 
@@ -14,7 +14,7 @@ use crate::pacing::Pacer;
 use crate::pad::{Device, Sticks};
 use crate::readout::{FrameTimes, Readout};
 use crate::recorder::Recorder;
-use crate::report::tell;
+use crate::report::{note, tell};
 use crate::session::{self, Summary};
 
 pub const SAVE_EVERY: Duration = Duration::from_secs(10);
@@ -139,12 +139,20 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
             .save_with(origin, log_of(self.log.len(), &self.encoded))
     }
 
-    pub fn load(&mut self, sim: S, save: &Save) -> Result<(), SaveError> {
-        let (runner, log) = Runner::load(sim, save)?;
+    pub fn load(&mut self, sim: S, save: &Save) -> Result<Loaded, SaveError> {
+        let Opened {
+            runner,
+            log,
+            loaded,
+        } = Runner::open(sim, save)?;
+        tell_how_it_loaded(&loaded);
         self.save();
         self.runner = runner;
         self.broke = None;
         self.changed = self.changed.map(|_| 0);
+        if self.runner.began_at() > 0 {
+            self.changed = Some(0);
+        }
         self.take_log(log);
         self.seed = save.seed;
         if self.start != save.start {
@@ -160,7 +168,7 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
             record.go_on_in(path);
         }
         self.restart_clock();
-        Ok(())
+        Ok(loaded)
     }
 
     pub fn follow_recording(&mut self, sim: S, log: InputLog<S::Input>, saved: &Summary) {
@@ -421,6 +429,19 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
 impl<S: Sim<Input: InputCodec>> Drop for Stage<S> {
     fn drop(&mut self) {
         self.save();
+    }
+}
+
+fn tell_how_it_loaded(loaded: &Loaded) {
+    match loaded {
+        Loaded::Exactly => {}
+        Loaded::Differently => note("the save comes back in another state than it was saved in"),
+        Loaded::WithProgress { why, told } => {
+            note(format!("the save is loaded with its progress only: {why}"));
+            for one in told {
+                note(one);
+            }
+        }
     }
 }
 

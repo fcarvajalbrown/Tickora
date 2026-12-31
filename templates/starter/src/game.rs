@@ -19,12 +19,14 @@ use tickora_app::saves::{Kept, Older, Written};
 use tickora_app::settings::Chosen;
 use tickora_app::sheet::{Letter, Reader, translated, wrapped};
 use tickora_app::stack::{Block, stacked};
+use tickora_app::words::PROGRESS_KEPT;
 use tickora_app::{
     Action, ButtonInput, Controls, ControlsPage, Device, Game, KeyCode, KeyInput, Letters,
     MouseButton, MouseScrollDelta, Options, PadButton, PadInput, Picture, Place, Preferences,
     Saves, Sound, Stage, Subtitles, Words, store,
 };
 use tickora_assets::AssetSet;
+use tickora_core::sim::Loaded;
 use tickora_mcp::Playable;
 use tickora_objects::OnScreen;
 use tickora_play::Mover;
@@ -1031,14 +1033,20 @@ impl Window {
         for one in saves.written() {
             self.settle(one);
         }
-        let save = save?;
-        let place = Place {
-            project: self.project.as_deref(),
-            start: save.start.as_deref(),
-        };
-        let cellar = Cellar::at(save.seed, place)?;
+        let mut save = save?;
+        let project = self.project.as_deref();
+        let start = save.start.as_deref();
+        let cellar = Cellar::at(save.seed, Place { project, start }).or_else(|gone| {
+            if !save.has_progress() {
+                return Err(gone);
+            }
+            note(gone);
+            save.start = None;
+            let start = None;
+            Cellar::at(save.seed, Place { project, start })
+        })?;
         let loaded = self.stage.load(cellar, &save);
-        loaded.map_err(|error| {
+        let loaded = loaded.map_err(|error| {
             note(format!("{name} cannot be loaded: {error}"));
             FROM_BEFORE_A_CHANGE.to_string()
         })?;
@@ -1052,7 +1060,9 @@ impl Window {
         self.look.take();
         self.pressed.clear();
         self.uses_unsaved.clear();
-        self.notice = None;
+        let is_changed = matches!(loaded, Loaded::WithProgress { .. });
+        let kept = || (PROGRESS_KEPT.to_string(), self.stage.ticks());
+        self.notice = is_changed.then(kept);
         self.arrived = None;
         self.loaded = true;
         self.further.loaded(name, self.stage.ticks());

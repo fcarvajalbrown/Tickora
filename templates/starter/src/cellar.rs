@@ -22,8 +22,8 @@ use tickora_mcp::Playable;
 pub use tickora_objects::Wanted;
 use tickora_objects::way::Muffling;
 use tickora_objects::{
-    Arrival, Arriving, Crossing, Journal, MeterStates, OnScreen, Pack, Page, Placed, Shelf, Walk,
-    Words, place_to_drop,
+    Arrival, Arriving, Crossing, Journal, MeterStates, OnScreen, Pack, Page, PageRead, Placed,
+    Progress, Shelf, Standpoint, Walk, Who, Words, place_to_drop,
 };
 use tickora_physics::{
     Axes, CharacterInput, CharacterMovement, CharacterTuning, Eye, Passenger, PhysicsWorld, Struck,
@@ -735,18 +735,78 @@ impl Cellar {
         arrival
     }
 
-    fn check_the_levels_put_away(&self) -> Result<(), SaveError> {
+    fn check_the_levels_put_away(&mut self) -> Result<(), SaveError> {
+        let mut left = Vec::new();
         for away in self.shelf.away() {
             let gone = || SaveError::misfit(away.level(), "no exit leads there any more");
             let plan = self.levels.get(away.level()).ok_or_else(gone)?.clone();
             let rng = self.sound_rng.clone();
             let mut there = Cellar::in_level(self.levels.clone(), plan, rng);
-            there
+            let progress = there
                 .things
                 .fits(away, &mut there.world, &mut there.physics)
                 .map_err(|error| SaveError::misfit(away.level(), error))?;
+            left.push((away.level().to_string(), progress));
+        }
+        for (level, progress) in left {
+            self.shelf.knows_what_was_left(&level, progress);
         }
         Ok(())
+    }
+
+    fn who(&self) -> Who<'_> {
+        let mover = self.player::<Mover>();
+        Who {
+            entity: self.player,
+            yaw: mover.yaw,
+            pitch: mover.pitch,
+            meters: &self.plan.meters,
+        }
+    }
+
+    fn laid_over(
+        &self,
+        level: &str,
+        progress: &mut Progress,
+        told: &mut Vec<String>,
+    ) -> Option<Cellar> {
+        let plan = self.levels.get(level)?.clone();
+        let rng = self.sound_rng.clone();
+        let mut there = Cellar::in_level(self.levels.clone(), plan.clone(), rng);
+        let (world, physics) = (&mut there.world, &mut there.physics);
+        let mut open = there.things.open_level(world, physics);
+        progress.lay_over(&mut open, &plan.ground(), told);
+        Some(there)
+    }
+
+    fn goes_on(&mut self, mut progress: Progress, told: &mut Vec<String>) {
+        let plan = self.plan.clone();
+        let is_a_page = |page: &PageRead| {
+            let there = self.levels.get(&page.level);
+            there.is_some_and(|plan| plan.words_of(&page.note).is_some())
+        };
+        let who = Who {
+            entity: self.player,
+            yaw: 0,
+            pitch: 0,
+            meters: &plan.meters,
+        };
+        let (world, player) = (&mut self.world, who.entity);
+        let objects = self.things.objects_mut();
+        self.shelf.goes_on(&progress, plan.file().as_str(), objects);
+        progress.give_back_what_he_has((&mut *world, &*objects), &who, is_a_page, told);
+        progress.give_back::<Player>(world, player, told);
+        progress.give_back::<Lamp>(world, player, told);
+        progress.give_back::<Charge>(world, player, told);
+        let open = self.things.open_level(world, &mut self.physics);
+        let Standpoint { feet, yaw, pitch } = progress.goes_on_at(&open, &plan.ground());
+        open.objects.stands_in_the_exits(open.world, feet);
+        *self.edit(player) = feet;
+        *self.edit(player) = CharacterMovement::standing(&tuning::body(), feet);
+        let mover = self.edit::<Mover>(player);
+        *mover = Mover::default();
+        mover.turn(&tuning::WALKER, yaw, pitch);
+        self.move_the_ears();
     }
 
     fn play_things(&mut self, rng: &mut Rng) {
@@ -850,11 +910,51 @@ impl Sim for Cellar {
         self.shelf = shelf;
         self.check_the_levels_put_away()?;
         self.world.load(parts)?;
+        let meters = self.world.get::<MeterStates>(self.player);
+        if meters.is_some_and(|it| !it.fits(&self.plan.meters)) {
+            let changed = "they are other ones now";
+            return Err(SaveError::misfit("the meters", changed));
+        }
         self.physics.load(parts)?;
         self.things.load(parts, &self.world, &mut self.physics)?;
         self.things.know_who_is_here(&self.shelf);
         (self.takes, self.sound_rng) = parts.take("sound")?;
         Ok(())
+    }
+
+    fn progress(&self) -> Result<Option<Parts>, SaveError> {
+        let here = (&self.world, self.things.objects());
+        let level = self.plan.file().as_str();
+        Progress::of(&self.shelf, level, here, &self.who())
+            .keep::<Player>(&self.world, self.player)?
+            .keep::<Lamp>(&self.world, self.player)?
+            .keep::<Charge>(&self.world, self.player)?
+            .into_parts()
+            .map(Some)
+    }
+
+    fn with_progress(&self, parts: Parts, told: &mut Vec<String>) -> Result<Cellar, SaveError> {
+        let mut progress = Progress::read(parts, told)?;
+        let mut here = progress.here().to_string();
+        if self.levels.get(&here).is_none() {
+            let first = self.levels.first().file().as_str();
+            told.push(format!("{here} is gone, so he goes on in {first}"));
+            here = first.to_string();
+        }
+        let gone = || SaveError::Missing(here.clone());
+        let next = self.laid_over(&here, &mut progress, told);
+        let mut next = next.ok_or_else(gone)?;
+        for level in progress.levels().into_iter().filter(|it| *it != here) {
+            let Some(mut there) = self.laid_over(&level, &mut progress, told) else {
+                told.push(format!("{level} is gone, so it is left out"));
+                continue;
+            };
+            let (world, physics) = (&mut there.world, &mut there.physics);
+            let things = &mut there.things;
+            things.put_away(&mut next.shelf, there.player, world, physics)?;
+        }
+        next.goes_on(progress, told);
+        Ok(next)
     }
 }
 

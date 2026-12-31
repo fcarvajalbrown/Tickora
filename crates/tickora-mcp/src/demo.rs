@@ -14,7 +14,7 @@ use tickora_core::input::{InputCodec, InputEvent, InputLog};
 use tickora_core::noise::Location;
 use tickora_core::rng::Rng;
 use tickora_core::save::{Parts, Save, SaveError};
-use tickora_core::sim::{Origin, Runner, Sim};
+use tickora_core::sim::{Loaded, Origin, Runner, Sim};
 use tickora_render::camera::DEFAULT_FOV;
 use tickora_render::tone;
 use tickora_render::{
@@ -581,14 +581,15 @@ impl Host for ArenaHost {
         host::saved(&self.runner, &self.log, origin)
     }
 
-    fn load(&mut self, save: &Save) -> Result<(), String> {
-        let loaded = Runner::load(Arena::new(save.seed), save);
-        (self.runner, self.log) = loaded.map_err(|error| error.to_string())?;
+    fn load(&mut self, save: &Save) -> Result<Loaded, String> {
+        let opened = Runner::open(Arena::new(save.seed), save);
+        let opened = opened.map_err(|error| error.to_string())?;
+        (self.runner, self.log) = (opened.runner, opened.log);
         self.seed = save.seed;
         self.mixer = arena_mixer();
         self.capture = Capture::starting_at(AudioFormat::DEFAULT, save.tick);
         self.loaded = Some(save.clone());
-        Ok(())
+        Ok(opened.loaded)
     }
 
     fn seed(&self) -> u64 {

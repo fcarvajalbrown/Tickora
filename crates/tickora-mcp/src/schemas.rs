@@ -131,6 +131,9 @@ fn loaded_game() -> Value {
     let mut schema = hashes();
     schema["properties"]["path"] = text();
     schema["properties"]["matches_saved"] = flag();
+    schema["properties"]["loaded"] = text();
+    schema["properties"]["why"] = nullable(text());
+    schema["properties"]["left_out"] = list(text());
     schema["required"] = json!([
         "host",
         "path",
@@ -138,7 +141,10 @@ fn loaded_game() -> Value {
         "tick",
         "state_hash",
         "replay_hash",
-        "matches_saved"
+        "matches_saved",
+        "loaded",
+        "why",
+        "left_out"
     ]);
     schema
 }

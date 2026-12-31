@@ -9,8 +9,8 @@ use tickora_core::noise::{Location, Noise};
 use tickora_core::rng::Rng;
 use tickora_core::save::{Parts, SaveError};
 use tickora_objects::{
-    Arrival, Arriving, Away, Crossing, Doing, Ending, Entry, Objects, OnScreen, OpenLevel, Prey,
-    Prompt, Scripts, Seen, Shelf, Standing, Wanted,
+    Arrival, Arriving, Away, Crossing, Doing, Ending, Entry, LevelProgress, Objects, OnScreen,
+    OpenLevel, Prey, Prompt, Scripts, Seen, Shelf, Standing, Wanted,
 };
 use tickora_physics::{
     Channel, CharacterMovement, CharacterTuning, Eye, PhysicsWorld, QueryParams,
@@ -352,13 +352,26 @@ impl Things {
         Ok(is_return)
     }
 
+    pub fn open_level<'a>(
+        &'a mut self,
+        world: &'a mut World,
+        physics: &'a mut PhysicsWorld,
+    ) -> OpenLevel<'a> {
+        OpenLevel {
+            world,
+            physics,
+            objects: &mut self.objects,
+        }
+    }
+
     pub fn fits(
         &mut self,
         away: &Away,
         world: &mut World,
         physics: &mut PhysicsWorld,
-    ) -> Result<(), SaveError> {
-        away.take_out(world, physics, &mut self.objects)
+    ) -> Result<LevelProgress, SaveError> {
+        away.take_out(world, physics, &mut self.objects)?;
+        Ok(self.objects.progress(world))
     }
 
     pub fn arrival(&self, wanted: &str) -> Option<Arrival> {

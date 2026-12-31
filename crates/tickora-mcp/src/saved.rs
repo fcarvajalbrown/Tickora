@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 use tickora_core::save::{ENDING, Save, file};
+use tickora_core::sim::Loaded;
 use tickora_project::folder::PROJECT_FILE;
 use tickora_project::project::LEVEL_ENDING;
 
@@ -107,8 +108,18 @@ impl Summary {
     }
 }
 
+fn has_all_inputs(host: &dyn Host) -> Result<(), String> {
+    match host.began_at() {
+        0 => Ok(()),
+        tick => Err(format!(
+            "this run goes on from tick {tick} with the progress of a save made before an update, so its inputs do not replay from the start"
+        )),
+    }
+}
+
 pub fn save_log(session: &Session, path: &str) -> Result<Value, String> {
     let (target, sidecar) = log_and_sidecar(path)?;
+    has_all_inputs(session.host())?;
     let summary = Summary::of(session);
     write(&target, &session.host().input_log())?;
     write(&sidecar, summary.to_text().as_bytes())?;
@@ -199,7 +210,7 @@ pub fn save_game(session: &Session, path: &str) -> Result<Value, String> {
 pub fn load_game(session: &mut Session, path: &str) -> Result<Value, String> {
     let refused = |error: String| format!("{path}: {error}");
     let bytes = read(&save_file(path)?)?;
-    let save = Save::from_bytes(&bytes).map_err(|error| refused(error.to_string()))?;
+    let mut save = Save::from_bytes(&bytes).map_err(|error| refused(error.to_string()))?;
     if save.game != session.name() {
         return Err(refused(format!(
             "this save is from {:?}, and the live host is {:?}",
@@ -208,11 +219,21 @@ pub fn load_game(session: &mut Session, path: &str) -> Result<Value, String> {
         )));
     }
     let mut host = session.registry().create(session.name(), save.seed)?;
-    if let Some(start) = &save.start {
-        host.start_at(start).map_err(refused)?;
+    if let Some(start) = &save.start
+        && let Err(gone) = host.start_at(start)
+    {
+        if !save.has_progress() {
+            return Err(refused(gone));
+        }
+        save.start = None;
     }
-    host.load(&save).map_err(refused)?;
+    let loaded = host.load(&save).map_err(refused)?;
     let matches = host.state_hash() == save.state_hash;
+    let (loaded, why, left_out) = match loaded {
+        Loaded::Exactly => ("exactly", None, Vec::new()),
+        Loaded::Differently => ("differently", None, Vec::new()),
+        Loaded::WithProgress { why, told } => ("with_progress", Some(why), told),
+    };
     session.replace_host(host);
     let host = session.host();
     Ok(json!({
@@ -223,6 +244,9 @@ pub fn load_game(session: &mut Session, path: &str) -> Result<Value, String> {
         "state_hash": host.state_hash().to_string(),
         "replay_hash": host.replay_hash().to_string(),
         "matches_saved": matches,
+        "loaded": loaded,
+        "why": why,
+        "left_out": left_out,
     }))
 }
 
@@ -259,6 +283,7 @@ pub fn export_scenario(session: &Session, path: &str, name: Option<&str>) -> Res
         ));
     }
     let host = session.host();
+    has_all_inputs(host)?;
     let tick = host.tick();
     if tick > MAX_RUN_TICKS {
         return Err(format!(

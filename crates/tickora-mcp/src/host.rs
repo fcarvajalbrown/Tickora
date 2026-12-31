@@ -5,7 +5,7 @@ use tickora_audio::{Block, Capture, Levels, Mixer, wav};
 use tickora_core::ecs::World;
 use tickora_core::input::{InputCodec, InputLog};
 use tickora_core::save::Save;
-use tickora_core::sim::{Origin, Runner, Sim};
+use tickora_core::sim::{Loaded, Opened, Origin, Runner, Sim};
 use tickora_render::{PixelRect, Scene, Scene3, ViewMode, Viewport};
 
 use crate::demo::BACKGROUND;
@@ -38,8 +38,12 @@ pub trait Host {
         Err("this host has no saved games".to_string())
     }
 
-    fn load(&mut self, _save: &Save) -> Result<(), String> {
+    fn load(&mut self, _save: &Save) -> Result<Loaded, String> {
         Err("this host has no saved games".to_string())
+    }
+
+    fn began_at(&self) -> u64 {
+        0
     }
 
     fn seed(&self) -> u64;
@@ -115,8 +119,8 @@ pub fn first_tick<S: Sim<Input: InputCodec>>(
 ) -> Result<Runner<S>, String> {
     match loaded {
         None => Ok(Runner::new(sim, seed)),
-        Some(save) => Runner::load(sim, save)
-            .map(|(runner, _)| runner)
+        Some(save) => Runner::open(sim, save)
+            .map(|Opened { runner, .. }| runner)
             .map_err(|error| error.to_string()),
     }
 }

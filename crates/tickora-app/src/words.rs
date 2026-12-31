@@ -12,6 +12,7 @@ pub const TOGETHER_WITH: &str = "{1} and ...";
 pub const SHEET_OF: &str = "{1} of {2}";
 pub const DEGREES_A_SECOND: &str = "{1} degrees a second";
 pub const NO_LONGER_DOES: &str = "{1} no longer does: {2}";
+pub const PROGRESS_KEPT: &str = "The game was updated. Your progress was kept.";
 const FILLED_BY_THE_ENGINE: [&str; 5] = [
     PLAYED,
     TOGETHER_WITH,
@@ -26,6 +27,7 @@ pub const SHOWN: &[&str] = &[
     SHEET_OF,
     DEGREES_A_SECOND,
     NO_LONGER_DOES,
+    PROGRESS_KEPT,
     "{1} opens the menu and cannot be changed.",
     "(more below)",
     "Back",

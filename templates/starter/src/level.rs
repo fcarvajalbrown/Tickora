@@ -13,7 +13,9 @@ use tickora_core::noise::Location;
 use tickora_core::path::AssetPath;
 use tickora_level::{BakedLight, NOTHING_ADDED, Parts, Source};
 use tickora_objects::way::Solids;
-use tickora_objects::{Objects, Setup, Words, check, taken_while_playing, words_of_a_note};
+use tickora_objects::{
+    Ground, Objects, Setup, Words, check, taken_while_playing, words_of_a_note,
+};
 use tickora_physics::CollisionLevel;
 use tickora_project::folder::PROJECT_FILE;
 use tickora_project::project::{LEVEL_ENDING, LEVEL_FOLDER};
@@ -222,6 +224,15 @@ impl Plan {
 
     pub fn file(&self) -> &AssetPath {
         &self.file
+    }
+
+    pub fn ground(&self) -> Ground<'_> {
+        Ground {
+            level: self.file.as_str(),
+            solids: &self.solids,
+            start: self.start,
+            facing: self.facing,
+        }
     }
 
     fn find_the_ways_of_the_creatures(&self) -> Result<(), String> {

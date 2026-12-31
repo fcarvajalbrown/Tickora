@@ -96,6 +96,7 @@
     "Loading": "Cargando",
     "Saving...": "Guardando...",
     "Saved.": "Guardado.",
+    "The game was updated. Your progress was kept.": "El juego se actualizó. Tu progreso se conservó.",
     "Not saved: {1}": "No se guardó: {1}",
     "This save is from before the level or the game was changed, so it cannot be loaded.": "Esta partida es anterior a un cambio del nivel o del juego, así que no se puede cargar.",
     "{1} to start again": "{1} para empezar de nuevo",

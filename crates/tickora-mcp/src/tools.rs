@@ -176,7 +176,7 @@ fn described(session: &Session) -> Value {
         ),
         tool(
             "tickora_load_game",
-            "Replace the live simulation with a saved game from tickora_save_game or from a game window. matches_saved says whether the loaded state has the hash it was saved with; false means that the game's code has changed since. A save that is damaged, newer, from another game or from a level whose walls have changed is refused with the reason, and the live simulation stays as it was. tickora_listen hears from the loaded tick on. path must end in .tksave, be relative and stay inside the server's working directory.",
+            "Replace the live simulation with a saved game from tickora_save_game or from a game window. matches_saved says whether the loaded state has the hash it was saved with; loaded says how it came back: exactly; with_progress, when the level or the game has changed since, so the new level is open with the progress of the player laid over it, why gives the reason and left_out each thing that could not be kept; or differently, when the state is another one and the save holds no progress to go on from. A run that goes on with_progress cannot be saved as a session or exported as a scenario, because its inputs do not replay from the start. A save that is damaged, newer, from another game, or changed and without progress is refused with the reason, and the live simulation stays as it was. tickora_listen hears from the loaded tick on. path must end in .tksave, be relative and stay inside the server's working directory.",
             json!({ "path": { "type": "string" } }),
             &["path"],
         ),

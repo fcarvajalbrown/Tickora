@@ -16,6 +16,7 @@
 *.zip  binary
 *.tkp  binary
 *.tkc  binary
+*.tksave binary
 
 assets/gen/** linguist-generated
 scenarios/goldens/** linguist-generated

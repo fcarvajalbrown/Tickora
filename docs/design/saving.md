@@ -23,13 +23,50 @@ A level, its lights and its models are not in the file. They are read again from
 | The check does not fit | damaged |
 | A format after ours | made by a newer version |
 | Another game or start | refused by name |
-| A part missing, unknown or unreadable | refused, the part named |
-| The map or a solid thing changed | refused, with that reason |
-| The state hash differs from the saved one | the game window loads it; the tool says `matches_saved: false` |
+| A part missing, unknown or unreadable | the progress is laid over the new level; without progress, refused, the part named |
+| The level or a thing in it changed | the same |
+| The state hash differs from the saved one | the same; without progress it loads, and the log and the tool say so |
 
 `save::file::write_beside` writes a `.tmp` next to the old file, flushes it to disk and renames it. Until the rename the old save is untouched.
 
 The check finds damage, not cheating.
+
+## After an update
+
+[0029](../adr/0029-a-save-lives-through-an-update.md): a save loads exactly when nothing has changed. When something has, the new level opens and the progress is laid over it.
+
+`Runner::open` decides. It tries the exact way first. When a part does not fit, or the state comes back with another hash than it was saved with, it takes the part `progress` of the save and asks the game for `Sim::with_progress`. `Loaded` says which way it went, with the reason and a line for each thing left out; both go to the log. The player reads "The game was updated. Your progress was kept." once. A save without `progress` is refused as before; if only its hash differs, it still loads and the log says so.
+
+What counts as changed: the collision of the level, a working object that is new, gone, moved or of another kind, a setting of one that a running game does not take over at once, the names of the meters, and a part of the engine that no longer reads. A new text or light colour is not a change, nor is a script. Of the levels put away the same holds for each.
+
+`crates/tickora-objects/src/progress.rs` writes and reads it, by level file and object id. Only what differs from how the level starts is written, so what the player never touched follows the new level. It has its own version, `PROGRESS_VERSION`. A new field has a usual value and needs no new version. A newer version than the game knows is refused. `templates/starter/tests/saves/first.tksave` is a save of the first version; a test opens it every time.
+
+| Kept | How |
+| --- | --- |
+| The player | place, view, items, pages, meters with their marks used once, his lamp and its oil, and that he was caught or got out |
+| Doors, drawers, lids, levers, wheels, lifts | locked, how far open, where they were going, broken |
+| Keys, items, oil, notes | taken, used up, read, gone |
+| Lights, placed sounds, animations | lit, playing and how far |
+| Triggers, checkpoints, save places | that he stands inside, reached, times used |
+| Creatures | asleep or awake, and in which level they are |
+| Every object | switched on or off |
+| Scripts | their table, what ran `once`, events and calls due in this tick |
+| Items on the floor | where they lie, or at the start of the level when there is no floor any more |
+| Levels put away | all of the above |
+
+| Not kept | What happens |
+| --- | --- |
+| Loose things, and what he holds | back where the level puts them |
+| Creatures | at their start, and nothing hunts or follows him |
+| Waiting calls (`after`, `wait`) | gone; the log names their functions |
+| An open note or page | closed; `closed` happens |
+| A ladder he climbs, a door to another level he was going through | he stands beside or before it |
+| Objects that are gone or of another kind, items, meters and pages that are gone | left out, with a line in the log |
+| The recorded inputs | the run counts on from its tick, but no session or scenario can be made of it |
+
+He stands where he stood if there is room and floor within 3 m below, otherwise beside it, then at the nearest save place or checkpoint he has reached, then where he came in, then at the start. A place within 4 m of a creature that is awake is taken only when every one is. If his level is gone he begins the first one with his things.
+
+A maker still has to try an update with old saves. An object with a new id is a new object: a key taken under its old id lies there again. A function that gets another name can run `once` again. A script that waits with `after` before it opens the only way out leaves the player stuck when the update comes in between; let the way open by an event as well. A thing moved to where the player no longer comes cannot be reached.
 
 ## Off the thread of the game
 
@@ -64,7 +101,7 @@ The editor cannot do this: its window belongs to eframe, which has no way to cha
 
 ## For an agent
 
-`tickora_save_game` and `tickora_load_game`, with a path that ends in `.tksave` inside the server's folder. After a load the sound begins at that tick; what came before cannot be listened to.
+`tickora_save_game` and `tickora_load_game`, with a path that ends in `.tksave` inside the server's folder. `loaded` says `exactly`, `with_progress` or `differently`; `why` and `left_out` say the rest. After a load the sound begins at that tick; what came before cannot be listened to.
 
 ## Taken from others
 

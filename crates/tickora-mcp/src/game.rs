@@ -4,7 +4,7 @@ use tickora_audio::{AudioFormat, Block, Capture, Levels, Mixer};
 use tickora_core::ecs::World;
 use tickora_core::input::{InputCodec, InputLog};
 use tickora_core::save::Save;
-use tickora_core::sim::{Origin, Runner, Sim};
+use tickora_core::sim::{Loaded, Origin, Runner, Sim};
 use tickora_render::{PixelRect, Scene3, Viewport};
 
 use crate::host::{self, Host};
@@ -299,14 +299,19 @@ impl<P: Playable> Host for GameHost<P> {
         host::saved(&self.runner, &self.log, origin)
     }
 
-    fn load(&mut self, save: &Save) -> Result<(), String> {
-        let loaded = Runner::load(self.fresh(save.seed)?, save);
-        (self.runner, self.log) = loaded.map_err(|error| error.to_string())?;
+    fn load(&mut self, save: &Save) -> Result<Loaded, String> {
+        let opened = Runner::open(self.fresh(save.seed)?, save);
+        let opened = opened.map_err(|error| error.to_string())?;
+        (self.runner, self.log) = (opened.runner, opened.log);
         self.seed = save.seed;
         self.mixer = P::mixer();
         self.capture = Capture::starting_at(AudioFormat::DEFAULT, save.tick);
         self.loaded = Some(save.clone());
-        Ok(())
+        Ok(opened.loaded)
+    }
+
+    fn began_at(&self) -> u64 {
+        self.runner.began_at()
     }
 
     fn seed(&self) -> u64 {

@@ -7,7 +7,7 @@ use tickora_audio::{AudioFormat, Block, Capture, Levels, Mixer};
 use tickora_core::ecs::World;
 use tickora_core::input::InputLog;
 use tickora_core::save::Save;
-use tickora_core::sim::{Origin, Runner};
+use tickora_core::sim::{Loaded, Origin, Runner};
 use tickora_mcp::host;
 use tickora_mcp::scenario::Batch;
 use tickora_mcp::{Host, Registry};
@@ -240,10 +240,11 @@ impl Host for MineHost {
         host::saved(&self.runner, &self.log, origin)
     }
 
-    fn load(&mut self, save: &Save) -> Result<(), String> {
+    fn load(&mut self, save: &Save) -> Result<Loaded, String> {
         let seen = Seen::new(&Mine::starting(save.seed, self.start), save.seed);
-        let loaded = Runner::load(Mine::starting(save.seed, self.start), save);
-        (self.runner, self.log) = loaded.map_err(|error| error.to_string())?;
+        let opened = Runner::open(Mine::starting(save.seed, self.start), save);
+        let opened = opened.map_err(|error| error.to_string())?;
+        (self.runner, self.log) = (opened.runner, opened.log);
         self.seed = save.seed;
         let mut restarts = self.log.events().iter().rev();
         let restart = restarts.find(|event| event.input.starts_over());
@@ -252,7 +253,7 @@ impl Host for MineHost {
         self.mixer = sounds::mixer();
         self.capture = Capture::starting_at(AudioFormat::DEFAULT, save.tick);
         self.loaded = Some(save.clone());
-        Ok(())
+        Ok(opened.loaded)
     }
 
     fn seed(&self) -> u64 {

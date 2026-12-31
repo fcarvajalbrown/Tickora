@@ -142,6 +142,8 @@ fn the_name_is_replaced_everywhere_and_nothing_extra_is_copied() {
     assert!(game.join(".gitignore").is_file() && game.join(".mcp.json").is_file());
     assert!(!game.join("work").exists() && !game.join("target").exists());
     assert!(!game.join("tests/wider_room.rs").exists());
+    assert!(!game.join("tests/after_an_update.rs").exists());
+    assert!(!game.join("tests/saves").exists());
 }
 
 #[test]

@@ -20,7 +20,7 @@ use tickora_core::fx::Fx;
 use tickora_core::input::InputLog;
 use tickora_core::noise::Location;
 use tickora_core::rng::Rng;
-use tickora_core::save::Save;
+use tickora_core::save::{PROGRESS, Save};
 use tickora_core::sim::{Origin, Runner};
 use tickora_mcp::Playable;
 use tickora_project::Saving;
@@ -424,7 +424,7 @@ fn a_save_that_ends_while_the_game_is_paused_appears_in_the_menu() {
 }
 
 #[test]
-fn a_save_from_before_a_change_is_refused_in_plain_words() {
+fn a_save_from_before_a_change_and_without_progress_is_refused_in_plain_words() {
     let data = folder("before_a_change");
     let mut game = window(&data);
     let runner = Runner::new(
@@ -436,7 +436,8 @@ fn a_save_from_before_a_change_is_refused_in_plain_words() {
         start: None,
         seed: 1,
     };
-    let old = runner.save(origin, &InputLog::new()).unwrap();
+    let mut old = runner.save(origin, &InputLog::new()).unwrap();
+    old.parts.forget(PROGRESS);
     refuses_in_the_menu(&data, &mut game, &old);
 }
 
@@ -456,6 +457,7 @@ fn a_save_from_when_levels_had_letters_is_refused_whole() {
     let refused = Runner::load(Cellar::start(old.seed), &old).err().unwrap();
     let reason = "the save holds component door, which this game does not have";
     assert_eq!(refused.to_string(), reason);
+    old.parts.forget(PROGRESS);
     refuses_in_the_menu(&data, &mut game, &old);
 }
 
