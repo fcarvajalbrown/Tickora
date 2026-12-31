@@ -97,6 +97,11 @@ impl Browser {
         self.wants_reading.take()
     }
 
+    pub(crate) fn knows(&self, file: &AssetPath) -> bool {
+        let content = self.content.as_ref();
+        content.is_some_and(|content| content.file(file).is_some())
+    }
+
     pub(crate) fn folder_words(&self) -> String {
         if self.folder.is_empty() {
             "the folders of the project".to_string()

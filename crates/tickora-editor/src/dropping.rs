@@ -66,6 +66,7 @@ pub(crate) struct Dropping {
     to_place: Vec<ToPlace>,
     placed: Vec<ObjectId>,
     last: Option<Arrived>,
+    reveals: Option<AssetPath>,
     pub blender: Blender,
 }
 
@@ -154,6 +155,7 @@ impl EditorApp {
         self.take_what_was_dropped(context);
         self.ask_about_clashes(context);
         self.follow_the_copying(context);
+        self.show_what_came();
         self.tend_blender(context);
         self.place_what_is_ready(context);
         if self.dropping.is_busy() {
@@ -344,7 +346,7 @@ impl EditorApp {
             }
         }
         if let Some((_, file)) = arrived.groups.first() {
-            self.browser.reveal(file.as_str());
+            self.dropping.reveals = Some(file.clone());
         }
         for (_, file) in arrived.groups.iter().filter(|(it, _)| *it == Kind::Blender) {
             self.dropping.blender.try_again(file);
@@ -360,6 +362,18 @@ impl EditorApp {
             Said::Failed(format!("{words}. {}", refused.join(". ")))
         });
         context.request_repaint();
+    }
+
+    fn show_what_came(&mut self) {
+        let Some(file) = self.dropping.reveals.clone() else {
+            return;
+        };
+        let made = made_by_blender(&file);
+        let mut names = [Some(file), made].into_iter().flatten();
+        if let Some(file) = names.find(|file| self.browser.knows(file)) {
+            self.dropping.reveals = None;
+            self.browser.reveal(file.as_str());
+        }
     }
 
     fn tend_blender(&mut self, context: &Context) {

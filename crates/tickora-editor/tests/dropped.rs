@@ -262,7 +262,6 @@ fn a_table_dropped_in_is_listed_and_shown_with_its_mistakes() {
     desk.write("prices.csv", PRICES.as_bytes());
     desk.drop_all(&["prices.csv"], None);
     assert!(desk.has("tables/prices.csv"));
-    desk.go_to("tables");
     let file = AssetPath::new("tables/prices.csv").unwrap();
     assert_eq!(desk.project().project().text(&file), Some(PRICES));
     desk.click("prices");
@@ -290,7 +289,7 @@ fn the_way_up_that_was_chosen_is_kept_in_the_project() {
         unit_cm: Some(10.0),
     };
     desk.editor.app_mut().read_model_as(&model, told).unwrap();
-    desk.idle(4);
+    desk.idle(FRAMES_TO_BE_READ);
     assert!((desk.height("meshes/crate.obj") - 10.0).abs() < 1e-3);
     desk.click("crate");
     assert!(

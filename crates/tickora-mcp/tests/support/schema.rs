@@ -269,6 +269,12 @@ pub fn real_results_match(binary: &str, args: &[&str], host: &str, input: Value)
         ),
         ("tickora_read_meter", json!({ "name": "fear" })),
         (
+            "tickora_write_table",
+            json!({ "name": "prices", "text": "name,cost\nlamp,2.5\n" }),
+        ),
+        ("tickora_read_table", json!({ "name": "prices" })),
+        ("tickora_read_table", json!({})),
+        (
             "tickora_rename",
             json!({ "what": "item", "name": "fuse", "to": "old_fuse" }),
         ),
@@ -332,12 +338,6 @@ pub fn real_results_match(binary: &str, args: &[&str], host: &str, input: Value)
                 json!({ "ids": [id], "move_by": [0, 0, 5] }),
             ),
             ("tickora_delete_object", json!({ "ids": [id] })),
-            (
-                "tickora_write_table",
-                json!({ "name": "prices", "text": "name,cost\nlamp,2.5\n" }),
-            ),
-            ("tickora_read_table", json!({ "name": "prices" })),
-            ("tickora_read_table", json!({})),
             ("tickora_undo", json!({})),
             ("tickora_delete_object", json!({ "id": id })),
             ("tickora_save_project", json!({})),
