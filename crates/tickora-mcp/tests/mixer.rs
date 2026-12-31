@@ -33,7 +33,11 @@ fn listen_hears_the_mix_of_the_sliders_and_leaves_the_game_alone() {
     assert!((dropped - 12.04).abs() < 0.1, "{dropped}");
     let silent = listen(json!({ "levels": { "effects": 0 }, "describe": false }));
     assert_eq!(silent["left"]["rms_dbfs"], Value::Null);
-    let refused = call(&mut client, "tickora_listen", json!({ "levels": { "effects": 11 } }));
+    let refused = call(
+        &mut client,
+        "tickora_listen",
+        json!({ "levels": { "effects": 11 } }),
+    );
     assert_eq!(refused["isError"], true, "{refused}");
     assert_eq!(state(&mut client), before);
 }

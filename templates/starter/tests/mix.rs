@@ -16,8 +16,7 @@ const NOT_SPOKEN: &str = r#""speech": false, "subtitle": "Paper moves.""#;
 const WITHOUT_WORDS: &str = r#""speech": true"#;
 
 fn room_with_a_sound(said: &str) -> Cellar {
-    let floor =
-        r#"{"id": "mesh-a", "kind": "mesh", "at": [100, 100, 0], "set": {"mesh": "meshes/floor.glb"}}"#;
+    let floor = r#"{"id": "mesh-a", "kind": "mesh", "at": [100, 100, 0], "set": {"mesh": "meshes/floor.glb"}}"#;
     let start = r#"{"id": "start-a", "kind": "start", "at": [100, 100, 0]}"#;
     let sound = format!(
         r#"{{"id": "sound-a", "kind": "sound", "at": [100, 100, 150], "set": {{"sound": "audio/paper.wav", "starts_playing": true, "loop": true, {said}}}}}"#

@@ -3,12 +3,12 @@ use std::path::Path;
 use std::sync::Arc;
 
 use tickora_assets::{AssetPath, AssetSet};
+use tickora_audio::graph::{EFFECTS, VOICES};
+use tickora_audio::music::MUSIC;
 use tickora_audio::{
     Attenuation, AudioFormat, Envelope, MixGraph, Mixer, Pick, Score, SoundBank, SoundDef, SoundId,
     SubmixDef, SubmixId, Variation,
 };
-use tickora_audio::graph::{EFFECTS, VOICES};
-use tickora_audio::music::MUSIC;
 use tickora_core::fx::Fx;
 use tickora_objects::ticks_of_samples;
 
@@ -132,11 +132,7 @@ fn name_at(file: &str, reach: Fx, is_loop: bool) -> Option<String> {
     let [.., farthest] = PLACED_REACHES;
     let mut reaches = PLACED_REACHES.into_iter();
     let reach = reaches.find(|it| Fx::from_int(*it) >= reach);
-    Some(placed_name(
-        stem(file)?,
-        reach.unwrap_or(farthest),
-        is_loop,
-    ))
+    Some(placed_name(stem(file)?, reach.unwrap_or(farthest), is_loop))
 }
 
 fn add(
