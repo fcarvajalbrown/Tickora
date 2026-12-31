@@ -152,7 +152,7 @@ fn save(runner: &Runner<Cellar>, log: &InputLog<Command>) -> Save {
 fn after_the_door(project: &Project) -> Save {
     let mut runner = Runner::new(project.open(), SEED);
     let mut log = InputLog::new();
-    log.push(10, Command::Close);
+    log.push(10, Command::Use);
     log.push(20, Command::Use);
     runner.run(&log, 200);
     let cellar = runner.sim();
@@ -304,7 +304,10 @@ fn a_wall_where_he_stood_moves_him_to_a_place_with_room() {
     assert_eq!((stands.x, stands.y), (feet.x, feet.y));
     opened.runner.run(&opened.log, 120);
     let after: Location = *opened.runner.sim().player();
-    assert!(distance(feet, after) < Fx::from_int(5), "{feet:?} {after:?}");
+    assert!(
+        distance(feet, after) < Fx::from_int(5),
+        "{feet:?} {after:?}"
+    );
 }
 
 fn creature(asleep: bool) -> String {
@@ -316,7 +319,8 @@ fn creature(asleep: bool) -> String {
 #[test]
 fn a_creature_that_begins_where_he_stood_sends_him_to_a_place_he_knows() {
     let project = Project::new("creature");
-    let candle = r#"{"id": "save_place-a", "kind": "save_place", "name": "Candle", "at": [900, 100, 150]}"#;
+    let candle =
+        r#"{"id": "save_place-a", "kind": "save_place", "name": "Candle", "at": [900, 100, 150]}"#;
     let hall = |more: &[&str]| project.write(HALL, &level("", &furnished(more)));
     hall(&[candle]);
     let mut runner = Runner::new(project.open(), SEED);
@@ -433,7 +437,7 @@ fn an_item_on_the_floor_stays_there_and_is_not_doubled() {
     let project = Project::with_the_hall("dropped");
     let mut runner = Runner::new(project.open(), SEED);
     let mut log = InputLog::new();
-    log.push(10, Command::Close);
+    log.push(10, Command::Use);
     log.push(20, Command::Drop(0));
     runner.run(&log, 60);
     let all = |cellar: &Cellar| {

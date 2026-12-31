@@ -699,9 +699,8 @@ impl Objects {
     pub(crate) fn keep_the_story(&self, progress: &mut LevelProgress) {
         let state = &self.state;
         let leaves = state.crossing.is_some();
-        let is_leaving = |event: &Event| {
-            leaves && event.object == Thing::Level && event.event == LEFT
-        };
+        let is_leaving =
+            |event: &Event| leaves && event.object == Thing::Level && event.event == LEFT;
         let events = state.events.iter().filter(|event| !is_leaving(event));
         progress.events = events.cloned().collect();
         progress.late = state.late.iter().cloned().collect();
