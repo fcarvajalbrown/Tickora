@@ -1,0 +1,16 @@
+{
+  "name": "hide beside the shut door while the creature walks its round past the passage it never enters",
+  "host": "starter-game",
+  "seed": 1,
+  "start": "hiding_room",
+  "inputs": [
+    {"at": 4, "inputs": [{"type": "lamp"}]},
+    {"at": 5, "inputs": [{"type": "use"}]}
+  ],
+  "run_to": 3600,
+  "expect": [
+    {"at": 200, "entity": {"index": 2, "generation": 0}, "field": "walks_a_round.goes_to", "value": {"eq": "path_node-hd01"}},
+    {"at": 3600, "entity": {"index": 2, "generation": 0}, "field": "seeks_who_hides.knows_where_he_hides", "value": {"eq": false}},
+    {"at": 3600, "entity": {"index": 0, "generation": 0}, "field": "player.outcome", "value": {"eq": "playing"}}
+  ]
+}
