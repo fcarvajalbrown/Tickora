@@ -337,6 +337,7 @@ A model that moves with the animations in its file: bones, or whole parts that s
 | `starts_at` | seconds | 0 | How far into the first animation it begins |
 | `starts_anywhere` | yes or no | yes | A loop that plays from the start begins at a moment of its own, so that two of the same do not move in step |
 | `fade` | seconds, 0 to 10 | 0.3 | Time in which one animation goes over into the next |
+| `state_machine` | text | empty | A state machine drawn in the Graph panel, which chooses what is seen ([state-machines.md](state-machines.md)) |
 | `animation` | text | empty | Name in the file. Empty is the first there |
 | `loop` | yes or no | yes | |
 | `speed` | percent, 1 to 1,000 | 100 | |
@@ -561,6 +562,7 @@ The hunter of the starter, with its numbers as settings. ADR 0012 asks for a rea
 | `model` | model file | none | A model that moves, drawn where the creature is. Empty leaves its look to the game |
 | `scale` | 0.01 to 1,000 | 1 | Size of the model |
 | `still_animation`, `prowl_animation`, `search_animation`, `hunt_animation` | text | empty | Names of animations in the model: standing, walking around, going to look and searching, hunting. Empty is none |
+| `state_machine` | text | empty | A state machine drawn in the Graph panel, which chooses the animations in place of these four ([state-machines.md](state-machines.md)) |
 | `path` | id of a path node | none | The first node of its round. Empty lets it walk around where it likes |
 | `keeps_to_path` | percent, 0 to 100 | 100 | How often its next walk is to the path and not to a place of its own choice |
 
@@ -569,7 +571,7 @@ The hunter of the starter, with its numbers as settings. ADR 0012 asks for a rea
 | Each tick | Hears, sees, chooses, walks, catches |
 | Events | `noticed` (begins to hunt), `lost`, `caught`, `woke` |
 | Actions | `wake`, `sleep`, common. A creature that is off is not in the world: not drawn, not solid, catches nobody |
-| Readings | `is_awake`, `is_hunting` |
+| Readings | `is_awake`, `is_hunting`, `is_searching` |
 | State | place, facing, steps, asleep, what it is doing, where it is going, ticks waited, ticks that something held it up, the doors and points it leaves alone, how far it walked without getting on, its random numbers. A hunter also: how sure it is that it sees the player, places left to comb, where it lost him, how long it has stayed around one place |
 | Seen and heard | The creature. On `caught` the game is lost, or goes back to the last save |
 | Several | Each decides in the order of the ids. They ignore each other's noises: a noise that a creature made, a door it opened or struck included, calls no creature. They walk through each other |
@@ -918,7 +920,7 @@ This is one table in `Kinds`. The editor's lists, the script's words, the boxes 
 | `hiding_spot` | `entered`, `left`, `looked_into`, `pulled_out` | `let_out` | `is_occupied` |
 | `no_go_area`, `path_node` | none | none | none |
 | `point_light`, `spot_light` | `lit`, `put_out` | `light`, `put_out`, `toggle` | `is_lit` |
-| `creature` | `noticed`, `lost`, `caught`, `woke` | `wake`, `sleep` | `is_awake`, `is_hunting` |
+| `creature` | `noticed`, `lost`, `caught`, `woke` | `wake`, `sleep` | `is_awake`, `is_hunting`, `is_searching` |
 | `lamp_oil` | `taken` | none | `is_taken` |
 | `loose_thing` | `grabbed`, `let_go`, `thrown`, `hit_hard` | none | `is_held` |
 | `drawer`, `lid` | `grabbed`, `let_go`, `thrown`, `opened`, `shut` | `open`, `shut` | `is_held`, `is_open` |
