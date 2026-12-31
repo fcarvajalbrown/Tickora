@@ -908,7 +908,7 @@ impl Playable for Cellar {
 fn is_out_of_the_world(physics: &PhysicsWorld, feet: Location) -> bool {
     let margin = Fx::from_int(tuning::OUT_OF_THE_WORLD_CM);
     let lowest = physics.lowest_solid();
-    lowest.is_some_and(|lowest| feet.z < lowest - margin)
+    lowest.is_none_or(|lowest| feet.z < lowest - margin)
 }
 
 fn put<T: Component>(world: &mut World, entity: Entity, component: T) {
