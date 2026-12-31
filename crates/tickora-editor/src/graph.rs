@@ -37,7 +37,6 @@ const BETWEEN: f32 = 4.0;
 const TICKS_IN_A_SECOND: f32 = 60.0;
 const ROOM_AROUND: f32 = 60.0;
 const WHEEL_FOR_TWICE: f32 = 290.0;
-const LEAST_DRAG: f32 = 8.0;
 const MENU_WIDE: f32 = 300.0;
 const MENU_HIGH: f32 = 320.0;
 const MOST_OFFERED: usize = 200;
@@ -663,6 +662,7 @@ impl GraphPanel {
             is_connected: false,
             spots: Rc::default(),
             rects: Vec::new(),
+            scope: None,
             put: None,
             deed: None,
         };
@@ -674,6 +674,7 @@ impl GraphPanel {
             is_connected,
             spots,
             rects,
+            scope,
             put,
             deed,
             ..
@@ -681,6 +682,16 @@ impl GraphPanel {
         let spots = spots.take();
         if let Some((id, step)) = put {
             self.ask(path, name, Act::Put { id, step });
+        }
+        let pointer = ui.input(|input| input.pointer.latest_pos());
+        let pointer = pointer.map(|at| self.lens.inverse() * at);
+        let is_on_a_box = pointer.is_some_and(|at| {
+            rects.iter().any(|(_, rect)| rect.contains(at))
+                || spots.iter().any(|(_, rect)| rect.contains(at))
+        });
+        if let (true, Some(scope)) = (is_on_a_box, scope) {
+            let layer = LayerId::new(ui.layer_id().order, id);
+            graph_view::leave_the_pointer_to_the_box(ui, layer, scope, &self.drawing.snarl);
         }
         self.tell(ui, ground, &rects, &spots);
         self.touch_boxes(ui, id, &sheet);
@@ -956,7 +967,7 @@ impl GraphPanel {
         let from = self.carried_from.take().or(origin);
         let carry = self.carry.take().filter(|_| !is_connected);
         if let (Some(carry), Some(at), Some(from)) = (carry, at, from)
-            && from.distance(at) >= LEAST_DRAG
+            && from.distance(at) > ui.ctx().options(|it| it.input_options.max_click_dist)
         {
             let over = rects.iter().rfind(|(_, rect)| rect.contains(back * at));
             let over = over.map(|(node, _)| self.drawing.id(*node).to_string());

@@ -4,8 +4,8 @@ use std::rc::Rc;
 
 use egui::epaint::Shadow;
 use egui::{
-    Align2, Color32, FontId, Frame, Painter, Pos2, Rect, Response, Sense, Stroke, Style, Ui, Vec2,
-    emath::TSTransform, pos2, vec2,
+    Align2, Color32, FontId, Frame, Id, LayerId, Painter, Pos2, Rect, Response, Sense, Stroke,
+    Style, Ui, UiBuilder, Vec2, emath::TSTransform, pos2, vec2,
 };
 use egui_snarl::ui::{
     BackgroundPattern, Grid, NodeLayout, PinPlacement, PinWireInfo, SelectionStyle, SnarlPin,
@@ -18,7 +18,7 @@ use crate::graph_edits;
 use crate::graph_fields::Pen;
 use crate::look::Look;
 
-pub(crate) const WIDE: f32 = 190.0;
+pub(crate) const WIDE: f32 = 180.0;
 pub(crate) const LINE: f32 = 24.0;
 const WIDE_START: f32 = 110.0;
 const TITLE_HIGH: f32 = 18.0;
@@ -95,6 +95,7 @@ pub(crate) struct Viewer<'a> {
     pub is_connected: bool,
     pub spots: Spots,
     pub rects: Vec<(NodeId, Rect)>,
+    pub scope: Option<Id>,
     pub put: Option<(String, Step)>,
     pub deed: Option<(String, Deed)>,
 }
@@ -126,7 +127,7 @@ fn rows(step: Option<&Step>) -> usize {
 
 fn room_of_exits(step: Option<&Step>) -> f32 {
     if step.is_some_and(Step::has_two_exits) {
-        EXIT_WORD
+        EXIT_WORD + BETWEEN
     } else {
         0.0
     }
@@ -442,7 +443,7 @@ impl SnarlViewer<Shown> for Viewer<'_> {
     ) {
         let shown = &snarl[node];
         let step = shown.step.as_ref();
-        let across = wide(step) - 2.0 * AROUND - 2.0 * BETWEEN - room_of_exits(step);
+        let across = wide(step) - 2.0 * AROUND - 3.0 * BETWEEN - room_of_exits(step);
         let size = vec2(across, LINE * rows(step) as f32);
         let (place, _) = ui.allocate_exact_size(size, Sense::hover());
         let (Some(step), true) = (step, self.lens.scaling >= FIELDS_FROM) else {
@@ -457,6 +458,7 @@ impl SnarlViewer<Shown> for Viewer<'_> {
 
     fn final_node_rect(&mut self, node: NodeId, rect: Rect, ui: &mut Ui, snarl: &mut Snarl<Shown>) {
         self.rects.push((node, rect));
+        self.scope = Some(ui.scope_id());
         let shown = &snarl[node];
         let Some(font) = self.letters(SMALL_SIZE) else {
             return;
@@ -523,10 +525,26 @@ impl SnarlViewer<Shown> for Viewer<'_> {
     }
 }
 
-pub(crate) fn frame_of(context: &egui::Context, graph: egui::Id, node: NodeId) -> Option<Response> {
+pub(crate) fn frame_of(context: &egui::Context, graph: Id, node: NodeId) -> Option<Response> {
     context.read_response(graph.with(("snarl-node", node)).with("frame"))
 }
 
-pub(crate) fn drag_with_shift(context: &egui::Context, graph: egui::Id) -> Option<Response> {
+pub(crate) fn drag_with_shift(context: &egui::Context, graph: Id) -> Option<Response> {
     context.read_response(graph.with("select"))
+}
+
+pub(crate) fn leave_the_pointer_to_the_box(
+    ui: &mut Ui,
+    layer: LayerId,
+    scope: Id,
+    snarl: &Snarl<Shown>,
+) {
+    let builder = UiBuilder::new().layer_id(layer).max_rect(Rect::ZERO);
+    let above = ui.new_child(builder);
+    for wire in snarl.wires() {
+        let id = scope.with(wire);
+        if above.ctx().read_response(id).is_some() {
+            above.interact(Rect::NOTHING, id, Sense::hover());
+        }
+    }
 }

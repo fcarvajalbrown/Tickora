@@ -527,11 +527,39 @@ fn the_menu_of_a_box_doubles_cuts_and_pastes_with_the_mouse_alone() {
 }
 
 #[test]
+fn a_box_with_a_wire_behind_it_is_chosen_and_its_wire_is_not_cut() {
+    let graph = r#"{"format": "tickora-graph 0", "functions": {"door_scare": {
+        "boxes": {"wait-a2b3": {"wait": 1}, "say-c4d5": {"say": "It is locked."}},
+        "wires": {"start": "say-c4d5"}}},
+        "places": {"door_scare": {"start": [0, 0], "wait-a2b3": [300, 0], "say-c4d5": [600, 0]}}}"#;
+    let mut desk = Desk::with_the_panel("behind", Some(graph));
+    let zoom = desk.panel().zoom();
+    let over_the_wire = desk.rect("Box Wait").min + vec2(30.0, ENTRY) * zoom;
+    desk.click_at(over_the_wire, Modifiers::NONE);
+    assert_eq!(desk.chosen(), ["wait-a2b3"]);
+    desk.button(over_the_wire, PointerButton::Secondary, true, Modifiers::NONE);
+    desk.button(over_the_wire, PointerButton::Secondary, false, Modifiers::NONE);
+    desk.window.run_steps(4);
+    assert_eq!(desk.wires().len(), 1);
+    desk.press(&["Delete"]);
+    assert_eq!(desk.graph().functions[SCARE].boxes.len(), 1);
+    assert_eq!(desk.wires().len(), 1);
+    let between = desk.rect("Exit of Start").center() + vec2(150.0 * zoom, 0.0);
+    desk.window.hover_at(between);
+    desk.window.run_steps(2);
+    desk.button(between, PointerButton::Secondary, true, Modifiers::NONE);
+    desk.button(between, PointerButton::Secondary, false, Modifiers::NONE);
+    desk.window.run_steps(4);
+    assert!(desk.wires().is_empty());
+}
+
+#[test]
 fn a_wire_is_moved_to_another_box_with_ctrl_held() {
     let mut desk = Desk::with_the_panel("rewire", Some(SAMPLE));
     let from = desk.rect(&format!("Entry of {WHISPER}")).center();
     let to = desk.rect(&format!("Entry of {DOOR_SHUT}")).center();
-    desk.window.event(Event::ModifiersChanged(Modifiers::COMMAND));
+    desk.window
+        .event(Event::ModifiersChanged(Modifiers::COMMAND));
     desk.drag(from, to);
     desk.window.event(Event::ModifiersChanged(Modifiers::NONE));
     desk.window.run_steps(4);
