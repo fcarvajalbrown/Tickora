@@ -42,12 +42,14 @@ cargo run --release --bin starter-game-mcp -- doctor
 | --- | --- |
 | `{"type":"move","forward":1,"right":0}` | walk, -1 to 1 each, held until the next one |
 | `{"type":"run","on":true}` | run, held |
+| `{"type":"jump"}` | jump, from the ground only; who crouches stands up first |
+| `{"type":"crouch","on":true}` | crouch until `"on":false`; he stays down while something is above him |
 | `{"type":"look","yaw":9000,"pitch":0}` | turn by hundredths of a degree; positive yaw is right |
 | `{"type":"lamp"}` | lamp on or off |
 | `{"type":"use"}` | whatever the prompt offers |
 | `{"type":"restart"}` | start again |
 
-Walking goes 2 m in 50 ticks, running in 25. Yaw 0 looks towards the top of the map, 9000 towards the right. The player starts at yaw 15000.
+Walking goes 2 m in 50 ticks, running in 25, crouched in 100. A jump lasts 37 ticks and carries him 1.4 m walking and 2.9 m running. Yaw 0 looks towards the top of the map, 9000 towards the right. The player starts at yaw 15000.
 
 ## State worth asserting
 
@@ -61,7 +63,7 @@ Entity 0 is the player. The objects of the level that act come after it in the o
 | `placed_creature.sees_quarry` | whether it sees the player now |
 | `placed_door.opening`, `placed_door.locked` | true once it was opened, false when it is shut; whether it is locked |
 | `key.state`, `note.read`, `placed_lamp.lit` | `lying`, `carried` or `gone`; whether the note was read; whether a lamp of the level burns |
-| `character.blocked_by`, `character.on_ground` | what stops the player, and whether he stands |
+| `character.blocked_by`, `character.on_ground`, `character.crouching` | what stops the player, whether he stands on something, whether he is down |
 
 ## Rules that keep it working
 

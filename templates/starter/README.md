@@ -10,6 +10,8 @@ cargo run --release
 | --- | --- | --- |
 | W A S D, mouse | Sticks | Walk, look. The left stick walks at any speed |
 | Shift | Left stick pressed | Run, loudly. On the stick, until it is let go |
+| Space | Right shoulder | Jump. The landing is heard, farther the deeper the fall |
+| Left control | B | Crouch: lower, slower and quieter. Press again to stand up, or run, or jump. *Hold to crouch* in the settings keeps him down only while the key is held |
 | E | A | Read the note, save, take the key and the lamp oil, open or shut the door, climb out |
 | F | X | Lamp on or off |
 | Tab | View | Pack: look at what you carry, use, combine or drop it |
@@ -23,7 +25,7 @@ The menu's "Controls" page changes every key and button, except Esc and the cont
 
 You save at the lantern on the barrels of the first room, and the game saves by itself the first time you come to the key and the oil. Each of the two keeps its last save, in `saves/` of the folder below.
 
-Nine levels come with it. `cellar` is the game. `empty_room` is for building something of your own, and nothing hunts you there. The other seven are small examples: `small_room`, won with a key, and `store_room` behind it, `workshop` with things to grab and throw, `hanging_room` with a model that moves, `machine_room` with a ladder, a lift, a lever and a wheel, `graph_room`, whose trigger runs a graph, and `hiding_room`, where a creature walks its round and you hide with E, or slip into a passage it never enters. `--start` opens one of them:
+Ten levels come with it. `cellar` is the game. `empty_room` is for building something of your own, and nothing hunts you there. The other eight are small examples: `small_room`, won with a key, and `store_room` behind it, `workshop` with things to grab and throw, `hanging_room` with a model that moves, `machine_room` with a ladder, a lift, a lever and a wheel, `graph_room`, whose trigger runs a graph, `hiding_room`, where a creature walks its round and you hide with E, or slip into a passage it never enters, and `drop_room` with a gap to jump over, a drop and a low passage. `--start` opens one of them:
 
 ```
 cargo run --release -- --start empty_room
@@ -56,7 +58,7 @@ To make the oil room 2 m wider, select its four walls farthest from the start an
 
 `levels/cellar.rhai` has the two sentences at the beginning, and puts out the lamp by the oil a moment after the key is taken: the key runs `the_lamp_fails` when it is *taken*. The words of the note are the setting `text` of `Note` in the folder `Start room`.
 
-**`src/tuning.rs`** has the numbers: walking speed, how long the lamp burns and how far each noise carries. How fast the creature is and how far it sees are settings of the creature in the level.
+**`src/tuning.rs`** has the numbers: walking speed, how long the lamp burns and how far each noise carries. `MAY_JUMP` and `MAY_CROUCH` say whether the player can do either. Beside them are how fast he leaves the ground, his height standing and crouched, and his speed and steps while crouched. A passage has to be higher than `CROUCHED_CM`, and lower than `STANDING_CM` if he is to crouch in it. How fast the creature is and how far it sees are settings of the creature in the level.
 
 `cargo test --release` then says whether the cellar can still be won: the door must stand between the start and the exit, the key must lie on the near side of it, and with the door open both the exit and the creature must have a way to the start. The creature may start behind the door. It also looks for gaps between the pieces. `scenarios/win.json` and `scenarios/lose.json` are two recorded games step by step, and `look.json` is the walk that takes the pictures. A changed room or a new speed makes them end in other hashes, and the tests fail until the new ones are written:
 
