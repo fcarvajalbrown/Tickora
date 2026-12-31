@@ -87,6 +87,7 @@ fn the_state_that_plays_is_lit_in_the_panel_while_the_game_plays() {
 fn an_agent_reads_a_state_machine_changes_it_and_is_told_what_is_wrong() {
     let game = a_copy_of_the_game("states-agent");
     let mut agent = Agent::start(&game.0);
+    agent.call("tickora_open_project", json!({}));
     let (level, file) = (LEVEL, "levels/state_room.graph.json");
     let asked = json!({ "level": level, "file": file });
     let read = agent.call("tickora_read_script", asked.clone());
