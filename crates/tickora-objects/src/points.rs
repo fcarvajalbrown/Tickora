@@ -303,6 +303,7 @@ impl Points {
                     nodes,
                     creature: at,
                     player: at,
+                    player_eyes_cm: person.eyes_cm,
                     person,
                 };
                 let is_door =

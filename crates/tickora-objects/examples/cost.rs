@@ -255,6 +255,7 @@ fn play(game: &mut Game<Counted>, tick: u64, feet: Location) -> [Duration; PARTS
     };
     let prey = Prey {
         feet,
+        eyes_cm: 170,
         is_lit: objects.lights_the_player(world, &seen),
         noises: &game.noises,
     };

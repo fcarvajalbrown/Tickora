@@ -52,6 +52,7 @@ pub struct Around<'a> {
     pub nodes: &'a Nodes,
     pub creature: Location,
     pub player: Location,
+    pub player_eyes_cm: i32,
     pub person: Person,
 }
 
@@ -208,7 +209,9 @@ impl Around<'_> {
     }
 
     fn shows(&self, from: Location, to: Location) -> bool {
-        [self.person.eyes_cm, self.person.chest_cm]
+        let eyes = self.player_eyes_cm;
+        let chest = self.person.chest_cm * eyes / self.person.eyes_cm.max(1);
+        [eyes, chest]
             .into_iter()
             .any(|height| self.sees_through(from, above(to, height)))
     }

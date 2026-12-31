@@ -261,12 +261,14 @@ impl Cellar {
         let mover = self.player::<Mover>();
         let [pitch, yaw] = [mover.pitch, mover.yaw].map(|turn| Fx::from_ratio(turn.into(), 100));
         let at = self.eye();
-        let floor = self.player::<CharacterMovement>().floor;
+        let movement = self.player::<CharacterMovement>();
+        let floor = movement.floor;
         things::Player {
             feet: *self.player(),
             eye: at,
             gaze: Axes::from_degrees(pitch, yaw, Fx::ZERO).forward,
             view: Eye { at, pitch, yaw },
+            eyes_cm: movement.eye_height.floor_to_int() as i32,
             stands_on: match floor.map(|floor| floor.struck) {
                 Some(Struck::Body(entity)) => Some(entity),
                 _ => None,

@@ -169,6 +169,7 @@ pub struct Creature<'a> {
 #[derive(Clone, Copy, Debug)]
 pub struct Prey<'a> {
     pub feet: Location,
+    pub eyes_cm: i32,
     pub is_lit: bool,
     pub noises: &'a [Noise],
 }
@@ -1014,6 +1015,11 @@ pub(crate) fn step(
             nodes: without_some.as_deref().unwrap_or(left),
             creature: from,
             player: sought.quarry.at,
+            player_eyes_cm: if objects.is_out_of_sight() {
+                ground.person.eyes_cm
+            } else {
+                prey.eyes_cm
+            },
             person: ground.person,
         },
         region,

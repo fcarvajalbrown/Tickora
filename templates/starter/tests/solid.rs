@@ -378,6 +378,7 @@ fn the_creature_does_not_catch_a_player_who_stands_well_above_it() {
             nodes: &ways,
             creature,
             player,
+            player_eyes_cm: tuning::EYES_CM,
             person: tuning::person(),
         };
         assert!(around.clear(&creature, &player), "{height}");

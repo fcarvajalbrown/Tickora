@@ -69,6 +69,7 @@ pub struct Player {
     pub gaze: Location,
     pub view: Eye,
     pub stands_on: Option<Entity>,
+    pub eyes_cm: i32,
 }
 
 fn is_clear(physics: &PhysicsWorld, from: Location, to: Location) -> bool {
@@ -445,6 +446,7 @@ impl Things {
         let noises = noises_in(world);
         let prey = Prey {
             feet: player.feet,
+            eyes_cm: player.eyes_cm,
             is_lit,
             noises: &noises,
         };

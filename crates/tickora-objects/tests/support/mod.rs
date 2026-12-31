@@ -306,6 +306,7 @@ impl<F: Functions> Game<F> {
         if self.solids.is_some() {
             let prey = Prey {
                 feet,
+                eyes_cm: 165,
                 is_lit: self.is_lit,
                 noises: &self.noises,
             };
