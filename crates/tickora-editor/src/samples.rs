@@ -2,9 +2,15 @@ use std::f32::consts::{PI, TAU};
 use std::sync::{Arc, LazyLock};
 
 use tickora_assets::AssetSet;
-use tickora_render::{Drawn, Mesh, PerspectiveCamera, PointLight, Primitive, Rotator, Scene3};
+use tickora_render::{
+    Drawn, Mesh, MeshInstance, PerspectiveCamera, PointLight, Primitive, Rotator, Scene3,
+};
 
 const BEHIND: [u8; 4] = [62, 62, 66, 255];
+const BAR_WIDE: f32 = 0.4;
+const BAR_HIGH: f32 = 6.0;
+const BARS_ASIDE: i32 = 2;
+const BAR_COLOR: [f32; 4] = [0.5, 0.36, 0.2, 1.0];
 const HALF_SIDE_CM: f32 = 50.0;
 const AROUND: usize = 48;
 const DOWN: usize = 24;
@@ -145,9 +151,52 @@ pub(crate) fn lit_scene(camera: PerspectiveCamera, turn: Rotator, radius: f64) -
     scene
 }
 
+fn bar() -> Mesh {
+    sheet("bar", 1, 1, false, |across, down| {
+        let position = [0.0, (across - 0.5) * BAR_WIDE, (0.5 - down) * BAR_HIGH];
+        (position, [-1.0, 0.0, 0.0], [across, down])
+    })
+}
+
+pub(crate) fn stand_bars_behind_glass(scene: &mut Scene3, turn: Rotator, radius: f64) {
+    static BAR: LazyLock<Arc<Mesh>> = LazyLock::new(|| Arc::new(bar()));
+    let parts = scene.instances.iter().flat_map(|it| &it.mesh.primitives);
+    let mut drawn = parts.map(|part| scene.material(&part.material).drawn);
+    if !drawn.any(|drawn| drawn == Drawn::Glass) {
+        return;
+    }
+    let [forward, right, _] = turn.axes();
+    for place in -BARS_ASIDE..=BARS_ASIDE {
+        let aside = f64::from(place) * 2.0 * f64::from(BAR_WIDE) * radius;
+        let at = [0, 1, 2].map(|axis| forward[axis] * radius * 2.0 + right[axis] * aside);
+        let mut bar = MeshInstance::new(BAR.clone(), at);
+        bar.rotation = turn;
+        bar.scale = radius;
+        bar.color = Some(BAR_COLOR);
+        scene.instances.push(bar);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tickora_render::Material;
+
+    #[test]
+    fn bars_stand_behind_glass_and_behind_nothing_else() {
+        let turn = Rotator::default();
+        let camera = PerspectiveCamera::new([-300.0, 0.0, 0.0], turn, 40.0).unwrap();
+        let count = |material: Material| {
+            let mut scene = lit_scene(camera, turn, RADIUS_CM);
+            let ball = Sample::Ball.wearing(&AssetSet::default(), "thing");
+            scene.instances = vec![MeshInstance::new(ball, [0.0; 3])];
+            scene.materials.insert("thing".to_string(), material);
+            stand_bars_behind_glass(&mut scene, turn, RADIUS_CM);
+            scene.instances.len()
+        };
+        assert_eq!(count(Material::MATTE), 1);
+        assert_eq!(count(Material::glass(0.9)), 6);
+    }
 
     #[test]
     fn the_ball_and_the_wall_face_outward_and_fill_a_metre() {

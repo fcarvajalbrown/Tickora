@@ -1,6 +1,6 @@
 use tickora_render::tone::decode_byte;
 use tickora_render::{
-    CULLS, Material, MeshInstance, PerspectiveCamera, Scene3, ViewMode, layer_color, skipped,
+    CULLS, Drawn, Material, MeshInstance, PerspectiveCamera, Scene3, ViewMode, layer_color, skipped,
 };
 
 pub const EDGES: [u8; 4] = [150, 215, 255, 170];
@@ -89,7 +89,19 @@ impl Shading {
             | Shading::Wireframe
             | Shading::LitWireframe
             | Shading::Cost => None,
-            Shading::LightOnly => Some(painted(scene, |_, _| GREY)),
+            Shading::LightOnly => {
+                let mut grey = painted(scene, |_, _| GREY);
+                for (name, material) in &scene.materials {
+                    if material.drawn == Drawn::Glass {
+                        let glass = Material {
+                            rough: Material::MATTE.rough,
+                            ..Material::glass(material.clear)
+                        };
+                        grey.materials.insert(name.clone(), glass);
+                    }
+                }
+                Some(grey)
+            }
             Shading::Triangles => Some(painted(scene, |_, instance| {
                 band(instance.mesh.triangle_count())
             })),
@@ -216,6 +228,19 @@ mod tests {
         assert_eq!(grey.instances.len(), 2);
         assert_eq!(grey.instances[1].color, Some(linear(GREY)));
         assert_eq!(grey.instances[1].location, scene.instances[1].location);
+    }
+
+    #[test]
+    fn glass_stays_clear_where_only_the_light_is_shown() {
+        let mut scene = scene();
+        let glass = Material::glass(0.9);
+        scene.materials.insert("pane".to_string(), glass);
+        let painted = |shading: Shading| {
+            let painted = shading.painted(&scene, &scene.camera, (64, 64)).unwrap();
+            painted.materials["pane"].drawn
+        };
+        assert_eq!(painted(Shading::LightOnly), Drawn::Glass);
+        assert_eq!(painted(Shading::Triangles), Drawn::Solid);
     }
 
     #[test]

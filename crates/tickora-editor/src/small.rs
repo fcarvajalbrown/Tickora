@@ -20,7 +20,7 @@ use tickora_render::{
 };
 
 use crate::content::{Content, ContentFile, Sort};
-use crate::samples::{Sample, lit_scene};
+use crate::samples::{Sample, lit_scene, stand_bars_behind_glass};
 
 pub const SIDE: u32 = 128;
 pub const KEPT_IN: &str = "work/editor/pictures";
@@ -577,6 +577,7 @@ impl Bench {
             };
             scene.textures.insert(name.clone(), image);
         }
+        stand_bars_behind_glass(&mut scene, FROM_A_CORNER, RADIUS);
         let renderer = self
             .renderer
             .get_or_insert_with(|| Renderer::on_device(graphics));

@@ -17,6 +17,7 @@ const HEAD: [&str; 2] = ["format", "version"];
 #[derive(Clone, Debug, PartialEq)]
 pub struct Held {
     pub member: &'static Member,
+    pub usual: Usual,
     pub value: Option<Json>,
 }
 
@@ -38,8 +39,8 @@ fn number(value: f64) -> Json {
     Json::Number(value.to_string())
 }
 
-fn usual(member: &Member) -> Json {
-    match member.usual {
+fn usual(usual: Usual) -> Json {
+    match usual {
         Usual::Nothing => Json::Text(String::new()),
         Usual::Number(value) => number(value),
         Usual::Colour(parts) => Json::List(parts.map(number).to_vec()),
@@ -119,7 +120,11 @@ impl Sheet {
             let own = written.get(member.name).copied();
             let value = own.and_then(|value| part_of(member, value));
             let value = value.filter(|value| fits(member, value));
-            (own.is_some() || member.is_seen(drawn)).then_some(Held { member, value })
+            (own.is_some() || member.is_seen(drawn)).then_some(Held {
+                member,
+                usual: member.usual_in(drawn),
+                value,
+            })
         });
         let is_shown = |name: &str| described().any(|member| member.name == name);
         let kept = found
@@ -155,7 +160,7 @@ impl Sheet {
 
     pub fn value(&self, key: &str) -> Option<Json> {
         let held = self.held.iter().find(|it| it.member.key() == key)?;
-        Some(held.value.clone().unwrap_or_else(|| usual(held.member)))
+        Some(held.value.clone().unwrap_or_else(|| usual(held.usual)))
     }
 }
 
@@ -168,7 +173,7 @@ fn whole_value(text: &str, member: &Member, value: Json) -> Result<Json, String>
     let mut parts = match own.map(|it| it.value) {
         Some(Json::List(parts)) if parts.len() == member.parts() => parts,
         _ if member.takes == Takes::Material => vec![value.clone(); LAYERS],
-        _ => vec![usual(member); member.parts()],
+        _ => vec![usual(member.usual); member.parts()],
     };
     parts[part] = value;
     Ok(Json::List(parts))
@@ -189,7 +194,7 @@ pub fn with_value(
 ) -> Result<String, String> {
     let member = Member::of_key(key).ok_or_else(|| format!("a material has no {key:?}"))?;
     let value = match (value, member.part) {
-        (None, Some(_)) if member.takes != Takes::Material => Some(usual(member)),
+        (None, Some(_)) if member.takes != Takes::Material => Some(usual(member.usual)),
         (value, _) => value,
     };
     let is_nothing =
@@ -214,8 +219,8 @@ pub fn with_value(
         text_now = with_member(&text_now, LAYERED, &names).map_err(said)?;
     }
     let whole = whole_value(&text_now, member, value)?;
-    let after = if member.part.is_some() && whole == Json::List(vec![usual(member); member.parts()])
-    {
+    let is_usual = whole == Json::List(vec![usual(member.usual); member.parts()]);
+    let after = if member.part.is_some() && is_usual {
         without_member(&text_now, member.name)
     } else {
         with_member(&text_now, member.name, &whole)
