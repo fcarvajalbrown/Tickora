@@ -1,3 +1,4 @@
+use std::ops::Range;
 use std::sync::{Mutex, OnceLock};
 use std::time::Instant;
 
@@ -55,14 +56,6 @@ fn light_in_the_air(point: vec3<f32>) -> vec3<f32> {
         light = light + spot.color_intensity.rgb * spot.color_intensity.w * shape * falloff;
     }
     return light;
-}
-
-fn seen_through_fog(colour: vec3<f32>, direction: vec3<f32>, distance: f32) -> vec3<f32> {
-    let seen = through_areas(colour, Seen(direction, distance, true));
-    if air.fog_colour_density.w <= 0.0 {
-        return seen;
-    }
-    return mix(seen, air.fog_colour_density.rgb, fog_amount(direction, distance));
 }
 
 @vertex
@@ -176,11 +169,16 @@ impl Default for Particles {
 }
 
 pub(super) struct ParticlePass<'a> {
-    pub sprites: &'a [Sprite],
     pub frame_group: &'a wgpu::BindGroup,
     pub air: &'a wgpu::Buffer,
     pub depth: &'a wgpu::TextureView,
     pub output: &'a wgpu::TextureView,
+}
+
+pub(super) struct Listed<'a> {
+    built: &'a Built,
+    buffer: wgpu::Buffer,
+    group: wgpu::BindGroup,
 }
 
 fn numbers(sprite: &Sprite) -> [f32; SPRITE_FLOATS] {
@@ -306,14 +304,17 @@ fn build(device: &wgpu::Device, frame_layout: &wgpu::BindGroupLayout) -> Built {
 }
 
 impl Particles {
-    pub(super) fn record(
+    pub(super) fn list(
         &self,
         (device, queue): (&wgpu::Device, &wgpu::Queue),
         frame_layout: &wgpu::BindGroupLayout,
-        encoder: &mut wgpu::CommandEncoder,
+        sprites: &[Sprite],
         asked: &ParticlePass<'_>,
         cost: &mut FrameCost,
-    ) {
+    ) -> Option<Listed<'_>> {
+        if sprites.is_empty() {
+            return None;
+        }
         let built = self.built.get_or_init(|| {
             let _building = device::lock_building();
             let start = Instant::now();
@@ -324,12 +325,10 @@ impl Particles {
         });
         let mut kept = self.kept.lock().unwrap_or_else(|e| e.into_inner());
         kept.bytes.clear();
-        for number in asked.sprites.iter().flat_map(numbers) {
+        for number in sprites.iter().flat_map(numbers) {
             kept.bytes.extend_from_slice(&number.to_le_bytes());
         }
-        let Some(buffer) = kept.upload(device, queue, cost) else {
-            return;
-        };
+        let buffer = kept.upload(device, queue, cost)?;
         let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("tickora particles"),
             layout: &built.layout,
@@ -344,6 +343,21 @@ impl Particles {
                 },
             ],
         });
+        Some(Listed {
+            built,
+            buffer,
+            group,
+        })
+    }
+}
+
+impl Listed<'_> {
+    pub(super) fn draw(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        asked: &ParticlePass<'_>,
+        shown: Range<u32>,
+    ) {
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("tickora particles"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -364,10 +378,10 @@ impl Particles {
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        pass.set_pipeline(&built.pipeline);
+        pass.set_pipeline(&self.built.pipeline);
         pass.set_bind_group(0, asked.frame_group, &[]);
-        pass.set_bind_group(1, &group, &[]);
-        pass.set_vertex_buffer(0, buffer.slice(..));
-        pass.draw(0..4, 0..asked.sprites.len() as u32);
+        pass.set_bind_group(1, &self.group, &[]);
+        pass.set_vertex_buffer(0, self.buffer.slice(..));
+        pass.draw(0..4, shown);
     }
 }

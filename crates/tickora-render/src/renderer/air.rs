@@ -262,6 +262,14 @@ fn through_areas(lit: vec3<f32>, seen: Seen) -> vec3<f32> {
     return colour;
 }
 
+fn seen_through_fog(colour: vec3<f32>, direction: vec3<f32>, distance: f32) -> vec3<f32> {
+    let seen = through_areas(colour, Seen(direction, distance, true));
+    if air.fog_colour_density.w <= 0.0 {
+        return seen;
+    }
+    return mix(seen, air.fog_colour_density.rgb, fog_amount(direction, distance));
+}
+
 fn through_air(lit: vec3<f32>, seen: Seen, at: vec2<i32>) -> vec4<f32> {
     var colour = lit;
     if air.fog_colour_density.w > 0.0 {

@@ -19,6 +19,8 @@ pub const MATERIAL_FILE_ENDING: &str = ".material.json";
 pub const MATERIAL_FORMAT: &str = "tickora-material";
 pub const MATERIAL_VERSION: u64 = 0;
 pub const MATERIAL_BYTES_SIZE: usize = 64;
+pub const GLASS_ROUGH: f64 = 0.1;
+pub const GLASS_CLEAR: f64 = 0.7;
 
 const KNOWN_MEMBERS: [&str; 28] = [
     "format",
@@ -65,6 +67,7 @@ pub enum Drawn {
     Solid,
     CutOut,
     Layers,
+    Glass,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -84,6 +87,8 @@ pub struct Material {
     pub bumps: f32,
     pub smoothness: f32,
     pub repeats: [f32; LAYERS],
+    pub clear: f32,
+    pub bend: f32,
 }
 
 impl Default for Material {
@@ -109,6 +114,8 @@ impl Material {
         bumps: 1.0,
         smoothness: SMOOTHNESS,
         repeats: [1.0; LAYERS],
+        clear: GLASS_CLEAR as f32,
+        bend: 0.0,
     };
 
     pub const fn surface(metal: f32, rough: f32) -> Material {
@@ -142,6 +149,18 @@ impl Material {
             smoothness,
             ..self
         }
+    }
+
+    pub const fn glass(clear: f32) -> Material {
+        Material {
+            drawn: Drawn::Glass,
+            clear,
+            ..Material::surface(0.0, GLASS_ROUGH as f32)
+        }
+    }
+
+    pub const fn bending(self, bend: f32) -> Material {
+        Material { bend, ..self }
     }
 
     pub fn from_old_shine(specular: [f32; 3], specular_power: f32) -> (Material, Option<String>) {
@@ -181,6 +200,8 @@ impl Material {
             ("cut_at", self.cut_at),
             ("paint", self.paint),
             ("smoothness", self.smoothness),
+            ("clear", self.clear),
+            ("bend", self.bend),
         ] {
             if !(0.0..=1.0).contains(&value) {
                 return Err(format!("material {name:?} {setting} must be from 0 to 1"));
@@ -227,12 +248,12 @@ impl Material {
             [0.0; 4]
         };
         let cut_at = match self.drawn {
-            Drawn::Solid | Drawn::Layers => 0.0,
+            Drawn::Solid | Drawn::Layers | Drawn::Glass => 0.0,
             Drawn::CutOut => self.cut_at.max(f32::MIN_POSITIVE),
         };
         let paint = match self.drawn {
             Drawn::Layers => 0.0,
-            Drawn::Solid | Drawn::CutOut => self.paint,
+            Drawn::Solid | Drawn::CutOut | Drawn::Glass => self.paint,
         };
         let [red, green, blue] = self.glow;
         let [tint_red, tint_green, tint_blue] = self.color;
@@ -245,9 +266,20 @@ impl Material {
             .collect()
     }
 
+    pub(crate) fn glass_numbers(&self) -> [f32; 2] {
+        match self.drawn {
+            Drawn::Glass => [self.clear, self.bend],
+            Drawn::Solid | Drawn::CutOut | Drawn::Layers => [0.0; 2],
+        }
+    }
+
     pub(crate) fn surface_numbers(&self) -> [f32; 4] {
+        let metal = match self.drawn {
+            Drawn::Glass => 0.0,
+            Drawn::Solid | Drawn::CutOut | Drawn::Layers => self.metal,
+        };
         [
-            self.metal,
+            metal,
             self.rough.max(LEAST_ROUGH as f32),
             self.reflectance(),
             self.corners,
@@ -288,7 +320,7 @@ pub fn layer_weights(paint: [f64; LAYERS], smoothness: f32) -> [f64; LAYERS] {
     kept.map(|part| part / sum)
 }
 
-pub const KEPT_MEMBERS: [&str; 5] = ["two_sided", "clear", "bend", "reflection", "specular"];
+pub const KEPT_MEMBERS: [&str; 3] = ["two_sided", "reflection", "specular"];
 
 pub fn known_members() -> impl Iterator<Item = &'static str> {
     KNOWN_MEMBERS.into_iter()
@@ -525,6 +557,13 @@ impl MaterialFile {
                 members.insert("cut_at".to_string(), number_text(material.cut_at));
             }
         }
+        if material.drawn == Drawn::Glass {
+            members.insert("drawn".to_string(), Value::from("glass"));
+            members.insert("clear".to_string(), number_text(material.clear));
+            if material.bend != plain.bend {
+                members.insert("bend".to_string(), number_text(material.bend));
+            }
+        }
         if material.paint != plain.paint {
             members.insert("paint".to_string(), number_text(material.paint));
         }
@@ -602,8 +641,9 @@ impl MaterialFile {
                 material.drawn = Drawn::Layers;
             }
             Some(Some("decal")) => {}
-            Some(Some(later @ ("glass" | "mirror"))) => {
-                notes.push(format!("is drawn solid: {later} is not built yet"))
+            Some(Some("glass")) => material = Material::glass(material.clear),
+            Some(Some("mirror")) => {
+                notes.push("is drawn solid: mirror is not built yet".to_string())
             }
             Some(_) => {
                 return Err(
@@ -665,6 +705,16 @@ impl MaterialFile {
         if let Some(cut_at) = within(&members, "cut_at", 1.0)? {
             material.cut_at = cut_at;
         }
+        for (only, number) in [("clear", &mut material.clear), ("bend", &mut material.bend)] {
+            if let Some(told) = within(&members, only, 1.0)? {
+                *number = told;
+                if material.drawn != Drawn::Glass {
+                    notes.push(format!(
+                        "{only:?} is kept but only counts where \"drawn\" is \"glass\""
+                    ));
+                }
+            }
+        }
         let strength = within(&members, "glow_strength", MOST_GLOW_STRENGTH)?.unwrap_or(1.0);
         let pictured = members.contains_key(Slot::Glow.member());
         let glow = colour(&members, "glow")?.unwrap_or(if pictured { [1.0; 3] } else { [0.0; 3] });
@@ -682,7 +732,7 @@ impl MaterialFile {
         }
         material.bumps = within(&members, "bumps", MOST_BUMPS)?.unwrap_or(1.0);
         DecalLook::read(&members, material.bumps)?;
-        for later in ["two_sided", "clear", "bend", "reflection"] {
+        for later in ["two_sided", "reflection"] {
             if members.contains_key(later) {
                 notes.push(format!("{later:?} is kept but not drawn yet"));
             }
@@ -1092,8 +1142,32 @@ mod tests {
         assert!(wrong(&format!("{head}\"glow\":[1,2]}}")).contains("\"glow\""));
         assert!(wrong(&format!("{head}\"color\":[1e39,1,1]}}")).contains("\"color\""));
         let glass = MaterialFile::parse(&format!("{head}\"drawn\":\"glass\"}}")).unwrap();
-        assert_eq!(glass.material().drawn, Drawn::Solid);
-        assert!(glass.notes()[0].contains("glass is not built yet"));
+        assert_eq!(glass.material(), Material::glass(GLASS_CLEAR as f32));
+        assert!(glass.notes().is_empty());
+        let mirror = MaterialFile::parse(&format!("{head}\"drawn\":\"mirror\"}}")).unwrap();
+        assert_eq!(mirror.material().drawn, Drawn::Solid);
+        assert!(mirror.notes()[0].contains("mirror is not built yet"));
+    }
+
+    #[test]
+    fn a_glass_file_holds_how_clear_it_is_and_how_much_it_bends() {
+        let head = "{\"format\":\"tickora-material\",\"version\":0,\"drawn\":";
+        let numbers = "\"clear\":0.9,\"bend\":0.25}";
+        let read = |text: String| MaterialFile::parse(&text).unwrap();
+        let glass = read(format!("{head}\"glass\",{numbers}"));
+        let wanted = Material::glass(0.9).bending(0.25);
+        assert_eq!(glass.material(), wanted);
+        assert_eq!(MaterialFile::of(&wanted).material(), wanted);
+        assert_eq!(wanted.glass_numbers(), [0.9, 0.25]);
+        let rough = read(format!("{head}\"glass\",\"rough\":0.6,\"metal\":1}}"));
+        assert_eq!(rough.material().rough, 0.6);
+        assert_eq!(rough.material().surface_numbers()[0], 0.0);
+        let shiny = read(format!("{head}\"glass\",\"specular\":0.2}}"));
+        assert_eq!(shiny.material().shading, Shading::New);
+        let solid = read(format!("{head}\"solid\",{numbers}"));
+        assert_eq!(solid.material().glass_numbers(), [0.0; 2]);
+        assert_eq!(solid.notes().len(), 2, "{:?}", solid.notes());
+        assert!(MaterialFile::parse(&format!("{head}\"glass\",\"clear\":2}}")).is_err());
     }
 
     #[test]

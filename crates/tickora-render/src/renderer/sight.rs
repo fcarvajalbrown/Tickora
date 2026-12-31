@@ -3,6 +3,7 @@ use crate::math::{Mat4, Vec3};
 use crate::mesh::Primitive;
 use crate::scene::ViewMode;
 use crate::scene3::{MeshInstance, Scene3};
+use crate::surface::Drawn;
 
 const WIDER: f64 = 1.05;
 const MOST_SCREENS: usize = 32;
@@ -86,7 +87,7 @@ impl Sight {
             return view;
         }
         view.behind(screens(
-            &scene.instances,
+            scene,
             camera.location,
             near_corner(&projection, NEAR_PLANE),
         ))
@@ -212,9 +213,15 @@ impl Screen {
     }
 }
 
-pub(super) fn screens(instances: &[MeshInstance], eye: Vec3, clear: f64) -> Vec<Screen> {
-    let mut screens: Vec<Screen> = instances
-        .iter()
+fn is_seen_through(scene: &Scene3, instance: &MeshInstance) -> bool {
+    let mut primitives = instance.mesh.primitives.iter();
+    primitives.any(|part| scene.material(&part.material).drawn == Drawn::Glass)
+}
+
+pub(super) fn screens(scene: &Scene3, eye: Vec3, clear: f64) -> Vec<Screen> {
+    let hiding = scene.instances.iter().filter(|it| it.hides.is_some());
+    let mut screens: Vec<Screen> = hiding
+        .filter(|instance| !is_seen_through(scene, instance))
         .filter_map(|instance| Screen::of(instance, eye, clear))
         .collect();
     screens.sort_by(|one, other| other.size.total_cmp(&one.size));

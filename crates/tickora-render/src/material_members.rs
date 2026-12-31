@@ -1,12 +1,14 @@
 use crate::surface::{
-    LAYERS, MOST_BUMPS, MOST_GLOW_STRENGTH, MOST_REPEATS, SMOOTHNESS, is_known_member,
+    GLASS_CLEAR, GLASS_ROUGH, LAYERS, MOST_BUMPS, MOST_GLOW_STRENGTH, MOST_REPEATS, SMOOTHNESS,
+    is_known_member,
 };
 
 pub const LEAST_REPEATS: f64 = 0.01;
 pub const MOST_CELLS: u32 = 64;
 const MOST_POOLS: f64 = 4.0;
-const NUMBERS: [&str; 3] = ["solid", "cut_out", "decal"];
-const SURFACES: [&str; 2] = ["solid", "cut_out"];
+const NUMBERS: [&str; 4] = ["solid", "cut_out", "decal", GLASS];
+const SURFACES: [&str; 3] = ["solid", "cut_out", GLASS];
+const GLASS: &str = "glass";
 const LAYERED: [&str; 1] = ["layers"];
 const STAIN: [&str; 1] = ["decal"];
 
@@ -46,6 +48,7 @@ const GLOW: &str = "Glow";
 const HOLES: &str = "Holes";
 const IN_LAYERS: &str = "Layers";
 const AS_A_STAIN: &str = "Stain";
+const AS_GLASS: &str = "Glass";
 
 const fn number(name: &'static str, label: &'static str, most: f64, usual: f64) -> Member {
     Member {
@@ -109,12 +112,12 @@ const fn cells(part: usize, label: &'static str) -> Member {
     }
 }
 
-const MEMBERS: [Member; 30] = [
+const MEMBERS: [Member; 32] = [
     Member {
-        takes: Takes::Choice(&["solid", "cut_out", "layers", "decal"]),
+        takes: Takes::Choice(&["solid", "cut_out", "layers", "decal", GLASS]),
         usual: Usual::Word("solid"),
         drawn: &[],
-        help: "Solid; cut out, with holes where the colour picture is clear; three layers mixed by the colours painted on the mesh; or a stain laid on other surfaces",
+        help: "Solid; cut out, with holes where the colour picture is clear; three layers mixed by the colours painted on the mesh; a stain laid on other surfaces; or glass that shows what is behind it",
         ..number("drawn", "Drawn As", 1.0, 0.0)
     },
     Member {
@@ -124,6 +127,7 @@ const MEMBERS: [Member; 30] = [
         ..number("color", "Color", 1.0, 0.0)
     },
     Member {
+        drawn: &["solid", "cut_out", "decal"],
         help: "0 is anything that is not metal, 1 is bare metal",
         ..number("metal", "Metal", 1.0, 0.0)
     },
@@ -184,6 +188,18 @@ const MEMBERS: [Member; 30] = [
         drawn: &["cut_out"],
         help: "Where the colour picture is less solid than this, there is a hole",
         ..number("cut_at", "Cut At", 1.0, 0.5)
+    },
+    Member {
+        group: AS_GLASS,
+        drawn: &[GLASS],
+        help: "How much is seen through each side of it; 0 hides what is behind. Where the colour picture is clear, the glass is clean",
+        ..number("clear", "Clear", 1.0, GLASS_CLEAR)
+    },
+    Member {
+        group: AS_GLASS,
+        drawn: &[GLASS],
+        help: "How far its bumps and its curve shift what is behind it",
+        ..number("bend", "Bend", 1.0, 0.0)
     },
     layer(0, "Red Layer"),
     layer(1, "Green Layer"),
@@ -266,6 +282,13 @@ impl Member {
         }
     }
 
+    pub fn usual_in(&self, drawn: &str) -> Usual {
+        match (self.name, drawn) {
+            ("rough", GLASS) => Usual::Number(GLASS_ROUGH),
+            _ => self.usual,
+        }
+    }
+
     pub fn is_seen(&self, drawn: &str) -> bool {
         self.drawn.is_empty() || self.drawn.contains(&drawn)
     }
@@ -286,7 +309,9 @@ mod tests {
             let told = is_described(name) || KEPT_MEMBERS.contains(&name);
             assert!(told, "{name} needs a line in MEMBERS");
         }
-        for name in ["drawn", "rough", "cut_at", "layers", "cells"] {
+        for name in [
+            "drawn", "rough", "cut_at", "layers", "cells", "clear", "bend",
+        ] {
             assert!(members().any(|member| member.name == name), "{name}");
         }
     }
@@ -304,6 +329,19 @@ mod tests {
             assert!(read(least).is_ok(), "{}", member.name);
             assert!(read(most).is_ok(), "{}", member.name);
             assert!(read(most + 0.5).is_err(), "{}", member.name);
+        }
+    }
+
+    #[test]
+    fn what_is_usual_is_what_the_reader_takes_when_nothing_is_said() {
+        let rough = Member::of_key("rough").unwrap();
+        for drawn in ["solid", GLASS] {
+            let read = MaterialFile::parse(&file(&format!("\"drawn\":\"{drawn}\",\"shine\":0.5")));
+            let read = f64::from(read.unwrap().material().rough);
+            let Usual::Number(usual) = rough.usual_in(drawn) else {
+                panic!("a roughness is a number");
+            };
+            assert!((read - usual).abs() < 1e-6, "{drawn}: {read} and {usual}");
         }
     }
 

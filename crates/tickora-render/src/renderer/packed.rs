@@ -105,7 +105,8 @@ pub(super) fn placed_bytes(
     put(bytes, model_rows(model));
     put(bytes, instance.color.unwrap_or(primitive.base_color));
     bytes.extend_from_slice(&material.bytes());
-    put(bytes, [bump, hand, 0.0, 0.0]);
+    let [clear, bend] = material.glass_numbers();
+    put(bytes, [bump, hand, clear, bend]);
 }
 
 pub(super) fn caster_bytes(bytes: &mut Vec<u8>, model: &Mat4, light: &Mat4, lamp: Vec3) {
@@ -228,7 +229,11 @@ mod tests {
             &material,
         );
         assert_eq!(floats(&flat)[12..16], [1.0; 4]);
-        assert_eq!(floats(&flat)[32..34], [0.0, 1.0]);
+        assert_eq!(floats(&flat)[32..], [0.0, 1.0, 0.0, 0.0]);
+        let glass = Material::glass(0.75).bending(0.5);
+        let mut clear = Vec::new();
+        placed_bytes(&mut clear, &instance, &model, &mesh.primitives[0], &glass);
+        assert_eq!(floats(&clear)[34..], [0.75, 0.5]);
         let mut caster = Vec::new();
         caster_bytes(&mut caster, &model, &Mat4::IDENTITY, [0.0; 3]);
         assert_eq!(caster.len() as u64, CASTER_BYTES);

@@ -256,8 +256,6 @@ fn whatever_is_left_out_is_named() {
     said(
         &found.dropped,
         &[
-            "leaf",
-            "glass",
             "camera",
             "lights",
             "KHR_materials_clearcoat",
@@ -354,6 +352,35 @@ fn a_leaf_that_glows_and_has_holes_stays_matte() {
     assert_eq!((leaf.drawn, leaf.cut_at), (Drawn::CutOut, 0.25));
     assert_eq!(leaf.glow, [1.0, 0.0, 0.0]);
     assert!(found.dropped.is_empty() && found.faults.is_empty());
+}
+
+#[test]
+fn what_a_model_calls_blended_is_glass_only_where_something_shows_through() {
+    let mut model = Model::new();
+    let blended = |factor: f64| {
+        json!({
+            "name": "pane", "alphaMode": "BLEND",
+            "pbrMetallicRoughness": {
+                "baseColorFactor": [0.5, 1.0, 0.5, factor], "metallicFactor": 0.0, "roughnessFactor": 0.25
+            },
+        })
+    };
+    *model.material() = blended(0.25);
+    let found = model.read();
+    let pane = found.materials["pane"];
+    assert_eq!((pane.drawn, pane.clear), (Drawn::Glass, 0.75));
+    assert_eq!((pane.shading, pane.rough), (Shading::New, 0.25));
+    assert!(found.dropped.is_empty() && found.faults.is_empty());
+    *model.material() = blended(1.0);
+    assert_eq!(model.read().materials["pane"].drawn, Drawn::Solid);
+    let png = plain(2, 2, [90, 80, 60, 128]).to_png().unwrap();
+    let view = model.view(&png);
+    model.json["images"] = json!([{"bufferView": view, "mimeType": "image/png"}]);
+    model.json["textures"] = json!([{"source": 0}]);
+    model.material()["pbrMetallicRoughness"] = json!({"baseColorTexture": {"index": 0}});
+    let dirty = model.read().materials["pane"];
+    assert_eq!((dirty.drawn, dirty.clear), (Drawn::Glass, 0.0));
+    assert_eq!(dirty.rough, 0.1);
 }
 
 #[test]

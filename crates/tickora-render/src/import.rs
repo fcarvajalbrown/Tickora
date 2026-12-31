@@ -566,9 +566,6 @@ impl<'a> Reader<'a> {
 
     fn look_for_what_is_not_drawn(&mut self, material: &Material, label: &str) {
         let mut missing = Vec::new();
-        if material.alpha_mode() == AlphaMode::Blend {
-            missing.push("its glass (it is drawn solid)");
-        }
         let gloss = material.pbr_specular_glossiness();
         if gloss.is_some_and(|gloss| gloss.specular_glossiness_texture().is_some()) {
             missing.push("its picture of shine and gloss");
@@ -690,6 +687,30 @@ impl<'a> Reader<'a> {
         if material.alpha_mode() == AlphaMode::Mask {
             says = true;
             found = found.cut_out(material.alpha_cutoff().unwrap_or(0.5).clamp(0.0, 1.0));
+        }
+        if material.alpha_mode() == AlphaMode::Blend {
+            let hides = match &gloss {
+                Some(gloss) => gloss.diffuse_factor()[3],
+                None => metal.base_color_factor()[3],
+            };
+            let has_clear_parts = self.pictures.get(label).is_some_and(|picture| {
+                let mut texels = picture.pixels.chunks_exact(4);
+                texels.any(|texel| texel[3] < u8::MAX)
+            });
+            if hides < 1.0 || has_clear_parts {
+                says = true;
+                found = Surface {
+                    drawn: surface::Drawn::Glass,
+                    shading: surface::Shading::New,
+                    clear: 1.0 - hides.clamp(0.0, 1.0),
+                    rough: if told {
+                        found.rough
+                    } else {
+                        surface::GLASS_ROUGH as f32
+                    },
+                    ..found
+                };
+            }
         }
         if says {
             self.materials.insert(label.to_string(), found);

@@ -278,6 +278,9 @@ fn triangles(scene: &Scene3) -> Vec<Triangle> {
                 .unwrap_or([1.0; 3]);
             let color = instance.color.unwrap_or(part.base_color);
             let material = scene.material(&part.material);
+            if material.drawn == Drawn::Glass {
+                continue;
+            }
             let unpainted = [0, 1, 2].map(|channel| {
                 mean[channel] * f64::from(color[channel]) * f64::from(material.color[channel])
             });
@@ -1270,6 +1273,23 @@ mod tests {
         let shut = bake(&scene, &boxes, FEW).unwrap()[0];
         assert!(open.0[0][0] > 0.1);
         assert_eq!(shut, Irradiance::default());
+    }
+
+    #[test]
+    fn a_pane_of_glass_lets_the_light_through() {
+        let mut scene = scene(closed_box(200.0, [0.5, 0.5, 0.5, 1.0]));
+        scene.lights = vec![bulb([-100.0, 0.0, 0.0])];
+        let boxes = [around([100.0, 0.0, 0.0])];
+        let open = bake(&scene, &boxes, FEW).unwrap()[0];
+        let mut pane = side(0, 10.0, 1.0, 200.0);
+        let mut mesh = Mesh::clone(&pane.mesh);
+        mesh.primitives[0].material = "pane".to_string();
+        pane.mesh = Arc::new(mesh);
+        scene.instances.push(pane);
+        assert_ne!(bake(&scene, &boxes, FEW).unwrap()[0], open);
+        let glass = crate::Material::glass(0.5);
+        scene.materials.insert("pane".to_string(), glass);
+        assert_eq!(bake(&scene, &boxes, FEW).unwrap()[0], open);
     }
 
     #[test]

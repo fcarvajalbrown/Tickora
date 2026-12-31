@@ -7,6 +7,7 @@ pub mod colours;
 pub mod compare;
 pub mod decal;
 pub mod detail;
+mod glass;
 pub mod golden;
 pub mod image;
 pub mod import;

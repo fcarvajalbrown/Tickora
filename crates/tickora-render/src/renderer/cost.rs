@@ -22,6 +22,7 @@ pub struct FrameCost {
     pub triangles: u32,
     pub shadow_triangles: u32,
     pub particles: u32,
+    pub panes: u32,
     pub shadow_triangles_of: [u32; MAX_SHADOW_SPOTS],
     pub effects: Option<EffectCost>,
 }

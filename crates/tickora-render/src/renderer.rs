@@ -13,6 +13,7 @@ use crate::image::Image;
 use crate::light::RasterBias;
 use crate::scene::{Layout, PixelRect, Scene, ViewMode};
 use crate::scene3::{self, Scene3};
+use crate::surface::Drawn;
 use crate::texture::{self, Content, Sampling};
 use crate::tone::{self, Display};
 use crate::{MAX_SIZE, MIN_SIZE};
@@ -23,6 +24,7 @@ mod colour_blind;
 mod cost;
 mod device;
 mod geometry;
+mod glass;
 mod ground;
 mod inspect;
 mod layers;
@@ -820,6 +822,7 @@ struct Draw {
     bumped: bool,
     cut_out: bool,
     layered: bool,
+    glass: Option<f32>,
 }
 
 struct ShadowDraw {
@@ -919,6 +922,7 @@ pub struct Renderer {
     ground: ground::GroundPipeline,
     stains: stains::Stains,
     particles: particles::Particles,
+    glass: glass::Glass,
     scratch: scratch::Scratch,
     retained: Mutex<Retained>,
 }
@@ -943,6 +947,7 @@ impl Renderer {
             ground: Default::default(),
             stains: stains::Stains::default(),
             particles: particles::Particles::default(),
+            glass: glass::Glass::default(),
             mesh,
             scratch: scratch::Scratch::default(),
             retained: Mutex::new(Retained::default()),
@@ -1165,30 +1170,40 @@ impl Renderer {
         };
         let mut draws: Vec<Draw> = Vec::with_capacity(groups.len());
         for ((group, batches), material) in groups.iter().zip(batches).zip(&materials) {
-            let pictures = layers::pictures(scene, group, material, view_mode);
+            let mut pictures = layers::pictures(scene, group, material, view_mode);
+            let bumped = pictures.normal.is_some();
+            let glass = (material.drawn == Drawn::Glass).then_some(material.bend);
+            if glass.is_some() {
+                pictures.normal = pictures.normal.or(Some(self.glass.flat()));
+            }
             let started = Instant::now();
             let textures = texture_of(pictures);
             cost.textures_ms += cost::milliseconds(started);
             draws.push(Draw {
                 batches,
                 textures,
-                bumped: pictures.normal.is_some(),
+                bumped,
                 cut_out: pictures.cut_out,
                 layered: pictures.layered.is_some(),
+                glass,
             });
         }
+        self.glass.get_ready(&self.device, &self.mesh, &draws, cost);
+        let pieces = self.glass.gather(scene, camera, &draws);
+        cost.panes = pieces.len() as u32;
         let stained = if lit {
             self.stains
                 .gather(self, scene, &view, occlusion.is_some(), texture_of, cost)?
         } else {
             None
         };
-        let sprites = if lit {
+        let mut sprites = if lit {
             crate::particles::sprites(&scene.emitters, camera, (width, height), display.particles)
         } else {
             Vec::new()
         };
         cost.particles = sprites.len() as u32;
+        let steps = glass::steps(&mut sprites, &pieces);
         let elsewhere = cost.textures_ms + cost.pipelines_ms - elsewhere_before;
         cost.geometry_ms = cost::milliseconds(start) - elsewhere;
         let start = Instant::now();
@@ -1285,7 +1300,7 @@ impl Renderer {
                 },
             ],
         });
-        let depth_store = if aired_view.is_some() || ground.is_some() || !sprites.is_empty() {
+        let depth_store = if aired_view.is_some() || ground.is_some() || !steps.is_empty() {
             wgpu::StoreOp::Store
         } else {
             wgpu::StoreOp::Discard
@@ -1360,7 +1375,8 @@ impl Renderer {
                 pass.set_pipeline(&passes.surfaces);
                 pass.set_bind_group(0, &frame_group, &[]);
                 if let Some(places) = &places {
-                    let solid = draws.iter().filter(|draw| !draw.cut_out);
+                    let is_solid = |draw: &&Draw| !draw.cut_out && draw.glass.is_none();
+                    let solid = draws.iter().filter(is_solid);
                     for batch in solid.flat_map(|draw| &draw.batches) {
                         let buffer = meshes.buffer(batch.home);
                         pass.set_vertex_buffer(1, buffer.slice(batch.parts.shading.clone()));
@@ -1424,7 +1440,7 @@ impl Renderer {
             if let Some(group) = &open_group {
                 pass.set_bind_group(2, group, &[]);
             }
-            for draw in &draws {
+            for draw in draws.iter().filter(|draw| draw.glass.is_none()) {
                 pass.set_pipeline(match layered_pipeline.filter(|_| draw.layered) {
                     Some(layered) => layered,
                     None if draw.bumped => &lighting.bumped,
@@ -1449,7 +1465,7 @@ impl Renderer {
             }
         }
         timer.end(encoder, timed);
-        let air_buffer = (aired_view.is_some() || !sprites.is_empty()).then(|| {
+        let air_buffer = (aired_view.is_some() || !steps.is_empty()).then(|| {
             kept_uniforms.buffer(
                 &self.device,
                 &self.queue,
@@ -1476,22 +1492,50 @@ impl Renderer {
             );
             timer.end(encoder, timed);
         }
-        if let Some(air_buffer) = air_buffer.as_ref().filter(|_| !sprites.is_empty()) {
-            let timed = timer.begin(encoder, Effect::Particles);
-            self.particles.record(
+        if let Some(air_buffer) = air_buffer.as_ref().filter(|_| !steps.is_empty()) {
+            let floating = particles::ParticlePass {
+                frame_group: &frame_group,
+                air: air_buffer,
+                depth: &depth_view,
+                output: shown_view,
+            };
+            let listed = self.particles.list(
                 (&self.device, &self.queue),
                 &self.mesh.frame_layout,
-                encoder,
-                &particles::ParticlePass {
-                    sprites: &sprites,
-                    frame_group: &frame_group,
-                    air: air_buffer,
-                    depth: &depth_view,
-                    output: shown_view,
-                },
+                &sprites,
+                &floating,
                 cost,
             );
-            timer.end(encoder, timed);
+            for step in steps {
+                match (step, &listed, &places) {
+                    (glass::Step::Sprites(shown), Some(listed), _) => {
+                        let timed = timer.begin(encoder, Effect::Particles);
+                        listed.draw(encoder, &floating, shown);
+                        timer.end(encoder, timed);
+                    }
+                    (glass::Step::Panes(shown), _, Some(places)) => {
+                        let timed = timer.begin(encoder, Effect::Glass);
+                        let asked = glass::GlassPass {
+                            pieces: &pieces,
+                            meshes: &meshes,
+                            places,
+                            mesh: &self.mesh,
+                            scratch: &self.scratch,
+                            camera,
+                            size: (width, height),
+                            frame_group: &frame_group,
+                            air: air_buffer,
+                            depth: &depth_view,
+                            output: shown_view,
+                            is_lit: lit,
+                        };
+                        self.glass
+                            .record(&self.device, encoder, &asked, shown, cost);
+                        timer.end(encoder, timed);
+                    }
+                    _ => {}
+                }
+            }
         }
         let smoothing = (lit && scene.post.smooth_edges).then(|| {
             let pipeline = tone.smooth.get_or_init(|| {
@@ -2149,6 +2193,42 @@ fn lit_pipelines(
     }
 }
 
+const OF_POSITIONS: [wgpu::VertexAttribute; 1] = wgpu::vertex_attr_array![0 => Float32x3];
+const OF_SHADING: [wgpu::VertexAttribute; 3] =
+    wgpu::vertex_attr_array![1 => Float32x3, 2 => Float32x2, 13 => Unorm8x4];
+const OF_PLACES: [wgpu::VertexAttribute; 9] = wgpu::vertex_attr_array![
+    6 => Float32x4,
+    7 => Float32x4,
+    8 => Float32x4,
+    3 => Float32x4,
+    4 => Float32x4,
+    10 => Float32x4,
+    11 => Float32x4,
+    12 => Float32x4,
+    9 => Float32x4
+];
+const OF_TANGENTS: [wgpu::VertexAttribute; 1] = wgpu::vertex_attr_array![5 => Float32x4];
+
+fn mesh_buffers() -> [Option<wgpu::VertexBufferLayout<'static>>; 4] {
+    let per_vertex = |array_stride, attributes: &'static [wgpu::VertexAttribute]| {
+        Some(wgpu::VertexBufferLayout {
+            array_stride,
+            step_mode: wgpu::VertexStepMode::Vertex,
+            attributes,
+        })
+    };
+    [
+        per_vertex(packed::POSITION_BYTES, &OF_POSITIONS),
+        per_vertex(packed::SHADING_BYTES, &OF_SHADING),
+        Some(wgpu::VertexBufferLayout {
+            array_stride: packed::PLACED_BYTES,
+            step_mode: wgpu::VertexStepMode::Instance,
+            attributes: &OF_PLACES,
+        }),
+        per_vertex(scene3::TANGENT_SIZE, &OF_TANGENTS),
+    ]
+}
+
 fn mesh_pipeline(
     device: &wgpu::Device,
     module: &wgpu::ShaderModule,
@@ -2163,42 +2243,7 @@ fn mesh_pipeline(
         bind_group_layouts: &groups,
         ..Default::default()
     });
-    let positions = wgpu::vertex_attr_array![0 => Float32x3];
-    let shading = wgpu::vertex_attr_array![1 => Float32x3, 2 => Float32x2, 13 => Unorm8x4];
-    let places = wgpu::vertex_attr_array![
-        6 => Float32x4,
-        7 => Float32x4,
-        8 => Float32x4,
-        3 => Float32x4,
-        4 => Float32x4,
-        10 => Float32x4,
-        11 => Float32x4,
-        12 => Float32x4,
-        9 => Float32x4
-    ];
-    let tangents = wgpu::vertex_attr_array![5 => Float32x4];
-    let buffers = [
-        Some(wgpu::VertexBufferLayout {
-            array_stride: packed::POSITION_BYTES,
-            step_mode: wgpu::VertexStepMode::Vertex,
-            attributes: &positions,
-        }),
-        Some(wgpu::VertexBufferLayout {
-            array_stride: packed::SHADING_BYTES,
-            step_mode: wgpu::VertexStepMode::Vertex,
-            attributes: &shading,
-        }),
-        Some(wgpu::VertexBufferLayout {
-            array_stride: packed::PLACED_BYTES,
-            step_mode: wgpu::VertexStepMode::Instance,
-            attributes: &places,
-        }),
-        Some(wgpu::VertexBufferLayout {
-            array_stride: scene3::TANGENT_SIZE,
-            step_mode: wgpu::VertexStepMode::Vertex,
-            attributes: &tangents,
-        }),
-    ];
+    let buffers = mesh_buffers();
     let used = if vertex == "vs" { 3 } else { 4 };
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some("tickora meshes"),

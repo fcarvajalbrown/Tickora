@@ -9,6 +9,8 @@ pub(super) enum Slot {
     Light,
     Depth,
     Aired,
+    Behind,
+    Nothing,
     Haze,
     Normals,
     HalfDepth,
@@ -114,7 +116,7 @@ impl Scratch {
     ) -> wgpu::Texture {
         self.made.fetch_add(1, Ordering::Relaxed);
         let read = if format == LIGHT_FORMAT {
-            wgpu::TextureUsages::COPY_SRC
+            wgpu::TextureUsages::COPY_SRC | wgpu::TextureUsages::COPY_DST
         } else {
             wgpu::TextureUsages::empty()
         };

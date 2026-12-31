@@ -11,6 +11,7 @@ use super::stream::Stream;
 use crate::math::{Mat4, Vec3};
 use crate::mesh::Mesh;
 use crate::scene3::{Group, MAX_SHADOW_SPOTS, Material, Scene3, SpotLight};
+use crate::surface::Drawn;
 
 const MOVING_BYTES: u64 = 4 << 20;
 const PLACES_BYTES: u64 = 1 << 20;
@@ -43,6 +44,8 @@ pub(super) enum Home {
 }
 
 pub(super) struct Batch {
+    pub instance: usize,
+    pub primitive: usize,
     pub home: Home,
     pub parts: Parts,
     pub indices: u32,
@@ -69,7 +72,7 @@ impl Lamp {
     pub(super) fn of(spot: &SpotLight, camera: &Sight, map: Map, scene: &Scene3) -> Lamp {
         let projection = spot.shadow_projection();
         let screens = sight::screens(
-            &scene.instances,
+            scene,
             spot.location,
             sight::near_corner(&projection, spot.near_plane),
         );
@@ -243,9 +246,12 @@ impl Geometry {
         let mut casting: Vec<Vec<Seen>> = asked.lamps.iter().map(|_| Vec::new()).collect();
         let mut groups = Vec::with_capacity(asked.groups.len());
         for (group, material) in asked.groups.iter().zip(asked.materials) {
-            let seen = self.look(asked, group, &mut casting);
+            let is_glass = material.drawn == Drawn::Glass;
+            let lamps: &mut [Vec<Seen>] = if is_glass { &mut [] } else { &mut casting };
+            let seen = self.look(asked, group, lamps);
+            let runs = seen.chunk_by(|one, next| !is_glass && one.order == next.order);
             let mut batches = Vec::new();
-            for run in seen.chunk_by(|one, next| one.order == next.order) {
+            for run in runs {
                 let start = self.places.stream.bytes.len() as u64;
                 for seen in run {
                     let instance = &asked.scene.instances[seen.instance];
@@ -399,6 +405,8 @@ impl Geometry {
         let (home, start) = self.home(device, first.key, cost)?;
         let shape = self.entries[&first.key].shape;
         Ok(Batch {
+            instance: first.instance,
+            primitive: first.key.primitive,
             home,
             parts: shape.parts(start),
             indices: shape.indices as u32,

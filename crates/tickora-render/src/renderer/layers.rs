@@ -272,12 +272,22 @@ pub(super) fn material(scene: &Scene3, group: &Group<'_>, view_mode: ViewMode) -
     if view_mode == ViewMode::Lit {
         return lit_material(scene, name, group.normal_map.is_some());
     }
-    let Material { paint, drawn, .. } = scene.material(name);
+    let own = scene.material(name);
+    let Material { paint, drawn, .. } = own;
+    if drawn == Drawn::Glass && view_mode == ViewMode::Unlit {
+        return Material {
+            paint,
+            drawn,
+            color: own.color,
+            clear: own.clear,
+            ..Material::default()
+        };
+    }
     Material {
         paint,
         drawn: match drawn {
             Drawn::Layers => Drawn::Layers,
-            Drawn::Solid | Drawn::CutOut => Drawn::default(),
+            Drawn::Solid | Drawn::CutOut | Drawn::Glass => Drawn::default(),
         },
         ..Material::default()
     }
