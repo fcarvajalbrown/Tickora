@@ -11,7 +11,7 @@ use super::stream::Stream;
 use crate::math::{Mat4, Vec3};
 use crate::mesh::Mesh;
 use crate::scene3::{Group, MAX_SHADOW_SPOTS, Material, Scene3, SpotLight};
-use crate::surface::Drawn;
+use crate::surface;
 
 const MOVING_BYTES: u64 = 4 << 20;
 const PLACES_BYTES: u64 = 1 << 20;
@@ -246,7 +246,7 @@ impl Geometry {
         let mut casting: Vec<Vec<Seen>> = asked.lamps.iter().map(|_| Vec::new()).collect();
         let mut groups = Vec::with_capacity(asked.groups.len());
         for (group, material) in asked.groups.iter().zip(asked.materials) {
-            let is_glass = material.drawn == Drawn::Glass;
+            let is_glass = material.drawn == surface::Drawn::Glass;
             let lamps: &mut [Vec<Seen>] = if is_glass { &mut [] } else { &mut casting };
             let seen = self.look(asked, group, lamps);
             let runs = seen.chunk_by(|one, next| !is_glass && one.order == next.order);
