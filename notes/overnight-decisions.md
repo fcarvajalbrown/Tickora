@@ -1761,3 +1761,17 @@ On `overnight/creature-views`, `docs/design/creature-minds.md`. "Amnesia" is the
 | The agent's server looks at every tick it steps | a. Always, so the first reading knows the past (recommended: the cost is measured by `starter/tests/minds.rs`). b. Only after the first reading | a | No agents | `step` in `game.rs` of `tickora-mcp` |
 | May an agent look into the game a person plays in the open editor | a. Not yet: it plays its own (recommended for now: it needs a new message between them). b. A reading through `tickora_play` | a | No agents | Nothing to undo |
 | The mine | a. It does not tell yet (recommended: its creatures are its own code, and the game waits at its step 5). b. The same two functions for its three creatures | a | Not applicable | Nothing to undo |
+
+## 3D sound for headphones (open, for Felipe)
+
+On `overnight/headphones`, `docs/design/headphones.md`.
+
+| Question | Options | Taken, and why | Amnesia | Undo |
+| --- | --- | --- | --- | --- |
+| Whose ears | a. A model of a head in code, fitted to a measured dummy head (recommended for now: no data file, and front against behind follows the measurement within about 4 dB). b. The measured ears of MIT's KEMAR: truer, a file of about 200 KB and many times the work for each voice. c. A choice among several people's ears in the settings | a | Not found | `ears.rs` in `tickora-audio` |
+| On or off at first | a. Off (recommended: on loudspeakers it sounds worse, and the game cannot know what is plugged in). b. On. c. Asked at the first start | a | On consoles a list of speakers with *Headphones* in it; nothing on PC | `Levels::FULL` in `graph.rs` |
+| How strong front and behind differ | a. As measured (recommended: exaggerated, voices sound dull). b. Stronger than real, so that nobody misses the creature behind him | a | Not found | The filters `VEILS` in `ears.rs` |
+| Too many loud sounds at once | a. The mix is rounded from -1.2 dB (recommended: no crackle). b. Cut at full scale, as on speakers. c. Rounded on speakers too, which changes stored hashes of loud moments | a | Not found | `rounded` in `ears.rs` |
+| The echo of a room | a. The same for both settings (recommended: an echo comes from everywhere). b. Its first reflections get directions too | a | Not found | Not built |
+| The coal mine | a. Not yet: it has its own settings, and waits at its step 5 (recommended). b. Its settings get the switch now | a | As above | Not built |
+| A level only to try it | a. None: any level with placed sounds shows it (recommended). b. A dark starter room with a sound that walks round the player | a | Not applicable | Not built |
