@@ -91,14 +91,14 @@ fn no_creature_enters_a_no_go_area_though_it_hunts_through_it() {
         game.is_lit = true;
         let mut hunted = false;
         for tick in 0..6_000_i32 {
-            let across = Location::new(Fx::from_int(200), Fx::from_int(tick % 500 - 250), Fx::ZERO);
-            calls(&mut game, across);
+            let inside = at(130 + tick / 240 % 3 * 60, tick % 240 - 120, 0);
+            calls(&mut game, inside);
             let it = game.creature();
             hunted |= it.is_hunting;
             assert!(!is_inside(it.at), "{mind} tick {tick}: {:?}", it.at);
             assert!(!game.objects.has_ended());
         }
-        assert!(hunted, "{mind}");
+        assert!(hunted, "it never hunted {mind}");
     }
 }
 

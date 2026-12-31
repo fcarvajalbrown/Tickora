@@ -127,8 +127,8 @@ fn he_looks_out_of_the_niche_and_walks_out_again() {
         right: 0,
     };
     let log = at(&[
+        (4, AHEAD),
         (5, Command::Use),
-        (6, AHEAD),
         (60, stops),
         (70, AHEAD),
         (71, stops),
