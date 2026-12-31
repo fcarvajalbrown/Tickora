@@ -1,6 +1,7 @@
 use tickora_core::ecs::{Component, FieldValue, Fields};
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
+use tickora_core::limits::{THINNEST_LOOSE_PART_CM, THINNEST_LOOSE_WALL_CM};
 use tickora_core::noise::Location;
 use tickora_solver::real::Real;
 use tickora_solver::types::BodyType;
@@ -12,8 +13,6 @@ use crate::units::to_metres;
 
 const LIGHTEST: Fx = Fx::from_raw(Fx::ONE.raw() / 20);
 const HEAVIEST: i32 = 1_000;
-const THINNEST_CM: i32 = 1;
-const THINNEST_WALL_CM: i32 = 3;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Mobility {
@@ -87,9 +86,9 @@ impl BodySetup {
             )));
         }
         let least = if self.shapes.len() > 1 {
-            THINNEST_WALL_CM
+            THINNEST_LOOSE_WALL_CM
         } else {
-            THINNEST_CM
+            THINNEST_LOOSE_PART_CM
         };
         let least_size = to_metres(Fx::from_int(least)) - Real::from_raw(4);
         if self

@@ -1,5 +1,6 @@
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
+use tickora_core::limits::{LONGEST_SOLID_SIDE_CM, SMALLEST_SOLID_SIDE_HUNDREDTHS_OF_CM};
 use tickora_core::noise::Location;
 use tickora_solver::constants::MAX_HULL_VERTICES;
 use tickora_solver::core::hash64_non_zero;
@@ -24,8 +25,8 @@ const SAFE_HULL_VERTICES: i32 = 44;
 const WORKING_SIZE: Real = Real::from_int(8);
 const MOST_DOUBLINGS: u32 = 14;
 const FURTHEST_CM: i32 = 10_000_000;
-const LONGEST_CM: i32 = 100_000;
-const SMALLEST: Fx = Fx::from_raw(Fx::ONE.raw() / 20);
+const LONGEST_CM: i32 = LONGEST_SOLID_SIDE_CM / 2;
+const SMALLEST: Fx = Fx::from_raw(Fx::ONE.raw() * SMALLEST_SOLID_SIDE_HUNDREDTHS_OF_CM / 200);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Placement {
@@ -347,10 +348,20 @@ impl Placed {
     }
 
     pub(crate) fn thickness(&self) -> Real {
-        match self.geometry() {
-            Some(Geometry::Sphere(ball)) => ball.radius + ball.radius,
-            Some(Geometry::Capsule(capsule)) => capsule.radius + capsule.radius,
-            Some(Geometry::Hull(hull)) => hull
+        match (&self.shape, self.geometry()) {
+            (
+                Shape::Cylinder {
+                    radius,
+                    half_height,
+                },
+                Some(_),
+            ) => {
+                let half = to_metres((*radius).min(*half_height));
+                half + half
+            }
+            (_, Some(Geometry::Sphere(ball))) => ball.radius + ball.radius,
+            (_, Some(Geometry::Capsule(capsule))) => capsule.radius + capsule.radius,
+            (_, Some(Geometry::Hull(hull))) => hull
                 .planes
                 .iter()
                 .map(|plane| {
@@ -362,7 +373,7 @@ impl Placed {
                 })
                 .reduce(Real::min)
                 .unwrap_or(Real::ZERO),
-            None => Real::ZERO,
+            (_, None) => Real::ZERO,
         }
     }
 }

@@ -5,6 +5,7 @@ pub mod fx;
 pub mod hash;
 pub mod home;
 pub mod input;
+pub mod limits;
 pub mod noise;
 pub mod path;
 pub mod rng;
