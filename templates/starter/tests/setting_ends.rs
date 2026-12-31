@@ -19,6 +19,7 @@ const LEVELS: [&str; 6] = [
     "graph_room",
     "hanging_room",
     "hiding_room",
+    "state_room",
 ];
 const QUIET: [&str; 3] = ["mesh", "start", "arrival"];
 const TICKS: u64 = 120;

@@ -13,7 +13,9 @@ use tickora_core::noise::Location;
 use tickora_core::path::AssetPath;
 use tickora_level::{BakedLight, NOTHING_ADDED, Parts, Source};
 use tickora_objects::way::Solids;
-use tickora_objects::{Ground, Objects, Setup, Words, check, taken_while_playing, words_of_a_note};
+use tickora_objects::{
+    Ground, Machine, Objects, Setup, Words, check, taken_while_playing, words_of_a_note,
+};
 use tickora_physics::CollisionLevel;
 use tickora_project::folder::PROJECT_FILE;
 use tickora_project::project::{LEVEL_ENDING, LEVEL_FOLDER};
@@ -46,6 +48,7 @@ pub struct Plan {
     pub saving: Saving,
     pub reading: WhileReading,
     pub warnings: Vec<Warning>,
+    machines: BTreeMap<String, Machine>,
     nowhere: BTreeSet<ObjectId>,
     pub items: Items,
     pub meters: Meters,
@@ -175,6 +178,7 @@ impl Plan {
         let rules = Rules::now();
         let plan = Plan {
             start: solids.start(at)?,
+            machines: BTreeMap::new(),
             facing,
             solids: Arc::new(solids),
             warnings,
@@ -204,8 +208,10 @@ impl Plan {
         let wanted = Level::read(&kinds, &bytes).map_err(|error| error.to_string())?;
         let (level, _) = taken_while_playing(self.level(), &wanted, &kinds);
         let (scripts, _) = scripts_for(&folder(place.project), &AssetPath::new(&file)?);
+        let project = project(kinds, self.file.clone(), level, scripts)?;
         Ok(Plan {
-            project: project(kinds, self.file.clone(), level, scripts)?,
+            machines: Machine::all(&project, &self.file),
+            project,
             parts: PartsShown::default(),
             ..self.clone()
         })
@@ -265,6 +271,7 @@ impl Plan {
             sound_ticks: &*self.rules.sound_ticks,
             animation_ticks: &*self.rules.animation_ticks,
             tree_text: &assets::text_of_a_tree,
+            machines: &self.machines,
             nowhere: &self.nowhere,
             file: self.file.as_str(),
             items: &self.items,
@@ -663,6 +670,7 @@ fn open_one(project_folder: Option<&Path>, file: &str, bytes: &[u8]) -> Result<P
     let (scripts, told) = scripts_for(&folder(project_folder), &plan.file);
     plan.warnings.extend(told);
     plan.project = project(kinds, plan.file.clone(), level, scripts)?;
+    plan.machines = Machine::all(&plan.project, &plan.file);
     let found = check(&plan.project, &plan.file, plan.saving).found;
     plan.warnings.extend(found.iter().map(|found| Warning {
         object: None,

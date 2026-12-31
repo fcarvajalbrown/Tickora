@@ -32,6 +32,10 @@ name = "minds"
 required-features = ["editor"]
 
 [[test]]
+name = "states"
+required-features = ["editor"]
+
+[[test]]
 name = "wiring"
 required-features = ["editor"]
 

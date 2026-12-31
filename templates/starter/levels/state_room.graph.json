@@ -1,0 +1,89 @@
+{
+  "format": "tickora-graph 0",
+  "functions": {
+    "legs": {
+      "boxes": {
+        "ask-fast": {
+          "ask": "speed",
+          "is": "at_least",
+          "object": "me",
+          "to": 320
+        },
+        "ask-goes": {
+          "ask": "speed",
+          "is": "at_least",
+          "object": "me",
+          "to": 20
+        },
+        "ask-slow": {
+          "ask": "speed",
+          "is": "less",
+          "object": "me",
+          "to": 280
+        },
+        "ask-stands": {
+          "ask": "speed",
+          "is": "less",
+          "object": "me",
+          "to": 10
+        },
+        "blend-run": {
+          "blend": 0.3
+        },
+        "blend-still": {
+          "blend": 0.7
+        },
+        "blend-walk": {
+          "blend": 0.5
+        },
+        "play-run": {
+          "by_steps": true,
+          "loop": true,
+          "play": "run",
+          "speed": 100
+        },
+        "play-still": {
+          "by_steps": false,
+          "loop": true,
+          "play": "still",
+          "speed": 100
+        },
+        "play-walk": {
+          "by_steps": true,
+          "loop": true,
+          "play": "walk",
+          "speed": 100
+        }
+      },
+      "wires": {
+        "ask-fast.yes": "blend-run",
+        "ask-goes.yes": "blend-walk",
+        "ask-slow.yes": "blend-walk",
+        "ask-stands.no": "ask-fast",
+        "ask-stands.yes": "blend-still",
+        "blend-run": "play-run",
+        "blend-still": "play-still",
+        "blend-walk": "play-walk",
+        "play-run": "ask-slow",
+        "play-still": "ask-goes",
+        "play-walk": "ask-stands",
+        "start": "play-still"
+      }
+    }
+  },
+  "places": {
+    "legs": {
+      "ask-fast": [1360, 0],
+      "ask-goes": [400, 0],
+      "ask-slow": [1840, -240],
+      "ask-stands": [1120, 0],
+      "blend-run": [1600, 0],
+      "blend-still": [1360, 240],
+      "blend-walk": [640, 0],
+      "play-run": [1600, -240],
+      "play-still": [160, 0],
+      "play-walk": [880, 0],
+      "start": [0, 0]
+    }
+  }
+}

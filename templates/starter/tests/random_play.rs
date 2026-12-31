@@ -22,6 +22,7 @@ const LEVELS: [&str; 8] = [
     "machine_room",
     "hanging_room",
     "hiding_room",
+    "state_room",
     "store_room",
     "small_room",
     "graph_room",
