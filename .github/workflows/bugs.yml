@@ -1,0 +1,56 @@
+name: bugs
+
+on:
+  push:
+    branches: ["bug/state-machines"]
+
+concurrency:
+  group: bugs-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  TICKORA_ADAPTER: software
+  CARGO_PROFILE_DEV_DEBUG: "0"
+
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          cache: release
+      - name: Layout
+        continue-on-error: true
+        if: always() && runner.os == 'Linux'
+        run: cargo fmt && git diff --exit-code
+      - run: git checkout -- .
+      - name: Lint
+        if: always()
+        run: cargo clippy --release --workspace --all-targets --features starter-game/editor -- -D warnings
+      - name: The file, the checks and the objects
+        if: always()
+        run: cargo test --release --no-fail-fast -p tickora-project -p tickora-script -p tickora-objects -p tickora-level
+      - name: The editor and the tools of an agent
+        if: always()
+        run: cargo test --release --no-fail-fast -p tickora-editor -p tickora-mcp --lib --test graph --test details --test kinds --test when --test editing --test linked
+      - name: The starter
+        if: always()
+        run: cargo test --release --no-fail-fast -p starter-game --features editor --test state_room --test states --test graphs --test hanging_room --test hiding_room --test follower --test levels --test scenarios --test saving --test after_an_update --test random_play --test setting_ends --test minds
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: state-machines-${{ runner.os }}
+          path: |
+            target/tmp/state-machine-panel
+            target/tmp/state-room
+            target/tmp/graph-panel
+          if-no-files-found: ignore
