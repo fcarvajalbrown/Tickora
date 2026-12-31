@@ -1,0 +1,35 @@
+name: bugs
+
+on:
+  push:
+    branches: ["bug/**"]
+
+concurrency:
+  group: bugs-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  TICKORA_ADAPTER: software
+  CARGO_PROFILE_DEV_DEBUG: "0"
+
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          cache: release
+      - name: Random players who also jump and crouch, in every room of the starter
+        run: cargo test --release -p starter-game --test random_jumps -- --nocapture
+      - name: The random players that main already has, for comparison
+        if: always()
+        run: cargo test --release -p starter-game --test random_play --test random_menus -- --nocapture
