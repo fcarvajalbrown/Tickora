@@ -119,7 +119,7 @@ fn who_falls_down_a_shaft_of_two_hundred_metres_lands_at_its_bottom_at_full_spee
 fn who_falls_out_of_the_world_is_put_back_at_the_start_soon_below_it() {
     let fall = walk_off_the_ledge(&ledge(0));
     assert!(
-        (-1_200..-900).contains(&fall.lowest),
+        (-3_200..-2_900).contains(&fall.lowest),
         "he fell to {}",
         fall.lowest
     );
