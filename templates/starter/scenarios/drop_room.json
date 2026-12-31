@@ -1,0 +1,31 @@
+{
+  "name": "jump over the gap, go down the drop and crawl through the passage",
+  "host": "starter-game",
+  "seed": 1,
+  "start": "drop_room",
+  "inputs": [
+    {"at": 10, "inputs": [{"type": "run", "on": true}, {"type": "move", "forward": 1, "right": 0}]},
+    {"at": 42, "inputs": [{"type": "jump"}]},
+    {"at": 80, "inputs": [{"type": "run", "on": false}]},
+    {"at": 150, "inputs": [{"type": "move", "forward": 0, "right": 0}]},
+    {"at": 165, "inputs": [{"type": "crouch", "on": true}]},
+    {"at": 200, "inputs": [{"type": "move", "forward": 1, "right": 0}]},
+    {"at": 270, "inputs": [{"type": "crouch", "on": false}]},
+    {"at": 470, "inputs": [{"type": "move", "forward": 0, "right": 0}]},
+    {"at": 480, "inputs": [{"type": "use"}]}
+  ],
+  "run_to": 490,
+  "expect": [
+    {"at": 60, "entity": {"index": 0, "generation": 0}, "field": "location.z", "value": {"approx": 194, "tol": 4}},
+    {"at": 60, "entity": {"index": 0, "generation": 0}, "field": "character.on_ground", "value": {"eq": false}},
+    {"at": 90, "entity": {"index": 0, "generation": 0}, "field": "character.floor_height", "value": {"approx": 150, "tol": 0.5}},
+    {"at": 90, "entity": {"index": 0, "generation": 0}, "field": "character.on_ground", "value": {"eq": true}},
+    {"at": 115, "entity": {"index": 0, "generation": 0}, "field": "character.on_ground", "value": {"eq": false}},
+    {"at": 160, "entity": {"index": 0, "generation": 0}, "field": "location.z", "value": {"approx": 0, "tol": 0.5}},
+    {"at": 200, "entity": {"index": 0, "generation": 0}, "field": "character.crouching", "value": {"eq": true}},
+    {"at": 300, "entity": {"index": 0, "generation": 0}, "field": "character.crouching", "value": {"eq": true}},
+    {"at": 470, "entity": {"index": 0, "generation": 0}, "field": "character.crouching", "value": {"eq": false}},
+    {"at": 470, "entity": {"index": 0, "generation": 0}, "field": "character.eye_height", "value": {"approx": 165, "tol": 0.01}},
+    {"at": 490, "entity": {"index": 0, "generation": 0}, "field": "player.outcome", "value": {"eq": "escaped"}}
+  ]
+}
