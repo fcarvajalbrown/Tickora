@@ -89,9 +89,11 @@ pub fn of_file(sort: Sort) -> &'static str {
     match sort {
         Sort::Level => sign::MAP_TRIFOLD,
         Sort::Mesh => sign::CUBE,
+        Sort::Blender => sign::CUBE_TRANSPARENT,
         Sort::Texture => sign::IMAGE,
         Sort::Material => sign::PAINT_BRUSH,
         Sort::Sound => sign::SPEAKER_HIGH,
+        Sort::Table => sign::TABLE,
         Sort::Item => sign::BACKPACK,
         Sort::Meter => sign::GAUGE,
     }

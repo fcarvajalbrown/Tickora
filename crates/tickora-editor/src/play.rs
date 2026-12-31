@@ -21,12 +21,13 @@ use tickora_level::minds;
 use tickora_objects::{Waits, Watcher, taken_while_playing, waiting};
 use tickora_project::graph::GraphFile;
 use tickora_project::project::LEVEL_FOLDER;
-use tickora_project::{Level, Value, level_name, script_of};
+use tickora_project::{Level, Table, Value, level_name, script_of};
 use tickora_render::{Lines, PerspectiveCamera};
 use tickora_script::rows::Script;
 
 use crate::canvas::{Canvas, Graphics};
 use crate::carried::Thing;
+use crate::content::is_a_table;
 use crate::fields::Target;
 use crate::game::{Guest, LinkedGame, guarded};
 use crate::keys;
@@ -101,6 +102,7 @@ struct InGame {
     script: Option<String>,
     items: BTreeSet<AssetPath>,
     graphs: Vec<String>,
+    tables: Vec<String>,
     waits: Vec<Waits>,
 }
 
@@ -195,6 +197,26 @@ fn graph_texts(project: &OpenProject) -> Vec<String> {
         .collect()
 }
 
+fn table_texts(project: &OpenProject) -> Vec<String> {
+    let texts = project.project().texts();
+    let tables = texts.filter(|(file, _)| is_a_table(file));
+    tables
+        .map(|(file, text)| format!("{file}\n{text}"))
+        .collect()
+}
+
+fn check_tables(project: &OpenProject) -> Result<(), String> {
+    let mut tables = project
+        .project()
+        .texts()
+        .filter(|(file, _)| is_a_table(file));
+    let bad = tables.find_map(|(file, text)| {
+        let reason = Table::read(text).err()?;
+        Some(format!("{file}: {reason}"))
+    });
+    bad.map_or(Ok(()), Err)
+}
+
 fn check_script(level: &AssetPath, text: Option<&String>) -> Result<(), String> {
     let (Some(file), Some(text)) = (script_of(level), text) else {
         return Ok(());
@@ -247,14 +269,18 @@ impl Play {
         }
         let script = script_text(project, &self.file);
         let graphs = graph_texts(project);
+        let tables = table_texts(project);
         let (level, waits) = taken_while_playing(&in_game.level, wanted, kinds);
-        let is_same =
-            level == in_game.level && script == in_game.script && graphs == in_game.graphs;
+        let is_same = level == in_game.level
+            && script == in_game.script
+            && graphs == in_game.graphs
+            && tables == in_game.tables;
         let told = if is_same {
             Ok(())
         } else {
             check_script(&self.file, script.as_ref())
                 .and_then(|()| in_game.check_items(project, script.as_ref()))
+                .and_then(|()| check_tables(project))
                 .and_then(|()| self.hand_over(project))
         };
         let in_game = self.in_game.as_mut()?;
@@ -262,7 +288,7 @@ impl Play {
         match &told {
             Ok(()) => {
                 (in_game.level, in_game.script, in_game.waits) = (level, script, waits);
-                in_game.graphs = graphs;
+                (in_game.graphs, in_game.tables) = (graphs, tables);
             }
             Err(_) => in_game.waits = waiting(&in_game.level, wanted, kinds),
         }
@@ -386,6 +412,7 @@ impl Play {
                 script: script_text(project, project.file()),
                 items: item_files(project),
                 graphs: graph_texts(project),
+                tables: table_texts(project),
                 waits: Vec::new(),
             }),
             follows: Ok(()),

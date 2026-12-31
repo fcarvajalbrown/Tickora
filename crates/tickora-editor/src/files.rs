@@ -19,7 +19,7 @@ pub(crate) const PICTURE: f32 = 56.0;
 const NONE: &str = "None";
 const BUMPS: &str = "bumps_picture";
 const SOUNDS: [&str; 5] = ["wav", "ogg", "oga", "mp3", "flac"];
-const MODELS: [&str; 2] = ["glb", "gltf"];
+const MODELS: [&str; 3] = ["glb", "gltf", "obj"];
 pub(crate) const PICTURES: [&str; 3] = [".png", ".jpg", ".jpeg"];
 
 #[derive(Default)]

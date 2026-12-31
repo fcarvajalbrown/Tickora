@@ -290,6 +290,9 @@ impl SmallPictures {
             Sort::Mesh => {
                 has_a_card()?;
                 let mesh = assets.mesh_in(&inside).map_err(|error| error.to_string())?;
+                if let Some(reading) = assets.readings.get(inside.as_str()) {
+                    state.write_len_prefixed(format!("{reading:?}").as_bytes());
+                }
                 dressed(mesh.clone(), assets, content, &mut state)
             }
             Sort::Material => {
@@ -307,7 +310,7 @@ impl SmallPictures {
                 state.write_u64(own.map_or(0, |texture| texture.image.pixel_hash()));
                 dressed(ball, assets, content, &mut state)
             }
-            Sort::Level | Sort::Sound | Sort::Item | Sort::Meter => {
+            Sort::Level | Sort::Blender | Sort::Sound | Sort::Table | Sort::Item | Sort::Meter => {
                 return Err("it has no picture".to_string());
             }
         };

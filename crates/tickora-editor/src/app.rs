@@ -25,6 +25,7 @@ use crate::carried::{Carried, Thing};
 use crate::deeds::Deed;
 use crate::details::Details;
 use crate::dock::{self, Panels};
+use crate::dropping::Dropping;
 use crate::facts::Facts;
 use crate::fields::{Target, title};
 use crate::files::hear;
@@ -143,6 +144,8 @@ pub struct EditorApp {
     pub(crate) naming: Option<Naming>,
     pub(crate) making: Option<Making>,
     pub(crate) dialog: Option<Window>,
+    pub(crate) dropping: Dropping,
+    pub(crate) table: Option<AssetPath>,
     answers: Option<(FolderFor, Receiver<Option<PathBuf>>)>,
     pub(crate) graphics: Option<Graphics>,
     game: Option<LinkedGame>,
@@ -224,6 +227,8 @@ impl EditorApp {
             naming: None,
             making: None,
             dialog: None,
+            dropping: Dropping::default(),
+            table: None,
             answers: None,
             graphics: None,
             game: None,
@@ -397,6 +402,8 @@ impl EditorApp {
         self.listen();
         self.see_what_can_be_played();
         self.browser.forget_project();
+        self.dropping.forget_project();
+        self.table = None;
         self.material.forget_project();
         self.carried = Carried::default();
         self.graph.forget();
@@ -844,6 +851,9 @@ impl EditorApp {
         self.settle(ui.ctx());
         self.follow_materials(ui.ctx());
         self.follow_carried(ui.ctx());
+        self.follow_how_models_are_read();
+        self.show_the_table(ui.ctx());
+        self.tend_the_files(ui.ctx());
         self.show_and_play_files(ui.ctx());
         self.answer_panels(ui.ctx());
         let from_menu = self.show_menu(ui.ctx());
@@ -1085,6 +1095,8 @@ impl EditorApp {
             || self.naming.is_some()
             || self.making.is_some()
             || self.dialog.is_some()
+            || self.table.is_some()
+            || self.dropping.is_asking()
             || self.answers.is_some()
             || self.terminals.is_asking()
     }
@@ -1502,6 +1514,9 @@ impl EditorApp {
                         ui.label(sign.color(warn));
                         let shown = ui.colored_label(warn, count);
                         shown.on_hover_text(warnings.join("\n"));
+                    }
+                    if let Some(words) = self.about_blender() {
+                        ui.weak(words);
                     }
                     match self.links() {
                         0 => {}

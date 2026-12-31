@@ -9,6 +9,7 @@ use egui::{
 };
 use tickora_core::path::AssetPath;
 use tickora_project::folder::ASSET_FOLDER;
+use tickora_render::Reading;
 
 use crate::content::{Branch, Content, ContentFile, Shown, Sort, Tile, last_part, parent};
 use crate::icons;
@@ -16,6 +17,7 @@ use crate::look::{self, Look};
 use crate::open::OpenProject;
 use crate::placing::Carried;
 use crate::small::{SmallPictures, State};
+use crate::tables::how_it_is_read;
 
 pub const ALL: &str = "All";
 const LEAST_TREE_SHARE: f32 = 2.6;
@@ -40,6 +42,8 @@ pub struct Browser {
     wants: Option<AssetPath>,
     wants_material: Option<AssetPath>,
     wants_carried: Option<AssetPath>,
+    wants_table: Option<AssetPath>,
+    wants_reading: Option<(AssetPath, Reading)>,
     has_keyboard: bool,
 }
 
@@ -83,6 +87,22 @@ impl Browser {
 
     pub(crate) fn take_carried(&mut self) -> Option<AssetPath> {
         self.wants_carried.take()
+    }
+
+    pub(crate) fn take_table(&mut self) -> Option<AssetPath> {
+        self.wants_table.take()
+    }
+
+    pub(crate) fn take_reading(&mut self) -> Option<(AssetPath, Reading)> {
+        self.wants_reading.take()
+    }
+
+    pub(crate) fn folder_words(&self) -> String {
+        if self.folder.is_empty() {
+            "the folders of the project".to_string()
+        } else {
+            self.folder.clone()
+        }
     }
 
     pub(crate) fn begin(&mut self) {
@@ -306,7 +326,15 @@ impl Browser {
             look.sizes.tile + around * 2.0,
             look.sizes.tile + name_height + around * 3.0,
         );
-        let footer = ui.text_style_height(&TextStyle::Body) + ui.spacing().item_spacing.y;
+        let chosen = self.chosen.as_deref();
+        let chosen = chosen.and_then(|path| content.file(&AssetPath::new(path).ok()?));
+        let model = chosen.filter(|file| file.sort == Sort::Mesh);
+        let model = model.and_then(ContentFile::in_assets);
+        let between = ui.spacing().item_spacing.y;
+        let mut footer = ui.text_style_height(&TextStyle::Body) + between;
+        if model.is_some() {
+            footer += ui.spacing().interact_size.y + between;
+        }
         let room = (ui.available_height() - footer).max(0.0);
         let in_a_row = ((ui.available_width() / size.x) as usize).max(1);
         let rows = shown.len().div_ceil(in_a_row);
@@ -369,6 +397,11 @@ impl Browser {
                 });
         });
         self.has_keyboard = has_keyboard;
+        if let Some(model) = model {
+            let readings = &project.assets().set().readings;
+            let now = readings.get(model.as_str()).copied().unwrap_or_default();
+            self.wants_reading = how_it_is_read(ui, now).map(|wanted| (model, wanted));
+        }
         ui.weak(footer_text(content, shown, &self.search));
         let root = project.folder().root();
         let assets = project.assets().set();
@@ -394,6 +427,8 @@ impl Browser {
                     let file = file.and_then(|path| content.file(&path));
                     let level = file.filter(|file| file.sort == Sort::Level);
                     self.wants = level.map(|file| file.path.clone());
+                    let table = file.filter(|file| file.sort == Sort::Table);
+                    self.wants_table = table.map(|file| file.path.clone());
                     self.chosen = Some(path);
                 }
                 ui.ctx().request_repaint();

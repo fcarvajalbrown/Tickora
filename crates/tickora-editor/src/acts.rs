@@ -10,6 +10,7 @@ pub enum Act {
     Save,
     SaveAs,
     Backups,
+    TakeBackDropped,
     Exit,
     Undo,
     Redo,
@@ -123,7 +124,7 @@ impl Known {
     }
 }
 
-pub const ACTS: [Known; 53] = {
+pub const ACTS: [Known; 54] = {
     use Act as A;
     use Needs::{Nothing, Objects, Project};
     use Part::{Edit, File, Help, Play, Select, View};
@@ -175,6 +176,13 @@ pub const ACTS: [Known; 53] = {
             Project,
             "Backups...",
             "See the copies the editor made and bring one back",
+        ),
+        known(
+            A::TakeBackDropped,
+            File,
+            Project,
+            "Take Back Dropped Files",
+            "Remove the files you dropped last, and put back what they replaced",
         ),
         known(A::Exit, File, Nothing, "Exit", "Close the editor"),
         known(A::Undo, Edit, Project, "Undo", "Take the last step back").on(COMMAND, Key::Z),

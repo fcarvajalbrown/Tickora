@@ -232,7 +232,12 @@ impl Order {
         let failed = |error: std::io::Error| format!("{} cannot be written: {error}", self.made);
         let fresh = to.with_extension(format!("glb-{}", std::process::id()));
         let written = fs::copy(&made, &fresh)
-            .and_then(|_| File::options().write(true).open(&fresh)?.set_modified(began))
+            .and_then(|_| {
+                File::options()
+                    .write(true)
+                    .open(&fresh)?
+                    .set_modified(began)
+            })
             .and_then(|()| fs::rename(&fresh, &to));
         if written.is_err() {
             let _ = fs::remove_file(&fresh);
@@ -331,9 +336,10 @@ fn blender_files(root: &Path, files: &[AssetFile]) -> Vec<(AssetPath, AssetPath,
         at.ok().map(|at| &files[at])
     };
     for file in files {
-        let is_blender = file.path.extension().is_some_and(|ending| {
-            ending.eq_ignore_ascii_case(BLENDER_ENDING)
-        });
+        let is_blender = file
+            .path
+            .extension()
+            .is_some_and(|ending| ending.eq_ignore_ascii_case(BLENDER_ENDING));
         let inside = file.path.strip_prefix(root).ok().filter(|_| is_blender);
         let parts: Option<Vec<&str>> =
             inside.and_then(|inside| inside.iter().map(|part| part.to_str()).collect());
@@ -368,7 +374,11 @@ impl Blender {
     }
 
     pub fn state(&self, source: &AssetPath) -> Option<State> {
-        if self.work.as_ref().is_some_and(|work| work.source == *source) {
+        if self
+            .work
+            .as_ref()
+            .is_some_and(|work| work.source == *source)
+        {
             return Some(State::Working);
         }
         let (_, reason) = self.failed.get(source)?;
@@ -433,8 +443,7 @@ impl Blender {
         self.failed
             .retain(|source, (stamp, _)| is_wanted(source, stamp));
         self.made.retain(|source, stamp| is_wanted(source, stamp));
-        let is_known =
-            |it: &AssetPath| self.failed.contains_key(it) || self.made.contains_key(it);
+        let is_known = |it: &AssetPath| self.failed.contains_key(it) || self.made.contains_key(it);
         let (source, made, stamp) = wanted.iter().find(|(it, ..)| !is_known(it))?.clone();
         if self.program.is_none() && !self.is_told_where {
             self.program = find();

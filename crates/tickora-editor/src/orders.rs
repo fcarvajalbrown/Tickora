@@ -163,6 +163,7 @@ impl EditorApp {
                 self.list_backups();
                 self.dialog = Some(Window::Backups);
             }
+            Act::TakeBackDropped => return self.take_back_dropped_files(),
             Act::Exit => context.send_viewport_cmd(ViewportCommand::Close),
             Act::Save => return self.save(),
             Act::Play => return self.start_the_game(),
@@ -475,6 +476,10 @@ impl EditorApp {
                 return Err("This editor keeps no backups");
             }
             Act::Backups => return fine,
+            Act::TakeBackDropped if !self.dropping.can_take_back() => {
+                return Err("No files were dropped since the project was opened");
+            }
+            Act::TakeBackDropped => return fine,
             Act::Play | Act::PlayApart if self.is_playing() => return Err("The game is running"),
             Act::Play | Act::PlayApart => return self.cannot_play.as_deref().map_or(fine, Err),
             Act::Stop if self.is_ending_apart() => return Err("The game is ending"),

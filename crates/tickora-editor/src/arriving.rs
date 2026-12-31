@@ -76,8 +76,7 @@ const SOUNDS: [&str; 5] = ["wav", "ogg", "oga", "mp3", "flac"];
 const TABLES: [&str; 1] = ["csv"];
 const FONTS: [&str; 2] = ["ttf", "otf"];
 const PARTS: [&str; 2] = ["mtl", "bin"];
-pub const TAKEN: &str =
-    "GLB, glTF, OBJ and Blender models, PNG and JPEG pictures, WAV, OGG, MP3 and FLAC sounds, CSV tables, TTF and OTF fonts";
+pub const TAKEN: &str = "GLB, glTF, OBJ and Blender models, PNG and JPEG pictures, WAV, OGG, MP3 and FLAC sounds, CSV tables, TTF and OTF fonts";
 
 impl Kind {
     fn of(ending: &str) -> Option<Kind> {
@@ -235,7 +234,8 @@ pub fn plan(shown: &str, dropped: &[PathBuf]) -> Plan {
     }
     let all = plan.groups.iter().flat_map(|group| &group.parts);
     let parts: BTreeSet<PathBuf> = all.map(|part| part.from.clone()).collect();
-    plan.groups.retain(|group| !parts.contains(&group.main.from));
+    plan.groups
+        .retain(|group| !parts.contains(&group.main.from));
     plan
 }
 

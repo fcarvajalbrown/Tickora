@@ -10,6 +10,7 @@ use tickora_project::{Clash, Keep, MATERIAL_ENDING};
 
 use crate::app::{EditorApp, Said};
 use crate::backups::Asks;
+use crate::content::is_a_table;
 use crate::open::OpenProject;
 use crate::play::Play;
 
@@ -173,7 +174,8 @@ impl EditorApp {
             return false;
         };
         let outside = project.look_outside();
-        let materials = outside.only(|file| file.as_str().ends_with(MATERIAL_ENDING));
+        let materials =
+            outside.only(|file| file.as_str().ends_with(MATERIAL_ENDING) || is_a_table(file));
         let deleted: Vec<AssetPath> = materials.deleted().cloned().collect();
         let materials = materials.only(|file| !deleted.contains(file));
         let took = self.take(materials.without_clashes(), Keep::Mine);

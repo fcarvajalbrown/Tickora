@@ -155,7 +155,10 @@ impl EditorApp {
             });
         }
         chosen = self
-            .items(ui, &[&[Act::Save, Act::SaveAs, Act::Backups]])
+            .items(
+                ui,
+                &[&[Act::Save, Act::SaveAs, Act::Backups, Act::TakeBackDropped]],
+            )
             .or(chosen);
         ui.separator();
         self.item(ui, Act::Exit).or(chosen)

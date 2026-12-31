@@ -1,11 +1,15 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+use tickora_assets::made_by_blender;
+use tickora_assets::set::BLENDER_ENDING;
 use tickora_core::path::AssetPath;
 use tickora_level::AssetFile;
 use tickora_project::folder::ASSET_FOLDER;
 use tickora_project::project::{LEVEL_ENDING, LEVEL_FOLDER};
-use tickora_project::{ITEM_ENDING, MATERIAL_ENDING, METER_ENDING, material_name};
+use tickora_project::{
+    ITEM_ENDING, MATERIAL_ENDING, METER_ENDING, TABLE_FOLDER, is_text_file, material_name,
+};
 
 use crate::carried::Thing;
 
@@ -13,9 +17,11 @@ use crate::carried::Thing;
 pub enum Sort {
     Level,
     Mesh,
+    Blender,
     Texture,
     Material,
     Sound,
+    Table,
     Item,
     Meter,
 }
@@ -77,9 +83,11 @@ impl Sort {
         match self {
             Sort::Level => "Level",
             Sort::Mesh => "Mesh",
+            Sort::Blender => "Blender file",
             Sort::Texture => "Texture",
             Sort::Material => "Material",
             Sort::Sound => "Sound",
+            Sort::Table => "Table",
             Sort::Item => "Item",
             Sort::Meter => "Meter",
         }
@@ -94,9 +102,13 @@ impl Sort {
             Some(Thing::Meter) => return Some(Sort::Meter),
             None => {}
         }
+        if is_a_table(file) {
+            return Some(Sort::Table);
+        }
         let ending = file.ending()?;
         match ending.as_str() {
-            "glb" | "gltf" => Some(Sort::Mesh),
+            "glb" | "gltf" | "obj" => Some(Sort::Mesh),
+            BLENDER_ENDING => Some(Sort::Blender),
             "png" | "jpg" | "jpeg" => Some(Sort::Texture),
             "wav" | "ogg" | "oga" | "mp3" | "flac" => Some(Sort::Sound),
             _ => None,
@@ -104,14 +116,33 @@ impl Sort {
     }
 }
 
+pub(crate) fn is_a_table(file: &AssetPath) -> bool {
+    is_text_file(file) && file.as_str().starts_with(TABLE_FOLDER)
+}
+
+fn without_blender(stem: &str) -> &str {
+    let ending = stem.len().checked_sub(BLENDER_ENDING.len() + 1);
+    let ending = ending.and_then(|at| stem.split_at_checked(at));
+    let is_blender = |ending: &str| ending[1..].eq_ignore_ascii_case(BLENDER_ENDING);
+    match ending {
+        Some((name, ending)) if ending.starts_with('.') && is_blender(ending) => name,
+        _ => stem,
+    }
+}
+
 impl ContentFile {
+    pub(crate) fn of_a_model(path: AssetPath) -> ContentFile {
+        ContentFile::new(path, Sort::Mesh, None)
+    }
+
     fn new(path: AssetPath, sort: Sort, on_disk: Option<AssetFile>) -> ContentFile {
         let name = match sort {
             Sort::Level => path.file_name().trim_end_matches(LEVEL_ENDING),
             Sort::Material => path.file_name().trim_end_matches(MATERIAL_ENDING),
             Sort::Item => path.file_name().trim_end_matches(ITEM_ENDING),
             Sort::Meter => path.file_name().trim_end_matches(METER_ENDING),
-            Sort::Mesh | Sort::Texture | Sort::Sound => path.stem(),
+            Sort::Mesh => without_blender(path.stem()),
+            Sort::Blender | Sort::Texture | Sort::Sound | Sort::Table => path.stem(),
         }
         .to_string();
         ContentFile {
@@ -161,12 +192,18 @@ impl Content {
         let mut content = Content::default();
         content.folder(LEVEL_FOLDER.trim_end_matches('/'));
         let mut unsaved: BTreeSet<&AssetPath> = texts.collect();
+        let made: BTreeSet<AssetPath> = assets
+            .iter()
+            .filter_map(|file| in_project(root, file))
+            .filter(|file| file.as_str().ends_with(".glb"))
+            .collect();
         for file in assets {
             let Some(path) = in_project(root, file) else {
                 continue;
             };
             unsaved.remove(&path);
-            match Sort::of_asset(&path) {
+            let is_made = made_by_blender(&path).is_some_and(|it| made.contains(&it));
+            match Sort::of_asset(&path).filter(|sort| *sort != Sort::Blender || !is_made) {
                 Some(sort) => content
                     .files
                     .push(ContentFile::new(path, sort, Some(file.clone()))),
@@ -174,7 +211,7 @@ impl Content {
             }
         }
         for path in unsaved {
-            if Thing::of(path).is_some() {
+            if Thing::of(path).is_some() || is_a_table(path) {
                 content.carried.push(path.clone());
             }
             if let Some(sort) = Sort::of_asset(path) {
@@ -217,7 +254,7 @@ impl Content {
     }
 
     pub fn has_carried<'a>(&self, texts: impl Iterator<Item = &'a AssetPath>) -> bool {
-        let carried = texts.filter(|file| Thing::of(file).is_some());
+        let carried = texts.filter(|file| Thing::of(file).is_some() || is_a_table(file));
         self.carried.iter().eq(carried)
     }
 
