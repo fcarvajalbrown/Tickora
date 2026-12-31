@@ -36,7 +36,7 @@ Two new kinds of box in the format `tickora-graph 0`. Nothing else changed.
 "blend-run": {"blend": 0.3}
 ```
 
-`loop`, `speed` and `by_steps` may be left out: true, 100 and false. An older version keeps these boxes, warns, and does not run them.
+`loop`, `speed` and `by_steps` may be left out: true, 100 and false. An older version keeps these boxes and warns.
 
 ## Where the ideas come from
 
@@ -48,7 +48,7 @@ Two new kinds of box in the format `tickora-graph 0`. Nothing else changed.
 | End of an animation | The message `AnimationOver` | A switch on the arrow | A question |
 | First state | Stopped | The entry | The wire from *Start* |
 
-HPL2 has no file for this: a new creature needs new code. Why not a crate: `bevy_animation_graph` needs Bevy, and `animgraph` 0.1.0 calls itself early development without documentation.
+Why not a crate: `bevy_animation_graph` needs Bevy, and `animgraph` 0.1.0 calls itself early development without documentation.
 
 ## Where it is
 
@@ -64,7 +64,7 @@ HPL2 has no file for this: a new creature needs new code. Why not a crate: `bevy
 ## Not built
 
 - A state inside a state, a condition that holds from every state, two machines on one body, and events from a state.
-- A list of machines, and of the model's animations, in place of typed names. A wrong name is told: a machine before play, an animation when the game begins.
+- Lists of machines and animations to pick from. A wrong name is told: a machine before play, an animation when the game begins.
 - An agent cannot ask which state plays; it reads and writes the graph with the script tools.
 - In the panel, a wire back to an earlier state runs behind the boxes between, and a state that was just left glows for half a second beside the new one.
 - The cost of a tick with machines was not measured, nor anything on a GTX 1080.
