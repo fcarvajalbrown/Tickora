@@ -33,7 +33,7 @@ const ON: Levels = Levels {
     ..Levels::FULL
 };
 
-const HASH_ON_EVERY_SYSTEM: u64 = 0;
+const HASH_ON_EVERY_SYSTEM: u64 = 2_563_359_256_146_206_968;
 
 fn sound(source: Source, duration: u32, attenuation: Attenuation) -> SoundDef {
     SoundDef {
@@ -225,7 +225,7 @@ fn turning_round_is_the_same_as_the_sound_going_behind() {
 #[test]
 fn a_fast_turn_and_the_switch_itself_make_no_click() {
     let steady = |at: [i32; 3], levels: Levels| {
-        largest_step(&Room::sounding(TONE, at, levels).hear(6)[800..].to_vec())
+        largest_step(&Room::sounding(TONE, at, levels).hear(6)[800..])
     };
     let places = [AHEAD, BEHIND, LEFT, RIGHT];
     let still = places.map(|at| steady(at, ON).max(steady(at, Levels::FULL)));
@@ -253,7 +253,7 @@ fn a_fast_turn_and_the_switch_itself_make_no_click() {
 fn a_sound_that_goes_through_the_head_makes_no_click() {
     let mut room = Room::sounding(TONE, [40, 3, 0], ON);
     let mut frames = room.hear(1)[400..].to_vec();
-    let still = largest_step(&Room::sounding(TONE, RIGHT, ON).hear(6)[800..].to_vec());
+    let still = largest_step(&Room::sounding(TONE, RIGHT, ON).hear(6)[800..]);
     let (emitter, _) = room.world.query::<SoundEmitter>()[0];
     for x in [20, 5, 0, -5, -20, -40] {
         *room.world.get_mut::<Location>(emitter).unwrap() = place([x, 0, 0]);
