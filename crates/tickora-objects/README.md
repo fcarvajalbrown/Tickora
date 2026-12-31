@@ -38,6 +38,8 @@ What the rest of the game asks after the stages:
 
 `Objects::place_creatures` stands every creature on the floor, finds the points it may walk on and gives it random numbers from the seed of the game. Call it once after `open`, before the first tick and before loading a save; without it no creature moves. It takes `way::Solids`, the solid things that never move, and gives back what the maker should know, such as a creature that stands where it cannot walk. The points are never hashed or saved. `points` gives those of one creature, for muffling sounds round corners. `move_things` keeps doors from swinging into creatures by itself.
 
+A player hides in a `hiding_spot` with the same Use as anything else, and `move_the_player` keeps him there. The game asks for three things more: `eye_of_the_player` turns the eye of the standing man into the one in the spot, `turn_to_where_he_looks_out` holds his view, called where `turn_to_what_he_climbs` is, and while `is_out_of_sight` only his own lamp counts for `Prey::is_lit`.
+
 `creatures` lists those that are there, with place, yaw in hundredths of a degree, steps taken, and whether they are awake and hunting. Those that are switched off are left out.
 
 `Scripts::read` takes the functions of a level from a project. Anything else that implements `Functions` can run in its place. `Objects::trace` keeps the last 256 things that happened, or why nothing did; an entry with `is_mistake` is one a test should fail on.
