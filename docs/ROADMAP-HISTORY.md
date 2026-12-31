@@ -6,7 +6,7 @@ Finished work, moved from `ROADMAP.md`, newest first. Up to 0.7.0 a version was 
 
 The version numbers from here down to 0.8.0 are those of the old order; `ROADMAP.md` ends with a table that translates them. All of it is on `main`. No version has been released since 0.7.0.
 
-**Checks that hold for all of it:** all thirteen jobs of CI run 51954297829 passed on e0d0b988: format, clippy, the Python tools, every test in debug and release on Windows and Linux, the starter in its editor and a newly made game. Lines 11 to 20 below came later; for them it is run 52014435212 on 66ea6530, all thirteen jobs.
+**Checks that hold for all of it:** all thirteen jobs of CI run 51954297829 passed on e0d0b988: format, clippy, the Python tools, every test in debug and release on Windows and Linux, the starter in its editor and a newly made game. Lines 11 to 20 below came later; for them it is run 52014435212 on 66ea6530, all thirteen jobs, and for lines 21 to 24 run 52352516085 on c6472148, all fifteen. For lines 26 to 31 it is run 52749115433 on 791c2689, every job. Line 25 came after it.
 
 ## Finished lines of today's roadmap
 
@@ -21,7 +21,7 @@ These carry the new version numbers.
 7. 0.11.0: objects, steps 1 to 17: kinds, scripts, triggers, exits, doors, keys, notes, lamps, sounds, creatures, oil and save places, played by the starter in `small_room` (`templates/starter/tests/things.rs`).
 8. 0.11.0: all views of the editor, several objects changed at once, levels opened as they were left, Esc stops Play (`crates/tickora-editor/tests/views.rs`, `play.rs`).
 9. 0.12.0: the agent's changes appear in the open editor, with one list of steps for both (`tests/linked.rs` in `crates/tickora-editor` and `crates/tickora-mcp`, ADR 0021).
-10. 0.12.0: scripts and materials changed by another program are read again (`crates/tickora-editor/tests/outside.rs`). Backups are not built.
+10. 0.12.0: scripts and materials changed by another program are read again (`crates/tickora-editor/tests/outside.rs`). Backups came later, line 24.
 11. 0.8.0: lamps with an edge, shadows of several bulbs and black that is black, in the mine (`docs/design/bunker-look-order.md`, steps 1 to 3, with the frame time on an RTX 3060).
 12. 0.8.0: the mine's three creatures in detail (`docs/design/detailed-creatures.md`, with their cost).
 13. 0.9.0: bot win rates with the shutter, and again with the first fright (`docs/playtests.md`).
@@ -32,6 +32,17 @@ These carry the new version numbers.
 18. 0.13.0, in part: several levels that remember, a creature that follows, and a title, a pack and a journal in every new game (`templates/starter/tests/store_room.rs`, `follower.rs`, `screens.rs`).
 19. 0.13.0: Felipe chose the paid game: El Chiflón, the mine.
 20. 0.14.0, in part: things to grab, throw and drag, drawers, lids, doors that follow the mouse, and the noise of blows (`templates/starter/tests/workshop.rs`, `crates/tickora-objects/tests/holding.rs`).
+21. 0.10.0: the zip built on GitHub, played on Windows and Linux without Rust (`.github/workflows/package.yml`; last run read: 52331049282, on `overnight/all-together`).
+22. 0.10.0: one program, no `.com` beside the `.exe`, and a settings folder with the game's name; older files are copied there once (`docs/packaging.md`).
+23. 0.12.0: an agent deletes files and changes project settings only after a yes in the editor, and *Preferences* says what holds for many objects (`crates/tickora-editor/tests/asking.rs`, `docs/mcp.md`). No person has answered it in a real window.
+24. 0.12.0: automatic backups, and files changed by another program become one step (`crates/tickora-editor/tests/backups.rs`, `docs/design/editor.md` step 18). Not tried in a real window; small choices are open for Felipe.
+25. 0.12.0: the agent can do all that a person can (objects step 23): 31 tools for projects, with every view, a grid, one rename that all follows, and backups that come back after a yes. *Bake Light* has no tool; an agent runs the program `bake_light` (`crates/tickora-mcp/tests/rest.rs`, `docs/mcp.md`). No person has answered a question or seen the game's own window open on a real screen.
+26. 0.14.0, in part: ladders, ledges, lifts, levers and wheels to place (`templates/starter/tests/machine_room.rs`).
+27. 0.15.0, in part: any font, subtitles, text size, colour-blind modes and less head movement (`templates/starter/tests/screens.rs`, `head.rs`).
+28. 0.13.0 and 0.27.0, in part: a meter changes the picture and is heard, and a crash leaves a folder (`templates/starter/tests/meters.rs`, `crates/tickora-app/src/crash.rs`).
+29. 0.20.0, in part: the hunter for a placed creature, by settings and a text tree (`templates/starter/tests/follower.rs`).
+30. 0.23.0: four simple shapes for rooms, with holes cut in them (`crates/tickora-editor/tests/shapes.rs`, ADR 0027).
+31. 0.8.0, engine part only: bounced light baked for any level (`crates/tickora-editor/tests/light.rs`, `templates/starter/tests/light.rs`).
 
 ## Finished parts of 0.18.0: objects that do something
 
@@ -51,7 +62,7 @@ Status: **Steps 1 to 17 built.** Step 18 lacks its kept pictures. Design in `doc
 
 ## Finished parts of 0.11.0, 0.13.0 and 0.15.0: the editor
 
-Status: **Steps 1 to 17 built, and of 18 the reading of changed files.** Backups (18) are left. Design in `docs/design/editor.md`.
+Status: **Steps 1 to 17 built, and 18, with backups.** Design in `docs/design/editor.md`.
 
 1. Levels as text with undo, and eleven tools for an agent to edit them with no window.
 2. The editor's window: 3D view, object list, details, handles, file browser, dragging a model in, New and Open Project.

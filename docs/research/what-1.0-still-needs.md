@@ -1,14 +1,15 @@
 # What 1.0 still needs
 
-Every feature of [engine-1.0-answers.md](engine-1.0-answers.md), without the eight moved after 1.0, and its true state on `main` at commit 66ea6530. Written by a checker who built none of it, from the code and the tests, not from design pages or older lists. Rows 59, 61 and 107 were brought up to date when placed models began to move. Rows 73 and 74 were brought up to date when echo zones and music in layers were built. Rows 23, 31, 32 and 51 were brought up to date when ladders, lifts, levers and wheels became kinds.
+Every feature of [engine-1.0-answers.md](engine-1.0-answers.md), without the eight moved after 1.0, and its true state on `main`. First written by a checker who built none of it, from the code and the tests, not from design pages or older lists. Rows were read again each time finished branches were joined, the last time with the rest of what an agent can do in the editor: rows 10, 12, 14, 18, 59 and 107.
 
 ## Summary
 
-- **109 features** once every line of the answers page is split. **60 work for a maker without Rust, 1 works only in the mine or only from Rust, 10 work partly, 38 are not there.** Features differ much in size, so this is no measure of the work left.
+- **109 features** once every line of the answers page is split. **63 work for a maker without Rust, 1 works only in the mine or only from Rust, 9 work partly, 36 are not there.** Features differ much in size, so this is no measure of the work left.
+- **How it was counted:** the third column of the 109 numbered rows below, one row for one feature.
 - The strong part is the one a maker touches first: the editor, placed objects with events and scripts, doors, drawers, notes, the pack and journal, several levels that remember, saving, grabbing and throwing, an agent working in the open editor.
 - The weak parts are whole areas with nothing in them: graphs (5 of 6 missing, the first without its panel), 3D sound for headphones (row 76), text and accessibility (1 of 9 missing), water, ropes, carts, particles, glass and mirrors.
-- **Nothing here was run.** No test, build or render was started while this page was written, because the computer was in use. Every state below is read from code and from the name and body of a test. The run of GitHub for this commit, 52019358469, was still waiting; the last full run of `main` that passed, 52010483553, is two commits older.
-- The rules that make a level playable are still in the template, not in the engine: `templates/starter/src/cellar.rs`, `level.rs` and `things.rs`, about 2,500 lines that every new game copies. So "without Rust" means today "without writing Rust": a maker still installs Rust and builds. The editor as a zip, mods and custom stories all wait for that to change.
+- **No test was run on this computer for this page.** The states are read from the code and from the name and body of a test. On GitHub every job passed on `main` with fonts, machines, meters, the placed hunter and baked light (run 52749115433 on 791c2689), on Windows and Linux.
+- The rules that make a level playable are still in the template, not in the engine: `templates/starter/src/cellar.rs`, `level.rs` and `things.rs`, about 2,000 lines that every new game copies. So "without Rust" means today "without writing Rust": a maker still installs Rust and builds. The editor as a zip, mods and custom stories all wait for that to change.
 - Beside the engine, 1.0.0 needs a game worth 5 USD and a frame time measured on a real GTX 1080. Neither exists.
 
 ## How to read the states
@@ -35,17 +36,17 @@ Test names are shortened where they are long; the file is always given. Paths un
 | 7 | New Project offers the horror starter and an empty room | Works | `tickora-editor/tests/menus.rs`: `a_new_project_starts_with_the_horror_game_or_an_empty_room` |
 | 8 | One file for each level | Works | `tickora-project/tests/round_trip.rs`: `ten_thousand_levels_come_back_with_the_same_bytes...` |
 | 9 | Terminal panel beside the 3D view | Works | `tickora-editor/tests/terminal.rs`: `the_panel_opens_a_shell_in_the_folder_of_the_project` |
-| 10 | The agent can do all that a person can | Partly | 31 tools, 17 of them on project files; scripts, events and materials are covered (`tickora-mcp/tests/editing.rs`: `an_agent_wires_a_trigger_to_a_door_a_lamp_and_a_sound...`). No tool for item or meter files, for a new project, for a package, or for Play in the editor's view |
-| 11 | The agent asks before it deletes files or changes project settings | None | No tool does either, so nothing asks |
-| 12 | View of what a creature sees and hears | Partly | The editor draws how far each placed creature sees and hears (`tickora-editor/src/marks.rs`, the view "Creature Senses"). It is drawn from the settings, not from what the creature senses while the game plays |
+| 10 | The agent can do all that a person can | Works | 45 tools, 31 of them on projects: levels, objects, events, scripts, graphs, materials, items, meters, backups, one rename that all follows, a grid, every view, a new game, its package and Play (`tickora-mcp/tests/editing.rs`, `linked.rs`, `rest.rs`; `starter/tests/agent.rs`). `docs/mcp.md` lists every action of the editor beside its tool, and what stays with the person on purpose. *Bake Light* has no tool: an agent runs the program `bake_light` |
+| 11 | The agent asks before it deletes files or changes project settings | Works | `tickora-editor/tests/asking.rs`: `nothing_is_deleted_before_the_person_says_yes_and_undo_brings_it_back`, `a_setting_waits_for_the_person_too`; through the real server in `tickora-mcp/tests/linked.rs`. No person has answered it in a real window |
+| 12 | View of what a creature sees and hears | Partly | The editor draws how far each placed creature sees and hears (`tickora-level/src/outlines.rs`, the view "Creature Senses"), and an agent gets the same in a picture. It is drawn from the settings, not from what the creature senses while the game plays |
 | 13 | View of what a creature plans | None | |
-| 14 | Views of collision and triggers | Works | `tickora-editor/tests/views.rs`: `marks_are_drawn_over_the_level_and_go_again` |
+| 14 | Views of collision and triggers | Works | `tickora-editor/tests/views.rs`: `marks_are_drawn_over_the_level_and_go_again`; for an agent `tickora-mcp/tests/rest.rs`: `every_view_of_the_editor_is_a_picture_of_its_own` |
 | 15 | Frame time per effect | Works | `tickora-render/tests/frame_cost.rs`: `the_graphics_card_times_each_effect_that_is_on`; the editor's Cost view |
 | 16 | A limit on frame time that can fail a test | Works | `--measure` with `--limit` ends with an error when the slowest 1% is above it (`tickora-app/src/run.rs`: `a_measured_game_above_its_limit_ends_with_an_error`) |
 | 17 | Developer console | None | |
-| 18 | Everything except Rust updates while the game runs | Partly | In the editor's Play in the 3D view, steps, scripts and many settings act at once (`starter/tests/wiring.rs`: `steps_changed_while_it_plays_act_at_once_and_details_says_what_waits`). Materials, models and sounds wait until the editor starts again; *Play in Window* has the new ones. A game in its own window reads nothing again |
+| 18 | Everything except Rust updates while the game runs | Partly | In the editor's Play in the 3D view, steps, scripts and many settings act at once (`starter/tests/wiring.rs`: `steps_changed_while_it_plays_act_at_once_and_details_says_what_waits`), and so do materials, pictures, models and sounds (`starter/tests/live_files.rs`: `pictures_and_materials_change_in_the_running_game_which_goes_on`). What is solid, items, meters and levels changed by another program wait. A game in its own window and the mine take nothing. |
 | 19 | A Rust change rebuilds and returns to the same moment | None | |
-| 20 | Automatic backups | None | |
+| 20 | Automatic backups | Works | `tickora-editor/tests/backups.rs`: `a_killed_editor_offers_what_was_not_saved`; `tickora-editor/tests/play.rs`: `a_backup_is_made_before_each_play_and_none_when_nothing_changed`. Not tried in a real window |
 | 21 | Old projects converted, with a backup and a list of changes | None | |
 
 ## Objects, areas and what the player carries
@@ -95,7 +96,7 @@ Climbing is row 23, levers and wheels rows 31 and 32, breakables row 36.
 
 | # | Feature | State | Evidence, and what is missing |
 | --- | --- | --- | --- |
-| 53 | A graph saved as a text file that is the graph | Partly | The file and its runner work in the starter: `tickora-objects/tests/graphs.rs`, `starter/tests/graphs.rs`. No panel draws one, and an agent has no tool for it |
+| 53 | A graph saved as a text file that is the graph | Partly | The file and its runner work in the starter: `tickora-objects/tests/graphs.rs`, `starter/tests/graphs.rs`. An agent reads and writes one (`tickora-mcp/tests/editing.rs`: `an_agent_writes_a_shared_script_and_a_graph`). No panel draws one |
 | 54 | Whole objects and a full game without Rust | None | Events by clicks and scripts cover what happens in a level. The rules of the game are still Rust in each game's `src` |
 | 55 | Live debugging | None | |
 | 56 | Construction scripts | None | |
@@ -106,7 +107,7 @@ Climbing is row 23, levers and wheels rows 31 and 32, breakables row 36.
 
 | # | Feature | State | Evidence, and what is missing |
 | --- | --- | --- | --- |
-| 59 | Characters with a skeleton from glTF | Works | A placed `animated_mesh` plays the animations of its file, and events start, stop and hear them: `starter/tests/hanging_room.rs`: `the_bundle_shrinks_from_who_comes_near_and_calms_down_with_the_same_hash_everywhere`; dropped into the 3D view: `tickora-editor/tests/content.rs`: `a_model_with_animations_is_dropped_in_as_one_that_moves`. It is not solid, and a placed creature still wears the look of the starter |
+| 59 | Characters with a skeleton from glTF | Works | A placed `animated_mesh` plays the animations of its file, and events start, stop and hear them: `starter/tests/hanging_room.rs`: `the_bundle_shrinks_from_who_comes_near_and_calms_down_with_the_same_hash_everywhere`; dropped into the 3D view: `tickora-editor/tests/content.rs`: `a_model_with_animations_is_dropped_in_as_one_that_moves`. It is not solid. A placed creature wears one too, named by its `model` |
 | 60 | FBX | None | Refused by name: `tickora-assets/tests/bad_input.rs` |
 | 61 | Blending of animations | Works | The setting *Fade*: `tickora-objects/tests/animations.rs`: `one_animation_goes_over_into_the_next_and_never_jumps`. Two animations at once, for walking and turning, only from Rust (`tickora-render/tests/skin.rs`) |
 | 62 | State machines, drawn as a graph | None | |
@@ -174,7 +175,7 @@ Climbing is row 23, levers and wheels rows 31 and 32, breakables row 36.
 | 104 | TTF and OTF | Works | See 80 |
 | 105 | CSV tables | None | The one CSV reader is for a layout of pieces (`tickora-assets/src/layout.rs`) |
 | 106 | A website with a written guide | Partly | The guide is `docs/making-a-game.md`. The repository has no site |
-| 107 | A sample room per feature that is also a test | Partly | Five levels in the starter with tests (`small_room`, `store_room`, `workshop`, `hanging_room`, `empty_room`) and the game `rooms`. Not one for each feature |
+| 107 | A sample room per feature that is also a test | Partly | Eight levels in the starter with tests (`cellar`, `small_room`, `store_room`, `workshop`, `hanging_room`, `machine_room`, `graph_room`, `empty_room`), the sample `samples/fear` and the game `rooms`. Not one for each feature |
 | 108 | A timeline window for cutscenes | None | `tickora-play/src/timeline.rs` is a list of cues for Rust, not a window |
 | 109 | Simple shapes for building rooms, with holes cut in them | Works | `tickora-editor/tests/shapes.rs`, `tickora-shapes/tests/cutting.rs`, and the starter's `a_room_of_simple_shapes_is_walked_through_its_doorway_and_up_its_stairs` |
 
@@ -190,13 +191,13 @@ The answers page leaves these to him. Nothing is chosen here.
 - Whether the three new tools of the mine stay, once bots have shown whether they are usable.
 - Approving 1.0.0.
 
-Where the rules of a level live is decided: in the engine (ADR 0024).
+One more came up while reading and Felipe has answered it: the rules of a level live in the engine, and one program plays any project folder (ADR 0024). It is not built.
 
 ## What to build, in order
 
 A proposal. What others stand on comes first, then what a stranger making a small horror game would miss soonest; size breaks ties. Sizes are rough guesses in agent sessions of about 80 turns, made without building anything.
 
-**Being built now, not in the list:** the look of the mine (`overnight/mine-lamps`, `overnight/kit`).
+**Built since this list was made, and taken out of the table:** items 3 to 11, 15, 16, 21, 23 to 26, and the pushing, riding and lifts of 30. **Being built now, not in the list:** the look of the mine.
 
 Lanes say who may work at the same time. Two items in the same lane touch the same files and go one after the other; items in different lanes can be built together.
 
@@ -216,31 +217,21 @@ Lanes say who may work at the same time. Two items in the same lane touch the sa
 | --- | --- | --- | --- | --- | --- |
 | 1 | The rules of a level move from the template into the engine, and one program plays any project folder (54, 96) | O | none | 4 | A folder with only `tickora.json`, levels and assets is played by a ready-built program, and the hashes of the starter's scenarios do not change |
 | 2 | The panel that draws and edits a graph (53) | E, G | none | 4 | The door scare of `docs/design/graphs.md` is built with clicks alone and runs |
-| 4 | The hunter and its tree for placed creatures, the tree as a text file (63, 64) | O | none | 3 | A placed creature with the hunter's settings combs a room in a starter level; `tickora-play/tests/hunter.rs` still passes |
-| 5 | Levers and wheels that follow the mouse (31, 32) | O, P | 4 | 2 | In the workshop a wheel of three turns stops at both ends and a lever opens a door |
-| 6 | The meter shown: bar, screen effects, sound, a sample in the starter (39) | O, T | none | 2 | A health meter in the starter darkens the edges as it falls; a picture test sees it |
-| 10 | Colour-blind modes, less shake (85, 86) | T | none | 1 | Two new settings in the starter, each changing a stored picture |
-| 11 | Climb areas and ladders (23) | P, O | 5 | 2 | The check of step 26 in `docs/design/physics.md`: up, down, from above, blocked halfway |
-| 12 | Hiding spots, no-go areas and path nodes by hand (26, 27, 37) | O | 4 | 2 | A creature never enters a no-go box and does not find a player in a hiding spot it has not seen him enter |
-| 13 | Breakables (36) | O, P | 5 | 2 | A thrown bottle breaks, is heard, and stays broken after a load |
-| 14 | A slider for each group of the mixer (75) | A, T | 10 | 1 | Music and effects sliders in the starter change the loudness that `tickora_listen` reports |
+| 12 | Hiding spots, no-go areas and path nodes by hand (26, 27, 37) | O | none | 2 | A creature never enters a no-go box and does not find a player in a hiding spot it has not seen him enter |
+| 13 | Breakables (36) | O, P | none | 2 | A thrown bottle breaks, is heard, and stays broken after a load |
+| 14 | A slider for each group of the mixer (75) | A, T | none | 1 | Music and effects sliders in the starter change the loudness that `tickora_listen` reports |
 | 17 | 3D sound for headphones (76) | A | 14 | 3 | A sound behind the listener differs from the same sound in front |
 | 18 | Particles (65) | R | mine lamps | 3 | Dust in a lamp's beam in a starter level, with its frame time |
 | 19 | Glass (67) | R | 18 | 2 | A material with `"drawn": "glass"` shows what is behind it |
 | 20 | Very basic mirrors and reflections (71) | R | 19 | 3 | A mirror on a wall shows the lamp opposite |
-| 21 | Baked light for any level (70) | E | none | 3 | A command bakes a starter level and the played picture is brighter in the corners |
 | 22 | Pack files inside packages, then encryption (91, 92) | S | packages | 2 | A packaged starter has no loose asset folder and still plays; with a key, the pack cannot be read without it |
-| 23 | A crash folder with PC details (90) | T | none | 1 | A game stopped by force leaves one folder with log, graphics card and session |
-| 24 | A limit on frame time that fails a test (16) | T | none | 1 | `--measure` with a limit exits with an error when a frame is slower |
-| 25 | Automatic backups, and the agent asks first (11, 20) | E | materials panel | 2 | A level saved ten times has earlier copies; a tool that deletes a file waits for a click |
-| 26 | The agent's missing tools (10) | E | 25 | 2 | An agent makes an item and a meter and starts Play, in a linked test |
 | 27 | Everything reloads while the game runs, also in its own window (18) | T, E | 1 | 3 | A material changed while a game plays in its window is seen without a restart |
 | 28 | OBJ, `.blend`, CSV tables, dropping files onto the window, the SketchUp step (6, 100, 101, 105) | I | none | 3 | Each kind dropped into the folder is listed and can be placed |
 | 29 | FBX (60) | I | 28 | 3 | A rigged FBX loads with its clips |
-| 30 | Pushing, riding, lifts; jump and crouch in the starter (48, 51) | P | 11 | 2 | The check of step 28 in the design |
+| 30 | Jump and crouch in the starter (48) | P, O | none | 1 | The player goes over a drop and through a low passage in a starter level, as `rooms/tests/walk.rs` does in `rooms` |
 | 31 | Ropes and chains, carts and trolleys (46, 52) | P | 30 | 3 | A cart rolls on rails and a hanging chain swings and comes to rest |
 | 32 | Water and swimming (44, 45) | P, R | 20, 31 | 4 | The player swims across a flooded room and a meter for air falls under water |
-| 33 | Views of what a creature senses and plans while playing (12, 13) | E | 4 | 2 | The editor draws the hunter's target while a game plays |
+| 33 | Views of what a creature senses and plans while playing (12, 13) | E | none | 2 | The editor draws the hunter's target while a game plays |
 | 34 | Graphs: functions, construction scripts, debugging, menus and HUD (55 to 58) | G | 2 | 6 | The checks of steps 21.1 to 21.6 in `roadmap-draft.md` |
 | 35 | State machines as a graph (62) | G | 2 | 3 | A placed creature goes from walk to run by a graph |
 | 36 | The timeline window (108) | E | 34, 35 | 3 | A camera and a sound follow two tracks in a starter level |
@@ -251,7 +242,7 @@ Lanes say who may work at the same time. Two items in the same lane touch the sa
 | 41 | The website, and a sample room for each feature (106, 107) | none | all along | 3 | Each feature above names a level that a test plays |
 | 42 | Steam Input and the Steam Deck (89, 95) | S | 22, a real Deck | 2 | Felipe's, with the device |
 
-Without any of the branches in flight being merged, six agents can start today without meeting: item 2 (lane G), item 8 (T), item 17 (A; 14 has a small part in T), item 11's physics half or item 30 (P), item 28 (I), and item 23 or 24 after item 3 in lane T. Lanes E, R and S open as their branches are merged.
+Six agents can start today without meeting: item 1 (lane O), item 2 (E and G), item 14 (A and T), item 22 (S), item 28 (I) and the half of item 30 in lane P. Lane R opens when the look of the mine is merged.
 
 ## Unproved
 
@@ -259,10 +250,10 @@ Each of these needs something run, which was not allowed while this was written.
 
 | Question | Command |
 | --- | --- |
-| Do the tests named above pass on this commit? | `cargo test --workspace --no-fail-fast`, or read run 52019358469 once it ends |
+| Do the tests named above pass? | Read the last run of `ci` on `main`: `gh run list --workflow ci --branch main` |
 | Does a decal placed in a starter level show in the played game? | Place one in `small_room`, then `cargo run --release -- --start small_room` in a new game |
 | Does a package made on `main` run on a computer without Rust? | `gh workflow run package.yml --ref main` |
-| Is the list of tools really 31? | `cargo test -p tickora-mcp --test session tools_list_exposes_every_tool_with_object_schemas` |
+| Is the list of tools really 45? | `cargo test -p tickora-mcp --test session tools_list_exposes_every_tool_with_object_schemas` |
 | Does a real controller work? | `cargo run --release -p coal-mine --features controllers`, with one plugged in |
 | Are the senses of a creature drawn while a game plays in the view? | `cargo editor` in a new game, the view "Creature Senses", then Play |
 | Does the mine reach 30 frames a second at 1920x1080 on a GTX 1080? | `cargo run --release -p coal-mine -- --measure 60` on that card |
