@@ -41,10 +41,32 @@ impl<L: Link> Lifeline<L> {
 
     pub fn mend(
         &mut self,
-        _now: Instant,
-        _open: impl FnOnce() -> Result<L, String>,
+        now: Instant,
+        open: impl FnOnce() -> Result<L, String>,
     ) -> Option<Change<L>> {
-        None
+        if let Some(link) = &self.link {
+            link.failure()?;
+            if now.saturating_duration_since(self.since) >= LONGEST_WAIT {
+                self.wait = FIRST_WAIT;
+            }
+            self.due = now + self.wait;
+            return self.link.take().map(Change::Lost);
+        }
+        if now < self.due {
+            return None;
+        }
+        self.wait = (self.wait * 2).min(LONGEST_WAIT);
+        match open() {
+            Ok(link) => {
+                self.link = Some(link);
+                self.since = now;
+                Some(Change::Returned)
+            }
+            Err(_) => {
+                self.due = now + self.wait;
+                None
+            }
+        }
     }
 }
 

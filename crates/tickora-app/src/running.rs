@@ -179,6 +179,7 @@ impl<G: Game> Running<G> {
     pub fn frame(&mut self, elapsed: Duration) -> Action {
         self.game.stage_mut().frame_time(elapsed);
         let had_a_screen = self.game.running() && !self.game.wants_mouse();
+        self.audio.mend(Instant::now());
         let audio = &mut self.audio;
         advance(&mut self.game, elapsed, |sim, restarted| {
             audio.tick(sim, restarted);
