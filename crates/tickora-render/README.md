@@ -121,6 +121,10 @@ fn main() -> Result<(), String> {
 
 A material made with `Material::glass(clear)` shows what is behind it. It is drawn after the fog, farthest first, together with the particles, throws no shadow and stops no baked light. `color` tints what is seen through it, `bending` shifts it, and the alpha of its picture is dirt. `docs/design/glass.md` tells the rest, `examples/glass_look.rs` draws bottles and windows, and `examples/glass_cost.rs` measures it.
 
+## Mirrors
+
+A flat side with a material made with `Material::mirror(clear)` shows the room from its other side, drawn again at half size. Of all mirrors in a picture, the plane that fills most of it is drawn, and none inside another. `Display::mirrors` is the choice of the player. `docs/design/mirrors.md` tells the rest, and `examples/mirror_cost.rs` measures it.
+
 ## Fog areas
 
 A `FogArea` is fog inside an axis aligned box, after HPL3's fog areas: it grows with the distance a view ray travels inside the box, from `start` to `end`, up to `density`. `show_backside_inside` and `show_backside_outside` say whether what lies beyond the box stays clear, seen from inside and from outside. A scene holds up to `MAX_FOG_AREAS` active ones, and an empty `Scene3::fog_areas` switches the effect off with no cost.

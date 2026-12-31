@@ -1,0 +1,249 @@
+{
+  "format": "tickora-level 0",
+  "name": "Mirror room",
+  "world": {
+    "bloom_strength": 2,
+    "bloom_threshold": 1.95,
+    "bloom_tint": [1, 0.95, 0.86],
+    "bloom_width": 1.5,
+    "exposure": 0.8,
+    "fog_density": 0.7,
+    "fog_end": 2200,
+    "fog_start": 250,
+    "grain": 0.08,
+    "saturation": 0.85,
+    "vignette": 0.35,
+    "white_point": 1.137
+  },
+  "objects": [
+    {
+      "id": "box_shape-mr01",
+      "kind": "box_shape",
+      "name": "Floor",
+      "folder": "Room",
+      "at": [300, 300, -20],
+      "set": {
+        "material": "materials/slate.material.json",
+        "size": [600, 600, 20]
+      }
+    },
+    {
+      "id": "box_shape-mr02",
+      "kind": "box_shape",
+      "name": "Ceiling",
+      "folder": "Room",
+      "at": [300, 300, 280],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [640, 640, 20]
+      }
+    },
+    {
+      "id": "box_shape-mr03",
+      "kind": "box_shape",
+      "name": "Left wall",
+      "folder": "Room",
+      "at": [300, -10, 0],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [640, 20, 280]
+      }
+    },
+    {
+      "id": "box_shape-mr04",
+      "kind": "box_shape",
+      "name": "Right wall",
+      "folder": "Room",
+      "at": [300, 610, 0],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [640, 20, 280]
+      }
+    },
+    {
+      "id": "box_shape-mr05",
+      "kind": "box_shape",
+      "name": "Wall behind the start",
+      "folder": "Room",
+      "at": [-10, 300, 0],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [20, 600, 280]
+      }
+    },
+    {
+      "id": "box_shape-mr06",
+      "kind": "box_shape",
+      "name": "Wall of the mirror",
+      "folder": "Room",
+      "at": [610, 300, 0],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [20, 600, 280]
+      }
+    },
+    {
+      "id": "box_shape-mr07",
+      "kind": "box_shape",
+      "name": "Left half of the mirror",
+      "folder": "Mirrors",
+      "at": [597, 250, 100],
+      "set": {
+        "material": "materials/dirty_mirror.material.json",
+        "picture_size": 100,
+        "size": [2, 100, 100]
+      }
+    },
+    {
+      "id": "box_shape-mr08",
+      "kind": "box_shape",
+      "name": "Right half of the mirror",
+      "folder": "Mirrors",
+      "at": [597, 350, 100],
+      "set": {
+        "material": "materials/dirty_mirror.material.json",
+        "picture_size": 100,
+        "size": [2, 100, 100]
+      }
+    },
+    {
+      "id": "box_shape-mr09",
+      "kind": "box_shape",
+      "name": "Back of the mirror",
+      "folder": "Mirrors",
+      "at": [599, 300, 94],
+      "set": {
+        "material": "materials/timber.material.json",
+        "size": [2, 212, 112]
+      }
+    },
+    {
+      "id": "box_shape-mr10",
+      "kind": "box_shape",
+      "name": "Bar between the halves",
+      "folder": "Mirrors",
+      "at": [597, 300, 100],
+      "set": {
+        "material": "materials/timber.material.json",
+        "size": [6, 4, 100]
+      }
+    },
+    {
+      "id": "box_shape-mr11",
+      "kind": "box_shape",
+      "name": "Frame under the mirror",
+      "folder": "Mirrors",
+      "at": [596, 300, 94],
+      "set": {
+        "material": "materials/timber.material.json",
+        "size": [8, 212, 6]
+      }
+    },
+    {
+      "id": "box_shape-mr12",
+      "kind": "box_shape",
+      "name": "Frame over the mirror",
+      "folder": "Mirrors",
+      "at": [596, 300, 200],
+      "set": {
+        "material": "materials/timber.material.json",
+        "size": [8, 212, 6]
+      }
+    },
+    {
+      "id": "box_shape-mr13",
+      "kind": "box_shape",
+      "name": "Frame at the left",
+      "folder": "Mirrors",
+      "at": [596, 197, 100],
+      "set": {
+        "material": "materials/timber.material.json",
+        "size": [8, 6, 100]
+      }
+    },
+    {
+      "id": "box_shape-mr14",
+      "kind": "box_shape",
+      "name": "Frame at the right",
+      "folder": "Mirrors",
+      "at": [596, 403, 100],
+      "set": {
+        "material": "materials/timber.material.json",
+        "size": [8, 6, 100]
+      }
+    },
+    {
+      "id": "box_shape-mr15",
+      "kind": "box_shape",
+      "name": "Clean mirror on the left wall",
+      "folder": "Mirrors",
+      "at": [350, 1, 100],
+      "set": {
+        "material": "materials/mirror.material.json",
+        "picture_size": 100,
+        "size": [100, 2, 100]
+      }
+    },
+    {
+      "id": "box_shape-mr16",
+      "kind": "box_shape",
+      "name": "Table under the lamp",
+      "folder": "Things",
+      "at": [70, 390, 0],
+      "set": {
+        "material": "materials/timber.material.json",
+        "size": [70, 120, 76]
+      }
+    },
+    {
+      "id": "dust-mr17",
+      "kind": "dust",
+      "name": "Dust under the lamp",
+      "folder": "Particles",
+      "at": [110, 380, 130],
+      "set": {
+        "size": [160, 200, 200]
+      }
+    },
+    {
+      "id": "exit-mr18",
+      "kind": "exit",
+      "name": "Way out",
+      "at": [560, 575, 105],
+      "set": {
+        "size": [140, 50, 210]
+      }
+    },
+    {
+      "id": "mesh-mr19",
+      "kind": "mesh",
+      "name": "Barrels",
+      "folder": "Things",
+      "at": [90, 130, 0],
+      "set": {
+        "mesh": "meshes/barrels.glb"
+      }
+    },
+    {
+      "id": "point_light-mr20",
+      "kind": "point_light",
+      "name": "Lamp opposite the mirror",
+      "folder": "Lights",
+      "at": [80, 380, 176],
+      "set": {
+        "attenuation_radius": 800,
+        "color": [1, 0.8, 0.58],
+        "falloff_pow": 2,
+        "glow": "meshes/things/hanging_lamp_glow.glb",
+        "intensity": 5,
+        "model": "meshes/things/hanging_lamp.glb"
+      }
+    },
+    {
+      "id": "start-mr21",
+      "kind": "start",
+      "name": "Start",
+      "at": [220, 300, 0]
+    }
+  ]
+}

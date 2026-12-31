@@ -1,5 +1,6 @@
+use super::mirrors::Area;
 use super::scratch::{Scratch, Slot};
-use super::{LIGHT_FORMAT, fullscreen_pass, fullscreen_pipeline, mesh_shader, uniform_entry};
+use super::{LIGHT_FORMAT, fullscreen_pass_in, fullscreen_pipeline, mesh_shader, uniform_entry};
 use crate::atmosphere::{HAZE_STEPS, MAX_FOG_AREAS, farthest_first};
 use crate::camera::{NEAR_PLANE, PerspectiveCamera};
 use crate::light::CM_PER_M;
@@ -43,6 +44,14 @@ fn vs_air(@builtin(vertex_index) index: u32) -> @builtin(position) vec4<f32> {
     let x = f32((index & 1u) * 4u) - 1.0;
     let y = f32((index >> 1u) * 4u) - 1.0;
     return vec4<f32>(x, y, 0.0, 1.0);
+}
+
+fn first_seen(direction: vec3<f32>) -> f32 {
+    let toward = dot(frame.cut.xyz, direction);
+    if toward <= 0.0 {
+        return 0.0;
+    }
+    return max(-dot(frame.cut, vec4<f32>(air.eye_near.xyz, 1.0)) / toward, 0.0);
 }
 
 fn fog_amount(direction: vec3<f32>, distance: f32) -> f32 {
@@ -131,11 +140,12 @@ fn scattered(spot: Spot, direction: vec3<f32>, reach: f32) -> vec3<f32> {
     if discriminant <= 0.0 {
         return vec3<f32>(0.0);
     }
+    let start = first_seen(direction);
     let far = -b + sqrt(discriminant);
-    if far <= 0.0 {
+    if far <= start {
         return vec3<f32>(0.0);
     }
-    var span = vec2<f32>(max(-b - sqrt(discriminant), 0.0), far);
+    var span = vec2<f32>(max(-b - sqrt(discriminant), start), far);
     span = cone_span(spot, eye, direction, span);
     if min(span.y, reach) <= span.x {
         return vec3<f32>(0.0);
@@ -237,7 +247,7 @@ fn travelled(area: FogArea, slope: vec3<f32>, reach: f32) -> f32 {
     let other = (area.max_end.xyz - air.eye_near.xyz) / slope;
     let low = min(one, other);
     let high = max(one, other);
-    let entry = max(max(low.x, low.y), max(low.z, 0.0));
+    let entry = max(max(low.x, low.y), max(low.z, first_seen(slope)));
     let exit = min(high.x, min(high.y, high.z));
     if exit <= entry {
         return 0.0;
@@ -434,6 +444,7 @@ pub(super) struct AirPass<'a> {
     pub lit: &'a wgpu::TextureView,
     pub depth: &'a wgpu::TextureView,
     pub output: &'a wgpu::TextureView,
+    pub area: Option<Area>,
 }
 
 impl AirPipeline {
@@ -461,16 +472,17 @@ impl AirPipeline {
                 entries,
             })
         };
-        let haze_view = hazy(pass.scene)
-            .then(|| scratch.view(device, Slot::Haze, (width.div_ceil(2), height.div_ceil(2))));
+        let half = (width.div_ceil(2), height.div_ceil(2));
+        let haze_view = hazy(pass.scene).then(|| scratch.view(device, Slot::Haze, half));
         if let Some(view) = &haze_view {
             let haze_group = group(&self.haze_layout, &[entry(4, pass.depth), uniform_entry()]);
-            fullscreen_pass(
+            fullscreen_pass_in(
                 encoder,
                 "tickora haze",
                 view,
                 &self.haze,
                 &[pass.frame_group, &haze_group],
+                pass.area.map(|area| area.halved(half)),
             );
         }
         let combine_group = group(
@@ -482,7 +494,7 @@ impl AirPipeline {
                 entry(6, haze_view.as_ref().unwrap_or(pass.lit)),
             ],
         );
-        fullscreen_pass(
+        fullscreen_pass_in(
             encoder,
             "tickora air",
             pass.output,
@@ -492,6 +504,7 @@ impl AirPipeline {
                 &self.combine
             },
             &[pass.frame_group, &combine_group],
+            pass.area,
         );
     }
 }

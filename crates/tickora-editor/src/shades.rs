@@ -100,6 +100,7 @@ fn effect_name(effect: Effect) -> &'static str {
         Effect::Fog => "Fog",
         Effect::Particles => "Particles",
         Effect::Glass => "Glass",
+        Effect::Mirror => "Mirror",
         Effect::Bloom => "Bloom",
         Effect::Grade => "Grading",
         Effect::SmoothEdges => "Smooth edges",

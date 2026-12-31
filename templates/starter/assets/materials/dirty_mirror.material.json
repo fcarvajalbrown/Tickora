@@ -1,0 +1,8 @@
+{
+  "format": "tickora-material",
+  "version": 0,
+  "drawn": "mirror",
+  "color": [0.86, 0.88, 0.82],
+  "color_picture": "textures/mirror_dirt.png",
+  "clear": 0
+}

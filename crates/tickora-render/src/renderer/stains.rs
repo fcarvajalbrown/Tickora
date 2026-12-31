@@ -80,6 +80,9 @@ fn vs_stain(
 
 @fragment
 fn fs_stain_darkens(input: Stained) -> @location(0) vec4<f32> {
+    if is_cut(input.world) {
+        discard;
+    }
     let texel = textureSample(albedo, albedo_sampler, input.stain_uv);
     let covered = saturate(texel.a * input.color.a);
     let kept = saturate(input.color.rgb * pow(texel.rgb, vec3<f32>(CONTENT_GAMMA)));
@@ -504,6 +507,12 @@ impl Stains {
             &both.covers_probed
         } else {
             &both.covers
+        }
+    }
+
+    pub(super) fn get_ready(&self, renderer: &Renderer, scene: &Scene3, cost: &mut FrameCost) {
+        if scene.instances.iter().any(|it| it.marks.is_some()) {
+            self.built(renderer, false, cost);
         }
     }
 

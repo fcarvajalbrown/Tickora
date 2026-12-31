@@ -11,6 +11,7 @@ use crate::camera::{OrthoCamera, PerspectiveCamera};
 use crate::colours::ColourBlind;
 use crate::image::Image;
 use crate::light::RasterBias;
+use crate::mirror::Seen;
 use crate::scene::{Layout, PixelRect, Scene, ViewMode};
 use crate::scene3::{self, Scene3};
 use crate::surface::Drawn;
@@ -28,6 +29,7 @@ mod glass;
 mod ground;
 mod inspect;
 mod layers;
+mod mirrors;
 mod packed;
 mod pages;
 mod particles;
@@ -45,6 +47,7 @@ mod stream;
 mod timer;
 mod uniforms;
 
+use mirrors::Area;
 use uniforms::{Uniform, Uniforms};
 mod window;
 
@@ -66,7 +69,8 @@ const HALF_DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R32Float;
 const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 const TONE_UNIFORM_SIZE: u64 = 16;
 const VERTEX_SIZE: u64 = 12;
-const FRAME_UNIFORM_SIZE: u64 = 64 + scene3::LIGHT_BYTES_SIZE as u64;
+const CUTS_NOTHING: [f64; 4] = [0.0, 0.0, 0.0, 1.0];
+const FRAME_UNIFORM_SIZE: u64 = 64 + scene3::LIGHT_BYTES_SIZE as u64 + 16;
 
 const SHADER: &str = "
 struct Out {
@@ -146,6 +150,7 @@ struct Frame {
     counts: vec4<u32>,
     lights: array<Light, 16>,
     spots: array<Spot, 16>,
+    cut: vec4<f32>,
 }
 
 struct AmbientProbe {
@@ -210,6 +215,10 @@ fn vs(
     out.surface = surface;
     out.glow_cut = glow_cut;
     return out;
+}
+
+fn is_cut(world: vec3<f32>) -> bool {
+    return dot(frame.cut, vec4<f32>(world, 1.0)) < 0.0;
 }
 
 fn decoded(uv: vec2<f32>) -> vec3<f32> {
@@ -349,7 +358,7 @@ fn lit(input: Out, normal: vec3<f32>, geometric: vec3<f32>, start: vec3<f32>, mi
 
 fn lit_skin(input: Out, skin: Skin, normal: vec3<f32>, geometric: vec3<f32>, start: vec3<f32>, mirror_start: vec3<f32>) -> vec4<f32> {
     let spread = normal_spread(normal);
-    if skin.cover * input.color.a < input.glow_cut.w {
+    if skin.cover * input.color.a < input.glow_cut.w || is_cut(input.world) {
         discard;
     }
     let base = skin.base;
@@ -712,6 +721,7 @@ struct Frame3<'a> {
     ground: Option<&'a Ground>,
     timer: &'a timer::Timer,
     cost: &'a mut FrameCost,
+    mirrored: Option<&'a Seen>,
 }
 
 struct TonePipeline {
@@ -823,6 +833,7 @@ struct Draw {
     cut_out: bool,
     layered: bool,
     glass: Option<f32>,
+    mirror: bool,
 }
 
 struct ShadowDraw {
@@ -923,6 +934,7 @@ pub struct Renderer {
     stains: stains::Stains,
     particles: particles::Particles,
     glass: glass::Glass,
+    mirrors: mirrors::Mirrors,
     scratch: scratch::Scratch,
     retained: Mutex<Retained>,
 }
@@ -948,6 +960,7 @@ impl Renderer {
             stains: stains::Stains::default(),
             particles: particles::Particles::default(),
             glass: glass::Glass::default(),
+            mirrors: mirrors::Mirrors::default(),
             mesh,
             scratch: scratch::Scratch::default(),
             retained: Mutex::new(Retained::default()),
@@ -1036,6 +1049,7 @@ impl Renderer {
                 ground: None,
                 timer: &timer::Timer::default(),
                 cost: &mut FrameCost::default(),
+                mirrored: None,
             },
             &mut |pictures| {
                 self.texture_group(pictures, scene.sampling, &mut shelf)
@@ -1052,6 +1066,7 @@ impl Renderer {
         frame: Frame3<'_>,
         texture_of: &mut TextureOf<'_>,
     ) -> Result<(), String> {
+        let reflection = self.reflection(&frame, texture_of)?;
         let Frame3 {
             scene,
             camera,
@@ -1064,19 +1079,30 @@ impl Renderer {
             ground,
             timer,
             cost,
+            mirrored,
         } = frame;
         let recording = Instant::now();
+        let scratch = match mirrored {
+            Some(_) => &self.mirrors.scratch,
+            None => &self.scratch,
+        };
+        let told = |effect| match mirrored {
+            Some(_) => Effect::Mirror,
+            None => effect,
+        };
+        let area = mirrored.map(|seen| Area::of(&seen.part.mirrored(), (width, height)));
         let mut retained = self.retained.lock().unwrap_or_else(|e| e.into_inner());
         let Retained {
             geometry,
             uniforms: kept_uniforms,
             gobos: kept_gobos,
         } = &mut *retained;
-        let allocations_before = self.scratch.allocations();
+        let allocations = || self.scratch.allocations() + self.mirrors.scratch.allocations();
+        let allocations_before = allocations();
         let lit = view_mode == ViewMode::Lit;
         let probed = scene.indirect.active();
-        let occlusion =
-            (lit && scene.ssao.active()).then(|| self.mesh.occluded(&self.device, probed, cost));
+        let occlusion = (lit && scene.ssao.active() && mirrored.is_none())
+            .then(|| self.mesh.occluded(&self.device, probed, cost));
         let lighting = match occlusion {
             Some((surfaces, _)) => surfaces,
             None if probed => &self.mesh.probed,
@@ -1094,6 +1120,8 @@ impl Renderer {
             .flat_map(|value| value.to_le_bytes())
             .collect();
         uniforms.extend(scene.light_bytes(camera, display.shadow_quality)?);
+        let cut = mirrored.map_or(CUTS_NOTHING, |seen| seen.plane.cut());
+        uniforms.extend(cut.iter().flat_map(|part| (*part as f32).to_le_bytes()));
         let start = Instant::now();
         let gobo_view = self.gobo_view(kept_gobos, scene, cost)?;
         cost.textures_ms += cost::milliseconds(start);
@@ -1110,7 +1138,10 @@ impl Renderer {
             .iter()
             .map(|group| layers::material(scene, group, view_mode))
             .collect();
-        let view = sight::Sight::of(scene, camera, (width, height), view_mode);
+        let view = match mirrored {
+            Some(seen) => sight::Sight::in_a_mirror(scene, camera, (width, height), seen),
+            None => sight::Sight::of(scene, camera, (width, height), view_mode),
+        };
         let casting: Vec<&scene3::SpotLight> = scene
             .spots
             .iter()
@@ -1143,6 +1174,11 @@ impl Renderer {
                 lines: view_mode == ViewMode::Wireframe,
                 view: view.clone(),
                 lamps: &lamps,
+                turn: match (mirrored, &reflection) {
+                    (Some(_), _) => geometry::Turn::BeforeTheMain,
+                    (None, Some(_)) => geometry::Turn::AfterAMirror,
+                    (None, None) => geometry::Turn::Only,
+                },
             },
             cost,
         )?;
@@ -1173,7 +1209,8 @@ impl Renderer {
             let mut pictures = layers::pictures(scene, group, material, view_mode);
             let bumped = pictures.normal.is_some();
             let glass = (material.drawn == Drawn::Glass).then_some(material.bend);
-            if glass.is_some() {
+            let mirror = material.drawn == Drawn::Mirror;
+            if glass.is_some() || mirror {
                 pictures.normal = pictures.normal.or(Some(self.glass.flat()));
             }
             let started = Instant::now();
@@ -1186,7 +1223,13 @@ impl Renderer {
                 cut_out: pictures.cut_out,
                 layered: pictures.layered.is_some(),
                 glass,
+                mirror,
             });
+        }
+        let has_mirrors = draws.iter().any(|draw| draw.mirror);
+        if has_mirrors {
+            self.mirrors.get_ready(&self.device, &self.mesh, cost);
+            self.stains.get_ready(self, scene, cost);
         }
         self.glass.get_ready(&self.device, &self.mesh, &draws, cost);
         let pieces = self.glass.gather(scene, camera, &draws);
@@ -1202,6 +1245,9 @@ impl Renderer {
         } else {
             Vec::new()
         };
+        if let Some(seen) = mirrored {
+            sprites.retain(|sprite| seen.plane.before(sprite.at) > 0.0);
+        }
         cost.particles = sprites.len() as u32;
         let steps = glass::steps(&mut sprites, &pieces);
         let elsewhere = cost.textures_ms + cost.pipelines_ms - elsewhere_before;
@@ -1278,13 +1324,9 @@ impl Renderer {
             .collect();
         let tone_buffer =
             kept_uniforms.buffer(&self.device, &self.queue, Uniform::Tone, &tone_bytes, cost);
-        let light_view = self
-            .scratch
-            .view(&self.device, scratch::Slot::Light, (width, height));
-        let aired_view = (lit && air::needed(scene)).then(|| {
-            self.scratch
-                .view(&self.device, scratch::Slot::Aired, (width, height))
-        });
+        let light_view = scratch.view(&self.device, scratch::Slot::Light, (width, height));
+        let aired_view = (lit && air::needed(scene))
+            .then(|| scratch.view(&self.device, scratch::Slot::Aired, (width, height)));
         let shown_view = aired_view.as_ref().unwrap_or(&light_view);
         let tone_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("tickora tone"),
@@ -1305,9 +1347,7 @@ impl Renderer {
         } else {
             wgpu::StoreOp::Discard
         };
-        let depth_view = self
-            .scratch
-            .view(&self.device, scratch::Slot::Depth, (width, height));
+        let depth_view = scratch.view(&self.device, scratch::Slot::Depth, (width, height));
         let timed = timer.begin(encoder, Effect::Shadows);
         for ShadowDraw {
             view,
@@ -1411,7 +1451,23 @@ impl Renderer {
                 }],
             })
         });
-        let timed = timer.begin(encoder, Effect::Surfaces);
+        let air_buffer = (aired_view.is_some() || !steps.is_empty() || has_mirrors).then(|| {
+            kept_uniforms.buffer(
+                &self.device,
+                &self.queue,
+                Uniform::Air,
+                &air::uniforms(scene, camera, width, height),
+                cost,
+            )
+        });
+        let mirror_group = air_buffer.as_ref().filter(|_| has_mirrors).and_then(|air| {
+            let place = mirrors::place_bytes(reflection.as_ref().map(|it| &it.seen));
+            let place =
+                kept_uniforms.buffer(&self.device, &self.queue, Uniform::Mirror, &place, cost);
+            let picture = reflection.as_ref().and_then(|it| it.picture());
+            self.mirrors.group(&self.device, picture, air, &place)
+        });
+        let timed = timer.begin(encoder, told(Effect::Surfaces));
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("tickora geometry"),
@@ -1436,11 +1492,13 @@ impl Renderer {
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
+            Area::keep_to(area, &mut pass);
             pass.set_bind_group(0, &frame_group, &[]);
             if let Some(group) = &open_group {
                 pass.set_bind_group(2, group, &[]);
             }
-            for draw in draws.iter().filter(|draw| draw.glass.is_none()) {
+            let is_plain = |draw: &&Draw| draw.glass.is_none() && !draw.mirror;
+            for draw in draws.iter().filter(is_plain) {
                 pass.set_pipeline(match layered_pipeline.filter(|_| draw.layered) {
                     Some(layered) => layered,
                     None if draw.bumped => &lighting.bumped,
@@ -1460,25 +1518,22 @@ impl Renderer {
                     meshes.draw(&mut pass, batch);
                 }
             }
+            if let (Some(group), Some(places)) = (&mirror_group, &places) {
+                self.mirrors.draw(&mut pass, group, &draws, &meshes, places);
+                if let Some(group) = &open_group {
+                    pass.set_bind_group(2, group, &[]);
+                }
+            }
             if let Some(stained) = &stained {
                 stained.draw(&mut pass);
             }
         }
         timer.end(encoder, timed);
-        let air_buffer = (aired_view.is_some() || !steps.is_empty()).then(|| {
-            kept_uniforms.buffer(
-                &self.device,
-                &self.queue,
-                Uniform::Air,
-                &air::uniforms(scene, camera, width, height),
-                cost,
-            )
-        });
         if let (Some(aired), Some(air_buffer)) = (&aired_view, &air_buffer) {
-            let timed = timer.begin(encoder, Effect::Fog);
+            let timed = timer.begin(encoder, told(Effect::Fog));
             self.air.record(
                 &self.device,
-                &self.scratch,
+                scratch,
                 air_buffer,
                 encoder,
                 air::AirPass {
@@ -1488,6 +1543,7 @@ impl Renderer {
                     lit: &light_view,
                     depth: &depth_view,
                     output: aired,
+                    area,
                 },
             );
             timer.end(encoder, timed);
@@ -1498,6 +1554,7 @@ impl Renderer {
                 air: air_buffer,
                 depth: &depth_view,
                 output: shown_view,
+                area,
             };
             let listed = self.particles.list(
                 (&self.device, &self.queue),
@@ -1509,18 +1566,18 @@ impl Renderer {
             for step in steps {
                 match (step, &listed, &places) {
                     (glass::Step::Sprites(shown), Some(listed), _) => {
-                        let timed = timer.begin(encoder, Effect::Particles);
+                        let timed = timer.begin(encoder, told(Effect::Particles));
                         listed.draw(encoder, &floating, shown);
                         timer.end(encoder, timed);
                     }
                     (glass::Step::Panes(shown), _, Some(places)) => {
-                        let timed = timer.begin(encoder, Effect::Glass);
+                        let timed = timer.begin(encoder, told(Effect::Glass));
                         let asked = glass::GlassPass {
                             pieces: &pieces,
                             meshes: &meshes,
                             places,
                             mesh: &self.mesh,
-                            scratch: &self.scratch,
+                            scratch,
                             camera,
                             size: (width, height),
                             frame_group: &frame_group,
@@ -1528,6 +1585,7 @@ impl Renderer {
                             depth: &depth_view,
                             output: shown_view,
                             is_lit: lit,
+                            area,
                         };
                         self.glass
                             .record(&self.device, encoder, &asked, shown, cost);
@@ -1536,6 +1594,10 @@ impl Renderer {
                     _ => {}
                 }
             }
+        }
+        if mirrored.is_some() {
+            cost.allocations += allocations() - allocations_before;
+            return Ok(());
         }
         let smoothing = (lit && scene.post.smooth_edges).then(|| {
             let pipeline = tone.smooth.get_or_init(|| {
@@ -1684,12 +1746,15 @@ impl Renderer {
                 },
             );
         }
-        cost.allocations += self.scratch.allocations() - allocations_before;
+        cost.allocations += allocations() - allocations_before;
         cost.record_ms = cost::milliseconds(recording)
             - cost.geometry_ms
             - cost.shadows_ms
             - cost.textures_ms
             - cost.pipelines_ms;
+        if let Some(reflection) = &reflection {
+            reflection.add_to(cost);
+        }
         Ok(())
     }
 
@@ -2620,6 +2685,17 @@ fn fullscreen_pass(
     pipeline: &wgpu::RenderPipeline,
     groups: &[&wgpu::BindGroup],
 ) {
+    fullscreen_pass_in(encoder, label, output, pipeline, groups, None);
+}
+
+fn fullscreen_pass_in(
+    encoder: &mut wgpu::CommandEncoder,
+    label: &str,
+    output: &wgpu::TextureView,
+    pipeline: &wgpu::RenderPipeline,
+    groups: &[&wgpu::BindGroup],
+    area: Option<Area>,
+) {
     let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
         label: Some(label),
         color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -2636,6 +2712,7 @@ fn fullscreen_pass(
         occlusion_query_set: None,
         multiview_mask: None,
     });
+    Area::keep_to(area, &mut pass);
     pass.set_pipeline(pipeline);
     for (index, group) in (0..).zip(groups) {
         pass.set_bind_group(index, *group, &[]);

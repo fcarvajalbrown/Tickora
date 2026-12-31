@@ -92,13 +92,15 @@ impl Shading {
             Shading::LightOnly => {
                 let mut grey = painted(scene, |_, _| GREY);
                 for (name, material) in &scene.materials {
-                    if material.drawn == Drawn::Glass {
-                        let glass = Material {
+                    let kept = match material.drawn {
+                        Drawn::Glass => Material {
                             rough: Material::MATTE.rough,
                             ..Material::glass(material.clear)
-                        };
-                        grey.materials.insert(name.clone(), glass);
-                    }
+                        },
+                        Drawn::Mirror => Material::mirror(material.clear),
+                        Drawn::Solid | Drawn::CutOut | Drawn::Layers => continue,
+                    };
+                    grey.materials.insert(name.clone(), kept);
                 }
                 Some(grey)
             }
@@ -231,16 +233,20 @@ mod tests {
     }
 
     #[test]
-    fn glass_stays_clear_where_only_the_light_is_shown() {
+    fn glass_stays_clear_and_a_mirror_a_mirror_where_only_the_light_is_shown() {
         let mut scene = scene();
         let glass = Material::glass(0.9);
         scene.materials.insert("pane".to_string(), glass);
-        let painted = |shading: Shading| {
+        let mirror = Material::mirror(0.9);
+        scene.materials.insert("mirror".to_string(), mirror);
+        let painted = |shading: Shading, name: &str| {
             let painted = shading.painted(&scene, &scene.camera, (64, 64)).unwrap();
-            painted.materials["pane"].drawn
+            painted.materials[name].drawn
         };
-        assert_eq!(painted(Shading::LightOnly), Drawn::Glass);
-        assert_eq!(painted(Shading::Triangles), Drawn::Solid);
+        assert_eq!(painted(Shading::LightOnly, "pane"), Drawn::Glass);
+        assert_eq!(painted(Shading::LightOnly, "mirror"), Drawn::Mirror);
+        assert_eq!(painted(Shading::Triangles, "pane"), Drawn::Solid);
+        assert_eq!(painted(Shading::Triangles, "mirror"), Drawn::Solid);
     }
 
     #[test]

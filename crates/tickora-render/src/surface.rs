@@ -68,6 +68,7 @@ pub enum Drawn {
     CutOut,
     Layers,
     Glass,
+    Mirror,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -156,6 +157,14 @@ impl Material {
             drawn: Drawn::Glass,
             clear,
             ..Material::surface(0.0, GLASS_ROUGH as f32)
+        }
+    }
+
+    pub const fn mirror(clear: f32) -> Material {
+        Material {
+            drawn: Drawn::Mirror,
+            clear,
+            ..Material::surface(1.0, GLASS_ROUGH as f32)
         }
     }
 
@@ -248,12 +257,12 @@ impl Material {
             [0.0; 4]
         };
         let cut_at = match self.drawn {
-            Drawn::Solid | Drawn::Layers | Drawn::Glass => 0.0,
+            Drawn::Solid | Drawn::Layers | Drawn::Glass | Drawn::Mirror => 0.0,
             Drawn::CutOut => self.cut_at.max(f32::MIN_POSITIVE),
         };
         let paint = match self.drawn {
             Drawn::Layers => 0.0,
-            Drawn::Solid | Drawn::CutOut | Drawn::Glass => self.paint,
+            Drawn::Solid | Drawn::CutOut | Drawn::Glass | Drawn::Mirror => self.paint,
         };
         let [red, green, blue] = self.glow;
         let [tint_red, tint_green, tint_blue] = self.color;
@@ -269,6 +278,7 @@ impl Material {
     pub(crate) fn glass_numbers(&self) -> [f32; 2] {
         match self.drawn {
             Drawn::Glass => [self.clear, self.bend],
+            Drawn::Mirror => [self.clear, 0.0],
             Drawn::Solid | Drawn::CutOut | Drawn::Layers => [0.0; 2],
         }
     }
@@ -276,6 +286,7 @@ impl Material {
     pub(crate) fn surface_numbers(&self) -> [f32; 4] {
         let metal = match self.drawn {
             Drawn::Glass => 0.0,
+            Drawn::Mirror => 1.0,
             Drawn::Solid | Drawn::CutOut | Drawn::Layers => self.metal,
         };
         [
@@ -564,6 +575,10 @@ impl MaterialFile {
                 members.insert("bend".to_string(), number_text(material.bend));
             }
         }
+        if material.drawn == Drawn::Mirror {
+            members.insert("drawn".to_string(), Value::from("mirror"));
+            members.insert("clear".to_string(), number_text(material.clear));
+        }
         if material.paint != plain.paint {
             members.insert("paint".to_string(), number_text(material.paint));
         }
@@ -642,9 +657,7 @@ impl MaterialFile {
             }
             Some(Some("decal")) => {}
             Some(Some("glass")) => material = Material::glass(material.clear),
-            Some(Some("mirror")) => {
-                notes.push("is drawn solid: mirror is not built yet".to_string())
-            }
+            Some(Some("mirror")) => material = Material::mirror(material.clear),
             Some(_) => {
                 return Err(
                     "\"drawn\" should be \"solid\", \"cut_out\", \"layers\", \"decal\", \"glass\" or \"mirror\""
@@ -705,14 +718,21 @@ impl MaterialFile {
         if let Some(cut_at) = within(&members, "cut_at", 1.0)? {
             material.cut_at = cut_at;
         }
-        for (only, number) in [("clear", &mut material.clear), ("bend", &mut material.bend)] {
-            if let Some(told) = within(&members, only, 1.0)? {
-                *number = told;
-                if material.drawn != Drawn::Glass {
-                    notes.push(format!(
-                        "{only:?} is kept but only counts where \"drawn\" is \"glass\""
-                    ));
-                }
+        if let Some(clear) = within(&members, "clear", 1.0)? {
+            material.clear = clear;
+            if !matches!(material.drawn, Drawn::Glass | Drawn::Mirror) {
+                notes.push(
+                    "\"clear\" is kept but only counts where \"drawn\" is \"glass\" or \"mirror\""
+                        .to_string(),
+                );
+            }
+        }
+        if let Some(bend) = within(&members, "bend", 1.0)? {
+            material.bend = bend;
+            if material.drawn != Drawn::Glass {
+                notes.push(
+                    "\"bend\" is kept but only counts where \"drawn\" is \"glass\"".to_string(),
+                );
             }
         }
         let strength = within(&members, "glow_strength", MOST_GLOW_STRENGTH)?.unwrap_or(1.0);
@@ -1145,8 +1165,21 @@ mod tests {
         assert_eq!(glass.material(), Material::glass(GLASS_CLEAR as f32));
         assert!(glass.notes().is_empty());
         let mirror = MaterialFile::parse(&format!("{head}\"drawn\":\"mirror\"}}")).unwrap();
-        assert_eq!(mirror.material().drawn, Drawn::Solid);
-        assert!(mirror.notes()[0].contains("mirror is not built yet"));
+        assert_eq!(mirror.material(), Material::mirror(GLASS_CLEAR as f32));
+        assert!(mirror.notes().is_empty());
+    }
+
+    #[test]
+    fn a_mirror_file_holds_how_clean_it_is_and_is_always_metal() {
+        let head = "{\"format\":\"tickora-material\",\"version\":0,\"drawn\":\"mirror\",";
+        let read = |text: &str| MaterialFile::parse(&format!("{head}{text}}}")).unwrap();
+        let dirty = read("\"clear\":0.25");
+        let wanted = Material::mirror(0.25);
+        assert_eq!(dirty.material(), wanted);
+        assert_eq!(MaterialFile::of(&wanted).material(), wanted);
+        assert_eq!(wanted.glass_numbers(), [0.25, 0.0]);
+        assert_eq!(read("\"metal\":0").material().surface_numbers()[0], 1.0);
+        assert_eq!(read("\"bend\":0.5").notes().len(), 1);
     }
 
     #[test]

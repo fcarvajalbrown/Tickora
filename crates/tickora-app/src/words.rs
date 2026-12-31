@@ -59,6 +59,7 @@ pub const SHOWN: &[&str] = &[
     "Language",
     "Load",
     "Main menu",
+    "Mirrors",
     "Mouse sensitivity",
     "Music",
     "New game",

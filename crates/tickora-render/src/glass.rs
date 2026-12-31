@@ -36,11 +36,11 @@ pub(crate) struct Pane {
     away: f64,
 }
 
-fn dot(a: Vec3, b: Vec3) -> f64 {
+pub(crate) fn dot(a: Vec3, b: Vec3) -> f64 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 
-fn cross(a: Vec3, b: Vec3) -> Vec3 {
+pub(crate) fn cross(a: Vec3, b: Vec3) -> Vec3 {
     [
         a[1] * b[2] - a[2] * b[1],
         a[2] * b[0] - a[0] * b[2],
@@ -48,7 +48,7 @@ fn cross(a: Vec3, b: Vec3) -> Vec3 {
     ]
 }
 
-fn less(a: Vec3, b: Vec3) -> Vec3 {
+pub(crate) fn less(a: Vec3, b: Vec3) -> Vec3 {
     [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 }
 
@@ -60,7 +60,7 @@ fn long(a: Vec3) -> f64 {
     dot(a, a).sqrt()
 }
 
-fn unit(a: Vec3) -> Option<Vec3> {
+pub(crate) fn unit(a: Vec3) -> Option<Vec3> {
     let length = long(a);
     (length > 1e-12).then(|| a.map(|part| part / length))
 }

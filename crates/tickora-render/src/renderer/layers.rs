@@ -287,7 +287,7 @@ pub(super) fn material(scene: &Scene3, group: &Group<'_>, view_mode: ViewMode) -
         paint,
         drawn: match drawn {
             Drawn::Layers => Drawn::Layers,
-            Drawn::Solid | Drawn::CutOut | Drawn::Glass => Drawn::default(),
+            Drawn::Solid | Drawn::CutOut | Drawn::Glass | Drawn::Mirror => Drawn::default(),
         },
         ..Material::default()
     }

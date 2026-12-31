@@ -23,7 +23,7 @@ use crate::fields::{Entry, Section, Slot, Target, shown_name};
 use crate::files::PICTURES;
 use crate::look;
 use crate::open::OpenProject;
-use crate::samples::{RADIUS_CM, Sample, lit_scene, stand_bars_behind_glass};
+use crate::samples::{RADIUS_CM, Sample, lit_scene, stand_bars_for_glass};
 use crate::selection::Selection;
 use crate::view::{WHOLE_PICTURE, whole_pixels};
 
@@ -311,7 +311,7 @@ impl Preview {
         scene.textures = textures
             .map(|(name, texture)| (name.clone(), texture.image.clone()))
             .collect();
-        stand_bars_behind_glass(&mut scene, ahead, RADIUS_CM);
+        stand_bars_for_glass(&mut scene, ahead, RADIUS_CM);
         if self.canvas.is_none() {
             self.canvas = Some(Canvas::new(graphics, wanted.pixels)?);
         }

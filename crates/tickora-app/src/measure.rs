@@ -50,7 +50,7 @@ pub struct Frame {
 }
 
 impl Frame {
-    fn phases(&self) -> [(&'static str, f64); 11] {
+    fn phases(&self) -> [(&'static str, f64); 12] {
         let cost = self.cost;
         [
             ("advance", self.advance_ms),
@@ -60,6 +60,7 @@ impl Frame {
             ("textures", cost.textures_ms),
             ("pipelines", cost.pipelines_ms),
             ("record", cost.record_ms),
+            ("mirror", cost.mirror_ms),
             ("submit", cost.submit_ms),
             ("gpu_wait", cost.gpu_wait_ms),
             ("acquire", cost.acquire_ms),
