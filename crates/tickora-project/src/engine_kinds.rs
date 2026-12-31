@@ -1,5 +1,6 @@
 use crate::animated_kind::animated_mesh;
 use crate::echo_kind::{MUSIC_FILES, echo_zone};
+use crate::hiding_kinds::{hiding_spot, no_go_area, path_node, with_a_path};
 use crate::kind::{
     Answers, COLLISION_PROFILES, COLLISIONS, Kind, Kinds, PHYSICAL_MATERIALS, Type, Unit, Value,
 };
@@ -951,7 +952,7 @@ fn trigger() -> Result<Kind, String> {
 fn creature() -> Result<Kind, String> {
     let speed = || between(0.0, 2_000.0);
     let far = || between(0.0, 100_000.0);
-    working(
+    let creature = working(
         "creature",
         "A hunter that hears, sees and catches the player",
     )?
@@ -1202,20 +1203,21 @@ fn creature() -> Result<Kind, String> {
         Unit::None,
         nothing(),
         "Name of the animation in the model while it hunts; empty is none",
-    )?
-    .event("noticed", "It began to hunt")?
-    .event("lost", "It gave up the hunt")?
-    .event("caught", "It caught the player")?
-    .event("woke", "It woke up")?
-    .action("wake", "Wakes it")?
-    .action("sleep", "Puts it to sleep")?
-    .reading("is_awake", Answers::YesOrNo, "Whether it is awake")?
-    .reading(
-        "is_hunting",
-        Answers::YesOrNo,
-        "Whether it hunts the player",
-    )
-    .map(|kind| kind.at_most(MOST_CREATURES))
+    )?;
+    with_a_path(creature)?
+        .event("noticed", "It began to hunt")?
+        .event("lost", "It gave up the hunt")?
+        .event("caught", "It caught the player")?
+        .event("woke", "It woke up")?
+        .action("wake", "Wakes it")?
+        .action("sleep", "Puts it to sleep")?
+        .reading("is_awake", Answers::YesOrNo, "Whether it is awake")?
+        .reading(
+            "is_hunting",
+            Answers::YesOrNo,
+            "Whether it hunts the player",
+        )
+        .map(|kind| kind.at_most(MOST_CREATURES))
 }
 
 fn item() -> Result<Kind, String> {
@@ -1557,6 +1559,9 @@ pub(crate) fn all() -> Result<Kinds, String> {
         sound()?,
         trigger()?,
         echo_zone()?,
+        hiding_spot()?,
+        no_go_area()?,
+        path_node()?,
         creature()?,
         lamp_oil()?,
         item()?,

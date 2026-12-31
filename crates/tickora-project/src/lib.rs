@@ -14,6 +14,7 @@ pub mod error;
 pub mod folder;
 pub mod graph;
 mod grid;
+mod hiding_kinds;
 pub mod id;
 pub mod item_file;
 pub mod json;
@@ -50,6 +51,7 @@ pub use command::{Command, Edit, Field, Refusal};
 pub use copies::{COPIED_ASIDE_CM, aside, copies, moved, named};
 pub use deletion::{check_takes_no_file_away, deletion, deletion_of_objects};
 pub use echo_kind::{ECHO_ZONE, MUSIC_FILES};
+pub use hiding_kinds::{HIDING_SPOT, NO_GO_AREA, PATH_NODE};
 pub use engine_kinds::{LONGEST_NOTE, MODELS, MOST_CREATURES, SOUNDS};
 pub use error::{LevelError, Warning};
 pub use folder::{

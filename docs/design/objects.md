@@ -423,6 +423,67 @@ A box in which sounds with a place echo while the player's ears are in it. `docs
 | Creature | Hears nothing of it |
 | Editor | Outline with the triggers, an icon with waves |
 
+### Hiding spot
+
+A place to hide in. `docs/design/hiding.md` says what a creature knows of a player who hides, and where each number comes from.
+
+| Setting | Takes | Default | Meaning |
+| --- | --- | --- | --- |
+| `size` | width, depth, height in cm | 80, 80, 200 | The place itself, turned around its upright axis alone. Its arrow points to where he looks out. As large as the furniture, or he cannot point at it |
+| `eyes` | ahead, aside, up in cm | 0, 0, 60 | Where the camera is, from the middle of the box |
+| `looks_around` | degrees, 0 to 180 | 60 | How far he may turn to each side of the arrow |
+| `looks_up` | degrees, 0 to 90 | 30 | How far he may look up and down |
+| `lets_out` | percent, 0 to 100 | 30 | How much of the noise he makes inside is heard outside |
+| `breath` | percent, 0 to 100 | 4 | How loud his breath is outside, every 3 seconds. 4 is heard from 72 cm by a creature with the usual ears |
+| `looked_into` | percent, 0 to 100 | 25 | The chance that a creature which lost him looks in here |
+| `looked_into_within` | cm, 0 to 100,000 | 800 | Only a creature that lost him this near may look in |
+| `seen_within` | seconds, 0 to 60 | 3 | A creature that hunts and saw him this short a time before he was hidden knows he is here |
+| `prompt` | text | hide | Shown with `use` |
+| `enter_sound`, `leave_sound` | sound file | none | |
+| `loudness` | percent, 0 to 100 | 0 | How loud going in and out is to the creature |
+
+| | |
+| --- | --- |
+| Use | Hides him. Use again, or walking, brings him out. The prompt inside is "come out" |
+| Events | `entered`, `left` (he came out by himself), `looked_into` (a creature looked in, whether he was there or not), `pulled_out` (it found him, and has caught him) |
+| Actions | `let_out`, common. Switching it off lets him out too |
+| Readings | `is_occupied` |
+| State | While he hides: which spot, how long, how far in, whether he comes out. Each creature: how long ago it saw him, whether it knows, where it goes to look |
+| Editor | Outline with the triggers, an icon of a crossed eye |
+
+### No-go area
+
+A box that no creature walks into, not even while it hunts.
+
+| Setting | Takes | Default | Meaning |
+| --- | --- | --- | --- |
+| `size` | width, depth, height in cm | 200, 200, 200 | The box, turned around its upright axis alone. Creatures keep 40 cm away from it |
+| `lets_in` | id of a creature | none | The one creature that may walk in |
+
+| | |
+| --- | --- |
+| Each tick | Its points are closed, as those of a shut door. A creature inside walks to the nearest place outside |
+| Actions, readings | common |
+| State | on or off |
+| Editor | Outline with the triggers, an icon of a no entry sign |
+| Messages | "stands in a no-go area with no way out, so it never moves", "has nowhere to walk: the no-go areas close every way", "cuts off every way from the creature to where the player starts" (warnings) |
+
+### Path node
+
+A point on the round of a creature. The creature names the first one in `path`.
+
+| Setting | Takes | Default | Meaning |
+| --- | --- | --- | --- |
+| `next` | id of a path node | none | The node after this one. Empty goes back to the first |
+| `waits` | seconds, 0 to 600 | 1.5 | How long the creature stands here and looks around |
+
+| | |
+| --- | --- |
+| Actions, readings | common. A node that is off, or that the creature cannot reach, is passed over |
+| State | on or off. Each creature: the node it goes to |
+| Editor | An icon of footprints |
+| Messages | "is a path node that the creature on this path cannot reach" (warning) |
+
 ### Lights with a state
 
 `point_light` and `spot_light` keep all their settings and gain these.
@@ -500,6 +561,8 @@ The hunter of the starter, with its numbers as settings. ADR 0012 asks for a rea
 | `model` | model file | none | A model that moves, drawn where the creature is. Empty leaves its look to the game |
 | `scale` | 0.01 to 1,000 | 1 | Size of the model |
 | `still_animation`, `prowl_animation`, `search_animation`, `hunt_animation` | text | empty | Names of animations in the model: standing, walking around, going to look and searching, hunting. Empty is none |
+| `path` | id of a path node | none | The first node of its round. Empty lets it walk around where it likes |
+| `keeps_to_path` | percent, 0 to 100 | 100 | How often its next walk is to the path and not to a place of its own choice |
 
 | | |
 | --- | --- |
@@ -525,7 +588,7 @@ It finds its way on points, never on letters. As built in step 14:
 - Each door knows the points that its shut leaf covers (`Gates` in `crates/tickora-play/src/nav.rs`) and the points its leaf sweeps over. The points of a door are closed while no creature may open or break it: locked, set to `stops` and shut, or switched off and not open.
 - A door that is broken or open closes nothing.
 
-What stays for `physics.md` step 33 is points kept in a file, points placed by hand, and two floors above each other, because `Nodes` holds one point for each square of 40 cm. The game is told when that happens: "two floors lie above each other here; the creature uses only one", with the place. Two floors that no creature can walk between are no fault: each has points of its own.
+What stays for `physics.md` step 33 is points kept in a file, and two floors above each other, because `Nodes` holds one point for each square of 40 cm. The game is told when that happens: "two floors lie above each other here; the creature uses only one", with the place. Two floors that no creature can walk between are no fault: each has points of its own.
 
 ### Item
 
@@ -852,6 +915,8 @@ This is one table in `Kinds`. The editor's lists, the script's words, the boxes 
 | `animated_mesh` | `finished`, `finished_2`, `finished_3`, `marked`, `marked_2`, `marked_3` | `play`, `play_2`, `play_3`, `stop` | `is_playing`, `is_playing_2`, `is_playing_3` |
 | `trigger` | `entered`, `left`, `looked_at`, `used` | none | `is_occupied` |
 | `echo_zone` | none | none | none |
+| `hiding_spot` | `entered`, `left`, `looked_into`, `pulled_out` | `let_out` | `is_occupied` |
+| `no_go_area`, `path_node` | none | none | none |
 | `point_light`, `spot_light` | `lit`, `put_out` | `light`, `put_out`, `toggle` | `is_lit` |
 | `creature` | `noticed`, `lost`, `caught`, `woke` | `wake`, `sleep` | `is_awake`, `is_hunting` |
 | `lamp_oil` | `taken` | none | `is_taken` |

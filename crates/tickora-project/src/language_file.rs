@@ -21,12 +21,13 @@ const VERSION: u32 = 0;
 const SAY: &str = "say";
 const COMMENT: &str = "//";
 const NEW_PAGE: &str = "[new_page]";
-const SHOWN_TO_THE_PLAYER: [(&str, &str); 11] = [
+const SHOWN_TO_THE_PLAYER: [(&str, &str); 12] = [
     ("creature", "ending"),
     ("door", "locked_text"),
     ("exit", "ending"),
     ("exit", "locked_text"),
     ("exit", "prompt"),
+    ("hiding_spot", "prompt"),
     ("key", "label"),
     ("note", "text"),
     ("note", "title"),

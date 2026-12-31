@@ -96,6 +96,9 @@ fn every_setting_and_its_default_is_in_the_design() {
         ("### Animated mesh\n", vec!["animated_mesh"]),
         ("### Trigger\n", vec!["trigger"]),
         ("### Echo zone\n", vec!["echo_zone"]),
+        ("### Hiding spot\n", vec!["hiding_spot"]),
+        ("### No-go area\n", vec!["no_go_area"]),
+        ("### Path node\n", vec!["path_node"]),
         (
             "### Lights with a state\n",
             vec!["point_light", "spot_light"],
