@@ -260,7 +260,9 @@ fn what_the_views_cost_is_measured() {
     };
     let mut runner = Runner::new(Cellar::at(SEED, place).unwrap(), SEED);
     let log = InputLog::<Command>::new();
-    let tick = milliseconds(40, || runner.step(&log));
+    let tick = milliseconds(40, || {
+        runner.step(&log);
+    });
     let mut watcher = Watcher::default();
     let cellar = runner.sim();
     let glance = milliseconds(1_000, || watcher.look(cellar.glance()));
