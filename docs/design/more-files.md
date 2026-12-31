@@ -6,20 +6,18 @@ OBJ models, Blender's own files, SketchUp, CSV tables, and files dropped on the 
 
 | Who | Models | Units and way up | Tables |
 | --- | --- | --- | --- |
-| HPL3 | DAE, and FBX, which its wiki calls [more likely to crash](https://wiki.frictionalgames.com/page/Blender) | The wiki says to [change the `up_axis` tag in the DAE by hand](https://wiki.frictionalgames.com/page/Blender). Its page for HPL1 wants metres; nothing was found for HPL3 | None found in one search and in our notes on The Bunker. This is not the full search the project asks for |
+| HPL3 | DAE, and FBX, which its wiki calls [more likely to crash](https://wiki.frictionalgames.com/page/Blender) | The wiki says to [change the `up_axis` tag in the DAE by hand](https://wiki.frictionalgames.com/page/Blender). Its page for HPL1 wants metres; nothing was found for HPL3 | None found in one search and in our notes on The Bunker. |
 | Unreal | Copies the file into the project and asks a few questions | Part of those questions, kept with the asset | [Data tables](https://docs.unrealengine.com/4.26/InteractiveExperiences/DataDriven): the first column names the row, and a struct made first gives each column its type |
 
 Taken: Unreal's copy into the project and its rows by name. Not taken: the questions at each import, since a usual reading fits most files and can be corrected after; and the struct, because a cell shows by itself whether it is a number.
 
 ## Dropping
 
-`dropping.rs` and `arriving.rs` in `tickora-editor`.
-
 - A file goes into the folder shown in the Content Browser when its kind belongs there, or else into the usual folder of its kind. A model brings the materials and pictures it names, if they lie beside it or below.
 - Dropped on the 3D view, models are placed too. Each placing is one step that Undo takes away.
-- A name that is there asks: *Replace*, *Keep Both* or *Cancel*. A model with other files goes into a folder of its own when both are kept, so its links still fit. The same file again is not copied.
+- A name that is there asks: *Replace*, *Keep Both* or *Cancel*. A model with other files goes into a folder of its own when both are kept, so its links still fit.
 - *File > Take Back Dropped Files* removes the last drop and puts back what it replaced, from `work/editor/replaced`. A file that changed since is left.
-- Copying runs beside the editor. A file is written under another name first, so a stop in the middle leaves nothing half done. The limit is 1 GB a file.
+- Copying runs beside the editor. A stop in the middle leaves no half file. The limit is 1 GB a file.
 - `winit` tells no mouse position while files are dragged on Windows. The editor waits 0.4 s for the mouse to move after the drop; without that, the files only go into the folder.
 
 ## OBJ
@@ -29,7 +27,7 @@ Taken: Unreal's copy into the project and its rows by name. Not taken: the quest
 - Read: groups, MTL materials, painted corners, negative numbers, polygons with inner corners (cut by ears, with a limit on the work), smoothing groups, all line ends, a comma as decimal point.
 - `UBX_`, `UCX_` and the other names for collision work as in glTF.
 - The usual reading is one metre a step with Y up, as Blender writes it. A comment such as `# File units = inches` is followed. A model over 100 m or under 1 cm is told in the warnings.
-- Not drawn, and told: glass, pictures of roughness and metal, curves, lines.
+- Not drawn, and told: glass, pictures of roughness, curves, lines.
 - Limits: 256 MB, 6 million corners, 4,096 materials.
 
 ## Way up and unit
@@ -40,13 +38,13 @@ Choose a model in the Content Browser and set *Way up* and *One step is*. It wor
 { "meshes/chair.obj": { "up": "z", "unit_cm": 2.54 } }
 ```
 
-The table exists only when something was corrected. Collision is built again when it changes.
+Collision is built again when it changes.
 
 ## Blender files
 
 `blender.rs` in `tickora-editor`.
 
-- `barrel.blend` in `assets/meshes` becomes `barrel.blend.glb` beside it, and again when the file changes. Levels name the GLB, so a finished game and other makers need no Blender.
+- `barrel.blend` in `assets/meshes` becomes `barrel.blend.glb` beside it, and again when the file changes. Levels name the GLB, so nobody else needs Blender.
 - Blender is looked for in `TICKORA_BLENDER`, the `PATH` and the usual folders. When it is missing, the editor says where to get it.
 - It runs unseen, at low priority, with `--factory-startup --disable-autoexec`, so scripts stored in the file do not run.
 - It is stopped after 5 minutes and when the editor or project closes. If the editor itself dies, Windows ends it through a job; on Linux our export script watches for that.
