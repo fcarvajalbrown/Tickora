@@ -67,7 +67,7 @@ pub fn definitions() -> Vec<Value> {
         ),
         tool(
             "tickora_write_script",
-            "Replace the script of a level, or only one of its functions, as one step that can be undone. Use it for what tickora_set_event cannot say, such as a loop or a condition inside a condition. Text that cannot be read is refused with its line. With file it writes a script that all levels share, or a graph. mistakes tells what the check of the level finds afterwards.",
+            "Replace the script of a level, or only one of its functions, as one step that can be undone. Use it for what tickora_set_event cannot say, such as a loop or a condition inside a condition. Text that cannot be read is refused with its line. With file it writes a script that all levels share, or a graph. A function of a graph whose boxes play animations is a state machine, which a creature or an animated mesh names in state_machine. mistakes tells what the check of the level finds afterwards.",
             json!({
                 "level": level,
                 "file": file,
