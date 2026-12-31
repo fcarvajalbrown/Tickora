@@ -1,3 +1,6 @@
+use std::any::Any;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+
 use crate::demo::ArenaHost;
 use crate::host::Host;
 use crate::lighting::LightingHost;
@@ -67,10 +70,19 @@ impl Registry {
     }
 
     pub fn create(&self, name: &str, seed: u64) -> Result<Box<dyn Host>, String> {
+        let entry = self.entry(name)?;
+        catch_unwind(AssertUnwindSafe(|| (entry.factory)(seed)))
+            .map_err(|panic| reason(panic.as_ref()))
+    }
+
+    pub(crate) fn check_name(&self, name: &str) -> Result<(), String> {
+        self.entry(name).map(drop)
+    }
+
+    fn entry(&self, name: &str) -> Result<&Entry, String> {
         self.entries
             .iter()
             .find(|entry| entry.name == name)
-            .map(|entry| (entry.factory)(seed))
             .ok_or_else(|| format!("host must be {}, found {name:?}", self.choices()))
     }
 
@@ -98,6 +110,13 @@ impl Registry {
             Some((last, rest)) => format!("{} or {last}", rest.join(", ")),
         }
     }
+}
+
+fn reason(panic: &(dyn Any + Send)) -> String {
+    let text = panic.downcast_ref::<String>().map(String::as_str);
+    text.or_else(|| panic.downcast_ref::<&str>().copied())
+        .unwrap_or("it stopped without saying why")
+        .to_string()
 }
 
 #[cfg(test)]

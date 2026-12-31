@@ -273,6 +273,10 @@ After a yes:
 
 With no editor open it is refused, because nobody can be asked.
 
+## A game that cannot start
+
+A game whose first level is faulty does not end its server. Every call about the running game answers with the reason, in the words the game itself uses, the tools that build levels work as always, and `tickora_reset` starts the game once the level is mended.
+
 ## Doctor
 
 `doctor` checks that the binary can do its work on this machine. It reports the version, the protocol versions, the graphics adapter and every registered host, and for each host it loads the assets of the first scene and renders one test frame and one block of sound. It opens no window and plays nothing.

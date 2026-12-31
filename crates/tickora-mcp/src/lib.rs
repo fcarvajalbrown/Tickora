@@ -1,5 +1,7 @@
 mod backups;
 pub mod base64;
+#[cfg(test)]
+mod broken_start;
 pub mod carried;
 pub mod cli;
 pub mod demo;

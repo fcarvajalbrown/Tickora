@@ -16,6 +16,19 @@ pub const DEFAULT_QUERY_LIMIT: u64 = 100;
 
 const SCENARIO_FORMAT: &str = "optional inputs as [{at, inputs}] applied in the step from tick at to at + 1, run_to, and expect: a list of {at} plus one check, which is state_hash or replay_hash (decimal string), entities (count), component with count, query (component names) with count, or entity {index, generation} with field \"component.field\" and value, or audio [from, to] (ticks, to <= at) with one of hash (decimal string), channel \"left\" or \"right\" plus peak_dbfs or rms_dbfs as {min, max}, voices (count), clipped (count), loudness_lufs as {min, max} (integrated, null for a range too quiet or short to gate), onsets (count of transients) or sound (a sound name) with starts (count of its voice starts). Counts and int values take {eq} or {min, max}; bool and text take {eq}; fx takes {raw} (Q32.32 decimal string), {raw_min, raw_max} or {approx, tol}. A failed assertion returns passed false, not a tool error.";
 
+const NEEDS_THE_GAME: [&str; 10] = [
+    "tickora_step",
+    "tickora_state_hash",
+    "tickora_list_components",
+    "tickora_query",
+    "tickora_get_entity",
+    "tickora_screenshot",
+    "tickora_listen",
+    "tickora_save_log",
+    "tickora_save_game",
+    "tickora_export_scenario",
+];
+
 pub type Args = Map<String, Value>;
 
 pub fn definitions(session: &Session, output_schemas: bool) -> Value {
@@ -31,7 +44,9 @@ pub fn definitions(session: &Session, output_schemas: bool) -> Value {
 }
 
 fn described(session: &Session) -> Value {
-    let host = session.host();
+    let live = session.live().ok();
+    let input = live.map_or_else(|| json!({ "type": "object" }), |host| host.input_schema());
+    let viewport = live.map_or(Viewport::Perspective, |host| host.default_viewport());
     let run_scenario = format!(
         "Run a scenario on a fresh simulation, leaving the live one untouched, and report every assertion. Give exactly one of path (a JSON scenario file, relative and inside the server's working directory, like the golden folders it names) or scenario (the same object inline). A scenario has an optional host, one of {} (default \"{}\"), seed, {SCENARIO_FORMAT}",
         session.registry().describe(),
@@ -48,7 +63,7 @@ fn described(session: &Session) -> Value {
             "Advance the simulation. The inputs are applied on the first stepped tick only, then the remaining ticks run with no input. Returns the tick and the hashes after the last tick.",
             json!({
                 "ticks": { "type": "integer", "minimum": 1, "maximum": MAX_STEP_TICKS, "default": 1 },
-                "inputs": { "type": "array", "items": host.input_schema(), "default": [] },
+                "inputs": { "type": "array", "items": input, "default": [] },
             }),
             &[],
         ),
@@ -98,7 +113,7 @@ fn described(session: &Session) -> Value {
             "tickora_screenshot",
             "Render the live simulation offscreen and return it as a PNG image plus metadata, without stepping it. The camera follows Unreal's viewport model. Without viewport or camera the host's default viewport is used: perspective for a first-person 3D host such as the mine or the lighting room, top for the arena. viewport \"perspective\" is the first-person 3D view in Unreal axes and centimetres (X forward, Y right, Z up): location [x, y, z], rotation [pitch, yaw, roll] in degrees and fov, the horizontal field of view from 5 to 170; any part left out comes from the host's default camera, which for the arena stands at eye height 170 cm. viewport \"top\" is the orthographic debug view (+x right, +y up), with location [x, y] at the image centre and ortho_width in world units across the image. Every result carries a camera string such as \"perspective -2500 0 170 0 0 0 90\" or \"top 0 0 256\"; pass it back as camera to reproduce the view, the way Unreal's BugItGo does. view_mode \"lit\" (the default in perspective) lights meshes with the scene's point and spot lights, \"unlit\" (the default in top) shows base colour and texture, \"wireframe\" draws edges. off_screen counts entities, or in perspective mesh instances, fully outside the view. Perspective frames light in linear space, apply the scene exposure and Hable's curve up to its white point in lit, and encode with gamma (default 2.2); shadow_quality (\"low\", \"medium\" default, \"high\", perspective only) sets how many taps soften spot light shadow edges, 1, 16 or 32. exposure, white_point, gamma and shadow_quality come back in the result, with point_lights, spot_lights, gobo_frames, fog_areas and shadow_spots, the counts in the scene. pixel_hash is a hash of the raw RGBA pixels. The game's text for this moment, such as prompts, hints and endings, is drawn over the picture as the player sees it; overlay false gives the picture alone. The pause menu and settings belong to the game window and are never shown here. Text is sized for the picture, so ask for 1280 by 720 to read it. With path, the PNG is also written there. path must end in .png, be relative and stay inside the server's working directory.",
             json!({
-                "viewport": { "type": "string", "enum": ["top", "perspective"], "default": host.default_viewport().name() },
+                "viewport": { "type": "string", "enum": ["top", "perspective"], "default": viewport.name() },
                 "location": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 3, "description": "[x, y] for top, [x, y, z] in centimetres for perspective." },
                 "rotation": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "description": "[pitch, yaw, roll] in degrees, perspective only." },
                 "fov": { "type": "number", "minimum": 5, "maximum": 170, "description": "Horizontal field of view in degrees, perspective only." },
@@ -177,7 +192,12 @@ pub fn call(session: &mut Session, params: &Map<String, Value>) -> Result<Value,
         Some(_) => return Err(RpcError::invalid_params("arguments must be an object")),
     };
     let plain = |structured: Value| (structured, None);
+    let refused = session
+        .live()
+        .err()
+        .filter(|_| NEEDS_THE_GAME.contains(&name));
     let outcome = match name {
+        _ if refused.is_some() => Err(refused.unwrap_or_default().to_string()),
         "tickora_step" => step(session, args).map(plain),
         "tickora_state_hash" => only(args, &[]).map(|()| plain(hashes(session))),
         "tickora_list_components" => only(args, &[]).map(|()| plain(list_components(session))),
@@ -334,9 +354,8 @@ fn get_entity(host: &dyn Host, args: &Args) -> Result<Value, String> {
 
 fn reset(session: &mut Session, args: &Args) -> Result<Value, String> {
     only(args, &["seed", "start"])?;
-    let host = session.host_mut();
     let seed = match args.get("seed") {
-        None => host.seed(),
+        None => session.live().map_or(0, |host| host.seed()),
         Some(Value::String(text)) => text
             .parse()
             .map_err(|_| format!("seed {text:?} is not an unsigned 64-bit decimal"))?,
@@ -347,18 +366,11 @@ fn reset(session: &mut Session, args: &Args) -> Result<Value, String> {
         Some(Value::String(start)) => Some(start.as_str()),
         Some(_) => return Err("argument \"start\" must be a string".to_string()),
     };
-    let host = match start {
-        None => {
-            host.reset(seed);
-            return Ok(hashes(session));
-        }
-        Some(start) => {
-            let mut fresh = session.registry().create(session.name(), seed)?;
-            fresh.start_at(start)?;
-            fresh
-        }
-    };
-    session.replace_host(host);
+    let mut fresh = session.registry().create(session.name(), seed)?;
+    if let Some(start) = start {
+        fresh.start_at(start)?;
+    }
+    session.replace_host(fresh);
     Ok(hashes(session))
 }
 

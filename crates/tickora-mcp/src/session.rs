@@ -5,13 +5,14 @@ use crate::registry::Registry;
 pub struct Session {
     registry: Registry,
     name: String,
-    host: Box<dyn Host>,
+    host: Result<Box<dyn Host>, String>,
     desk: Desk,
 }
 
 impl Session {
     pub fn start(registry: Registry, name: &str, seed: u64) -> Result<Self, String> {
-        let host = registry.create(name, seed)?;
+        registry.check_name(name)?;
+        let host = registry.create(name, seed);
         Ok(Session {
             registry,
             name: name.to_string(),
@@ -29,11 +30,21 @@ impl Session {
     }
 
     pub fn host(&self) -> &dyn Host {
-        self.host.as_ref()
+        self.live()
+            .expect("a tool that needs the game is refused while it cannot start")
     }
 
     pub fn host_mut(&mut self) -> &mut dyn Host {
-        self.host.as_mut()
+        self.host
+            .as_deref_mut()
+            .expect("a tool that needs the game is refused while it cannot start")
+    }
+
+    pub(crate) fn live(&self) -> Result<&dyn Host, &str> {
+        match &self.host {
+            Ok(host) => Ok(host.as_ref()),
+            Err(reason) => Err(reason),
+        }
     }
 
     pub fn desk_mut(&mut self) -> &mut Desk {
@@ -41,6 +52,6 @@ impl Session {
     }
 
     pub fn replace_host(&mut self, host: Box<dyn Host>) {
-        self.host = host;
+        self.host = Ok(host);
     }
 }
