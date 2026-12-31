@@ -9,7 +9,7 @@ use tickora_audio::listen::sheet::{self, Mark, hex, mark_colours};
 use tickora_audio::listen::spectrum::SEGMENT;
 use tickora_audio::listen::{Audio, Clock, MAX_ANALYSIS_TICKS};
 use tickora_audio::mixer::{MAX_VOICES, UNITY};
-use tickora_audio::{Origin, VoiceEvent, VoiceStart, wav};
+use tickora_audio::{Levels, Origin, VoiceEvent, VoiceStart, wav};
 use tickora_render::Image;
 
 use crate::host::Host;
@@ -127,6 +127,16 @@ pub fn hear<H: Host + ?Sized>(
     from: u64,
     to: u64,
     label: &str,
+    wav_out: Option<&mut dyn Write>,
+) -> Result<Hearing, String> {
+    hear_at(host, Levels::FULL, (from, to), label, wav_out)
+}
+
+pub fn hear_at<H: Host + ?Sized>(
+    host: &H,
+    levels: Levels,
+    (from, to): (u64, u64),
+    label: &str,
     mut wav_out: Option<&mut dyn Write>,
 ) -> Result<Hearing, String> {
     let format = host.audio().format();
@@ -150,7 +160,7 @@ pub fn hear<H: Host + ?Sized>(
         lines: Vec::new(),
         marks: Vec::new(),
     };
-    host.replay_audio(to, &mut |tick, block, mixer| {
+    host.replay_mixed(levels, to, &mut |tick, block, mixer| {
         let heard = tick >= from;
         let seconds = (tick.saturating_sub(from)) as f64 / tick_rate;
         for event in &block.events {

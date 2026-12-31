@@ -5,8 +5,10 @@ use std::sync::Arc;
 use tickora_assets::{AssetPath, AssetSet};
 use tickora_audio::{
     Attenuation, AudioFormat, Envelope, MixGraph, Mixer, Pick, Score, SoundBank, SoundDef, SoundId,
-    SubmixId, Variation,
+    SubmixDef, SubmixId, Variation,
 };
+use tickora_audio::graph::{EFFECTS, VOICES};
+use tickora_audio::music::MUSIC;
 use tickora_core::fx::Fx;
 use tickora_objects::ticks_of_samples;
 
@@ -75,11 +77,38 @@ pub fn bank(assets: &AssetSet) -> SoundBank {
             }
         }
     }
-    for (name, recording, reach, envelope) in sounds {
-        add(&mut bank, assets, &name, recording, reach, envelope)
-            .unwrap_or_else(|error| panic!("{name}: {error}"));
+    let graph = graph();
+    let group = |name: &str| graph.id(name).expect("the graph has every group");
+    let effects = group(EFFECTS);
+    let voices = group(VOICES);
+    let spoken: Vec<_> = sounds
+        .iter()
+        .filter(|(name, recording, ..)| name != recording)
+        .map(|(name, recording, reach, envelope)| {
+            (spoken_name(name), *recording, *reach, *envelope)
+        })
+        .collect();
+    let groups = [(sounds, effects), (spoken, voices)];
+    for (sounds, submix) in groups {
+        for (name, recording, reach, envelope) in sounds {
+            add(&mut bank, assets, &name, recording, reach, envelope, submix)
+                .unwrap_or_else(|error| panic!("{name}: {error}"));
+        }
     }
     bank
+}
+
+fn graph() -> MixGraph {
+    let groups = [MUSIC, EFFECTS, VOICES].map(|name| SubmixDef {
+        name: name.to_string(),
+        parent: tickora_audio::graph::MASTER.to_string(),
+        gain: Fx::ONE,
+    });
+    MixGraph::new(Fx::ONE, &groups).expect("every group feeds the master")
+}
+
+fn spoken_name(placed: &str) -> String {
+    format!("{placed}, spoken")
 }
 
 fn placed_name(recording: &str, reach: i32, is_loop: bool) -> String {
@@ -92,10 +121,18 @@ fn stem(file: &str) -> Option<&str> {
 }
 
 pub fn placed(bank: &SoundBank, file: &str, reach: Fx, is_loop: bool) -> Option<SoundId> {
+    bank.id(&name_at(file, reach, is_loop)?)
+}
+
+pub fn spoken(bank: &SoundBank, file: &str, reach: Fx, is_loop: bool) -> Option<SoundId> {
+    bank.id(&spoken_name(&name_at(file, reach, is_loop)?))
+}
+
+fn name_at(file: &str, reach: Fx, is_loop: bool) -> Option<String> {
     let [.., farthest] = PLACED_REACHES;
     let mut reaches = PLACED_REACHES.into_iter();
     let reach = reaches.find(|it| Fx::from_int(*it) >= reach);
-    bank.id(&placed_name(
+    Some(placed_name(
         stem(file)?,
         reach.unwrap_or(farthest),
         is_loop,
@@ -109,6 +146,7 @@ fn add(
     recording: &str,
     reach: i32,
     envelope: Envelope,
+    submix: SubmixId,
 ) -> Result<(), String> {
     let source = assets.sound_or_silence(recording, Pick::NoRepeats(1));
     let steps = name.contains("step");
@@ -137,7 +175,7 @@ fn add(
         envelope,
         variation,
         attenuation,
-        submix: SubmixId::MASTER,
+        submix,
     };
     let id = bank.add(name, sound)?;
     if MADE_BY_THE_PLAYER.contains(&name) {
@@ -158,7 +196,7 @@ pub fn ticks_of(assets: &AssetSet, file: &str) -> Option<u32> {
 
 pub fn mixer() -> Mixer {
     let bank = Arc::new(bank(&assets::now()));
-    Mixer::new(AudioFormat::DEFAULT, bank, MixGraph::default())
-        .expect("every sound feeds the master")
+    Mixer::new(AudioFormat::DEFAULT, bank, graph())
+        .expect("every sound feeds a group of the graph")
         .ramped()
 }

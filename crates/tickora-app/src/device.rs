@@ -1,5 +1,7 @@
 use std::time::Instant;
 
+use tickora_audio::Levels;
+
 use crate::report::tell;
 use crate::sound::Sound;
 
@@ -11,7 +13,7 @@ mod output {
 
     use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
     use cpal::{ErrorKind, FromSample, SampleFormat, SizedSample};
-    use tickora_audio::Source;
+    use tickora_audio::{Levels, Source};
     use tickora_audio::format::FULL_SCALE;
 
     use crate::feed::{Feed, Playing, feed};
@@ -98,6 +100,7 @@ mod output {
         sound: Sound<S>,
         fresh: fn() -> Option<Sound<S>>,
         gain: f32,
+        levels: Levels,
         device: String,
         rate: u32,
         underruns_before: u64,
@@ -118,6 +121,7 @@ mod output {
                 sound,
                 fresh,
                 gain: 1.0,
+                levels: Levels::FULL,
                 underruns_before: 0,
                 dropped_before: 0,
             })
@@ -149,6 +153,10 @@ mod output {
             self.gain = gain;
         }
 
+        pub fn set_levels(&mut self, levels: Levels) {
+            self.levels = levels;
+        }
+
         pub fn tick(&mut self, sim: &S, restarted: bool) {
             if restarted {
                 if let Some(sound) = (self.fresh)() {
@@ -158,6 +166,7 @@ mod output {
                     line.feed.cut();
                 }
             }
+            self.sound.mixer.set_levels(self.levels);
             let block = (self.sound.render)(&mut self.sound.mixer, sim);
             let Some(line) = self.line.link_mut() else {
                 return;
@@ -363,6 +372,7 @@ mod output {
 
     use crate::sound::Sound;
     use crate::unheard::Ear;
+    use tickora_audio::Levels;
 
     pub struct Output<S>(PhantomData<S>);
 
@@ -388,6 +398,8 @@ mod output {
         }
 
         pub fn set_gain(&mut self, _gain: f32) {}
+
+        pub fn set_levels(&mut self, _levels: Levels) {}
 
         pub fn mend(&mut self, _now: std::time::Instant) {}
 
@@ -426,6 +438,12 @@ impl<S> Audio<S> {
     pub fn set_gain(&mut self, gain: f32) {
         if let Some(output) = &mut self.0 {
             output.set_gain(gain);
+        }
+    }
+
+    pub fn set_levels(&mut self, levels: Levels) {
+        if let Some(output) = &mut self.0 {
+            output.set_levels(levels);
         }
     }
 

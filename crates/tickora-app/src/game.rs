@@ -3,6 +3,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use tickora_assets::AssetSet;
+use tickora_audio::Levels;
 use tickora_core::input::InputCodec;
 use tickora_core::sim::Sim;
 use tickora_render::{Display, PixelRect, Scene3, ViewMode};
@@ -48,6 +49,7 @@ pub struct Preferences {
     pub vsync: bool,
     pub frame_limit: u32,
     pub gain: f32,
+    pub levels: Levels,
 }
 
 impl Default for Preferences {
@@ -57,6 +59,7 @@ impl Default for Preferences {
             vsync: true,
             frame_limit: 0,
             gain: 1.0,
+            levels: Levels::FULL,
         }
     }
 }

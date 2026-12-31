@@ -1,6 +1,6 @@
 use serde_json::{Map, Value, json};
 use tickora_assets::AssetSet;
-use tickora_audio::{AudioFormat, Block, Capture, Mixer};
+use tickora_audio::{AudioFormat, Block, Capture, Levels, Mixer};
 use tickora_core::ecs::World;
 use tickora_core::input::{InputCodec, InputLog};
 use tickora_core::save::Save;
@@ -354,8 +354,9 @@ impl<P: Playable> Host for GameHost<P> {
         host::batches(bytes, to_json::<P::Input>)
     }
 
-    fn replay_audio(
+    fn replay_mixed(
         &self,
+        levels: Levels,
         to: u64,
         sink: &mut dyn FnMut(u64, &Block, &Mixer) -> Result<(), String>,
     ) -> Result<(), String> {
@@ -363,6 +364,7 @@ impl<P: Playable> Host for GameHost<P> {
         let sim = self.fresh(self.seed)?;
         let mut runner = host::first_tick(sim, self.seed, self.loaded.as_ref())?;
         let mut mixer = P::mixer();
+        mixer.set_levels(levels);
         for tick in self.capture.first()..to {
             runner.step(&self.log);
             let block = P::sound(&mut mixer, runner.sim());

@@ -1725,3 +1725,11 @@ Branches `overnight/next-1-fonts` to `overnight/next-5-baked-light`, each on top
 | What happens to the baked light when its level is deleted | a. It goes with the level, in the same step, and undo brings both back (recommended: the script does the same). b. It stays on the disk | a | Not known | `deletion` in `deletion.rs` of `tickora-project` |
 | How the light of a hanging lamp wavers on the walls it is thrown back from | a. Exactly as its bulb does, by its setting *flicker* (recommended: one lamp, one flame). b. Steady | a | Not known | `bounced_light` in `look.rs` of the starter |
 | What is baked for a lamp under a shade | a. The point light of the level, as the branch does; the starter draws such a lamp as a beam with a weak fill, so the bounce is brighter than what is drawn (recommended for now: changing it changes the format's meaning for every game). b. The beam the starter draws | a | Its lamps are spots | `Baking::of` in `baking.rs` of `tickora-level` |
+
+## The sliders for music, effects and voices (open, for Felipe)
+
+| Question | Options | Taken, and why | Amnesia | Undo |
+| --- | --- | --- | --- | --- |
+| What counts as a voice | a. A placed sound with *speech* on and words in *subtitle* (recommended: *speech* is on by default, so it alone would count the creature's whisper). b. A new setting of its own on the sound. c. No Voices slider until a game has a voice | a | One slider for all sound, in The Dark Descent | `goes_on_sounding` in the starter's `things.rs` |
+| A game that has no music or no voice | a. All sliders always shown (recommended: the starter brings neither, and a maker adds them). b. A slider is shown only when the project has such a sound | a | One slider | `SETTINGS` in the starter's `screens.rs` |
+| The coal mine | a. Keeps its one Volume (recommended for now: it has its own settings code). b. Gets the sliders in a later pass | a | One slider | Not built |

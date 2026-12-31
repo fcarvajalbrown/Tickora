@@ -3,7 +3,7 @@ pub mod sight;
 
 use coal_mine::seen::Seen;
 use serde_json::{Map, Value, json};
-use tickora_audio::{AudioFormat, Block, Capture, Mixer};
+use tickora_audio::{AudioFormat, Block, Capture, Levels, Mixer};
 use tickora_core::ecs::World;
 use tickora_core::input::InputLog;
 use tickora_core::save::Save;
@@ -301,8 +301,9 @@ impl Host for MineHost {
         host::batches(bytes, |command: &Command| to_json(*command))
     }
 
-    fn replay_audio(
+    fn replay_mixed(
         &self,
+        levels: Levels,
         to: u64,
         sink: &mut dyn FnMut(u64, &Block, &Mixer) -> Result<(), String>,
     ) -> Result<(), String> {
@@ -310,6 +311,7 @@ impl Host for MineHost {
         let sim = Mine::starting(self.seed, self.start);
         let mut runner = host::first_tick(sim, self.seed, self.loaded.as_ref())?;
         let mut mixer = sounds::mixer();
+        mixer.set_levels(levels);
         for tick in self.capture.first()..to {
             runner.step(&self.log);
             let block = sounds::render(&mut mixer, runner.sim());

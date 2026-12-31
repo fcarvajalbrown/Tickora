@@ -4,7 +4,7 @@ use std::sync::{Arc, OnceLock};
 use serde_json::{Value, json};
 use tickora_audio::component::{self as audio, audio_rng};
 use tickora_audio::{
-    Attenuation, AudioFormat, Block, Capture, Envelope, Listener, MixGraph, Mixer, Pick, SoundBank,
+    Attenuation, AudioFormat, Block, Capture, Envelope, Levels, Listener, MixGraph, Mixer, Pick, SoundBank,
     SoundDef, Source, SubmixDef, TakeHistory, Variation, wav,
 };
 use tickora_core::ecs::{Component, Entity, FieldValue, Fields, World};
@@ -633,8 +633,9 @@ impl Host for ArenaHost {
         host::batches(bytes, |command: &Command| command.to_json())
     }
 
-    fn replay_audio(
+    fn replay_mixed(
         &self,
+        levels: Levels,
         to: u64,
         sink: &mut dyn FnMut(u64, &Block, &Mixer) -> Result<(), String>,
     ) -> Result<(), String> {
@@ -642,6 +643,7 @@ impl Host for ArenaHost {
         let sim = Arena::new(self.seed);
         let mut runner = host::first_tick(sim, self.seed, self.loaded.as_ref())?;
         let mut mixer = arena_mixer();
+        mixer.set_levels(levels);
         for tick in self.capture.first()..to {
             runner.step(&self.log);
             let block = mixer.render(runner.sim().world());

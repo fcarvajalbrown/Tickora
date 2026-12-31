@@ -2,6 +2,7 @@ use std::borrow::Cow;
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
 
+use tickora_audio::{LEVEL_STEPS, Levels};
 use tickora_render::{ColourBlind, Display, tone};
 
 use crate::canvas::Canvas;
@@ -15,7 +16,7 @@ use crate::words::{Language, Words};
 
 pub const FILE: &str = "settings.txt";
 pub const BRIGHTNESS: (i32, i32) = (-5, 5);
-pub const VOLUME_STEPS: u32 = 10;
+pub const VOLUME_STEPS: u32 = LEVEL_STEPS;
 pub const HEAD_STEPS: u32 = 10;
 pub const SENSITIVITY: (f64, f64) = (0.1, 5.0);
 pub const FRAME_LIMITS: [u32; 5] = [0, 30, 60, 120, 144];
@@ -68,10 +69,13 @@ pub enum Field {
     Subtitles,
     TextSize,
     Language,
+    MusicVolume,
+    EffectsVolume,
+    VoiceVolume,
 }
 
 impl Field {
-    pub const ALL: [Field; 13] = [
+    pub const ALL: [Field; 16] = [
         Field::Volume,
         Field::Brightness,
         Field::ViewWidth,
@@ -85,12 +89,18 @@ impl Field {
         Field::Subtitles,
         Field::TextSize,
         Field::Language,
+        Field::MusicVolume,
+        Field::EffectsVolume,
+        Field::VoiceVolume,
     ];
 
     pub fn is_slider(self) -> bool {
         matches!(
             self,
             Field::Volume
+                | Field::MusicVolume
+                | Field::EffectsVolume
+                | Field::VoiceVolume
                 | Field::Brightness
                 | Field::ViewWidth
                 | Field::Sensitivity
@@ -102,6 +112,9 @@ impl Field {
     pub fn label(self) -> &'static str {
         match self {
             Field::Volume => "Volume",
+            Field::MusicVolume => "Music",
+            Field::EffectsVolume => "Effects",
+            Field::VoiceVolume => "Voices",
             Field::Brightness => "Brightness",
             Field::ViewWidth => "Width of the view",
             Field::Fullscreen => "Fullscreen",
@@ -161,6 +174,7 @@ impl Subtitles {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
     pub volume: u32,
+    pub levels: Levels,
     pub brightness: i32,
     pub view_width: Option<i32>,
     pub fullscreen: bool,
@@ -179,6 +193,7 @@ impl Default for Settings {
     fn default() -> Self {
         Settings {
             volume: VOLUME_STEPS,
+            levels: Levels::FULL,
             brightness: 0,
             view_width: None,
             fullscreen: false,
@@ -211,6 +226,12 @@ impl Stored for Settings {
             self.subtitles.name(),
             self.text_size,
         );
+        let Levels {
+            music,
+            effects,
+            voices,
+        } = self.levels;
+        text += &format!("music={music}\neffects={effects}\nvoices={voices}\n");
         if let Some(width) = self.view_width {
             text += &format!("view_width={width}\n");
         }
@@ -223,6 +244,9 @@ impl Stored for Settings {
     fn read(&mut self, name: &str, value: &str) -> bool {
         match name {
             "volume" => within(value, 0, VOLUME_STEPS, &mut self.volume),
+            "music" => within(value, 0, VOLUME_STEPS, &mut self.levels.music),
+            "effects" => within(value, 0, VOLUME_STEPS, &mut self.levels.effects),
+            "voices" => within(value, 0, VOLUME_STEPS, &mut self.levels.voices),
             "brightness" => within(value, BRIGHTNESS.0, BRIGHTNESS.1, &mut self.brightness),
             "fullscreen" => flag(value, &mut self.fullscreen),
             "vsync" => flag(value, &mut self.vsync),
@@ -256,6 +280,15 @@ impl Stored for Settings {
             _ => false,
         }
     }
+}
+
+fn turn_steps(steps: &mut u32, direction: i32) {
+    let next = steps.saturating_add_signed(direction);
+    *steps = next.min(VOLUME_STEPS);
+}
+
+fn steps_filled(steps: u32) -> f64 {
+    f64::from(steps) / f64::from(VOLUME_STEPS)
 }
 
 fn colour_blind_name(kind: ColourBlind) -> &'static str {
@@ -395,6 +428,7 @@ impl Chosen {
             vsync: now.vsync,
             frame_limit: now.frame_limit,
             gain: gain(now.volume),
+            levels: now.levels,
         }
     }
 
@@ -405,10 +439,10 @@ impl Chosen {
         let language = language.map(|language| turned(&codes, language, direction).clone());
         let kept = &mut self.kept;
         match field {
-            Field::Volume => {
-                let next = kept.volume.saturating_add_signed(direction);
-                kept.volume = next.min(VOLUME_STEPS);
-            }
+            Field::Volume => turn_steps(&mut kept.volume, direction),
+            Field::MusicVolume => turn_steps(&mut kept.levels.music, direction),
+            Field::EffectsVolume => turn_steps(&mut kept.levels.effects, direction),
+            Field::VoiceVolume => turn_steps(&mut kept.levels.voices, direction),
             Field::Brightness => {
                 kept.brightness = (kept.brightness + direction).clamp(BRIGHTNESS.0, BRIGHTNESS.1);
             }
@@ -464,6 +498,9 @@ impl Chosen {
         };
         match field {
             Field::Volume => now.volume.to_string(),
+            Field::MusicVolume => now.levels.music.to_string(),
+            Field::EffectsVolume => now.levels.effects.to_string(),
+            Field::VoiceVolume => now.levels.voices.to_string(),
             Field::Brightness => format!("{:+}", now.brightness).replace("+0", "0"),
             Field::ViewWidth => self.view_width().to_string(),
             Field::Fullscreen => switch(now.fullscreen),
@@ -490,7 +527,10 @@ impl Chosen {
         let now = self.now();
         let whole = |(least, most): (i32, i32)| (f64::from(least), f64::from(most));
         match field {
-            Field::Volume => Some(f64::from(now.volume) / f64::from(VOLUME_STEPS)),
+            Field::Volume => Some(steps_filled(now.volume)),
+            Field::MusicVolume => Some(steps_filled(now.levels.music)),
+            Field::EffectsVolume => Some(steps_filled(now.levels.effects)),
+            Field::VoiceVolume => Some(steps_filled(now.levels.voices)),
             Field::Brightness => Some(share_of(now.brightness.into(), whole(BRIGHTNESS))),
             Field::ViewWidth => {
                 let range = whole((self.widths.least, self.widths.most));
@@ -540,12 +580,13 @@ impl Chosen {
             let share = height * share / 100 / fields.len().max(1) as i32;
             (small * 7 / 4).min(share)
         };
+        let crowded = usual_step(56).min(face.cap as i32 + 2);
         let (step, seen) = if metrics.letters.is_larger() {
             let step = usual_step(56).max(small * 5 / 4);
             let fits = usize::try_from(height * 56 / 100 / step).unwrap_or(0);
             (step, rows_in_sight(fields.len(), fits, selected, scrolled))
         } else {
-            (usual_step(46), 0..fields.len())
+            (usual_step(46).max(crowded), 0..fields.len())
         };
         let rows = seen.len() as i32;
         let mut hits = Vec::new();
@@ -637,6 +678,9 @@ mod tests {
         let mut chosen = Chosen::open(&Options::default(), WIDTHS);
         for (field, ends) in [
             (Field::Volume, ["0", "10"]),
+            (Field::MusicVolume, ["0", "10"]),
+            (Field::EffectsVolume, ["0", "10"]),
+            (Field::VoiceVolume, ["0", "10"]),
             (Field::Brightness, ["-5", "+5"]),
             (Field::ViewWidth, ["60", "100"]),
             (Field::Sensitivity, ["0.1", "5.0"]),
@@ -650,6 +694,31 @@ mod tests {
                 assert_eq!(filled, f64::from(direction.max(0)));
             }
         }
+    }
+
+    #[test]
+    fn a_settings_file_without_the_mixer_sliders_means_full_volume() {
+        let mut settings = Settings::default();
+        assert!(settings.read("volume", "4"));
+        assert_eq!(settings.levels, Levels::FULL);
+        assert!(!settings.read("music", "11"));
+        assert_eq!(settings.levels, Levels::FULL);
+    }
+
+    #[test]
+    fn each_mixer_slider_reaches_its_own_group_and_leaves_the_volume_alone() {
+        let mut chosen = Chosen::open(&Options::default(), WIDTHS);
+        assert_eq!(chosen.preferences().levels, Levels::FULL);
+        chosen.turn(Field::MusicVolume, -1);
+        (0..2).for_each(|_| chosen.turn(Field::EffectsVolume, -1));
+        (0..3).for_each(|_| chosen.turn(Field::VoiceVolume, -1));
+        let wanted = Levels {
+            music: 9,
+            effects: 8,
+            voices: 7,
+        };
+        assert_eq!(chosen.preferences().levels, wanted);
+        assert_eq!(chosen.preferences().gain, 1.0);
     }
 
     #[test]

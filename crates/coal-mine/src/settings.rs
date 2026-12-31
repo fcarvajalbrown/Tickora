@@ -311,6 +311,7 @@ impl Settings {
             vsync: self.vsync,
             frame_limit: self.frame_limit,
             gain: self.gain(),
+            ..Preferences::default()
         }
     }
 

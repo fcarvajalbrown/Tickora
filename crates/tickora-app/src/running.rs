@@ -229,8 +229,10 @@ impl<G: Game> Running<G> {
     }
 
     fn set_gain(&mut self) {
-        let gain = self.mute.gain(self.game.preferences().gain);
+        let preferences = self.game.preferences();
+        let gain = self.mute.gain(preferences.gain);
         self.audio.set_gain(gain);
+        self.audio.set_levels(preferences.levels);
     }
 }
 

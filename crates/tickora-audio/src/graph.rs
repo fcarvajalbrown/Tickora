@@ -1,6 +1,39 @@
 use tickora_core::fx::Fx;
 
+use crate::music::MUSIC;
+
 pub const MASTER: &str = "master";
+pub const EFFECTS: &str = "sfx";
+pub const VOICES: &str = "voices";
+pub const LEVEL_STEPS: u32 = 10;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Levels {
+    pub music: u32,
+    pub effects: u32,
+    pub voices: u32,
+}
+
+impl Levels {
+    pub const FULL: Levels = Levels {
+        music: LEVEL_STEPS,
+        effects: LEVEL_STEPS,
+        voices: LEVEL_STEPS,
+    };
+}
+
+impl Default for Levels {
+    fn default() -> Self {
+        Levels::FULL
+    }
+}
+
+fn share_of(steps: u32) -> Fx {
+    let most = i64::from(LEVEL_STEPS);
+    let steps = i64::from(steps).min(most);
+    Fx::from_ratio(steps * steps, most * most)
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SubmixId(pub u32);
@@ -21,6 +54,7 @@ pub struct MixGraph {
     names: Vec<String>,
     parents: Vec<Option<usize>>,
     gains: Vec<Fx>,
+    levels: Vec<Fx>,
     children_first: Vec<usize>,
 }
 
@@ -63,10 +97,12 @@ impl MixGraph {
         children_first.sort_by_key(|&index| (core::cmp::Reverse(depths[index]), index));
         let mut gains = vec![master_gain];
         gains.extend(submixes.iter().map(|def| def.gain));
+        let levels = vec![Fx::ONE; names.len()];
         Ok(MixGraph {
             names,
             parents,
             gains,
+            levels,
             children_first,
         })
     }
@@ -94,11 +130,28 @@ impl MixGraph {
         self.gains.get(id.0 as usize).copied()
     }
 
+    pub fn set_levels(&mut self, levels: Levels) {
+        let wanted = [
+            (MUSIC, levels.music),
+            (EFFECTS, levels.effects),
+            (VOICES, levels.voices),
+        ];
+        for (name, steps) in wanted {
+            if let Some(id) = self.id(name) {
+                self.levels[id.0 as usize] = share_of(steps);
+            }
+        }
+    }
+
+    fn heard_gain(&self, at: usize) -> Fx {
+        self.gains[at] * self.levels[at]
+    }
+
     pub fn gain_to_master(&self, id: SubmixId) -> Fx {
         let mut at = id.0 as usize;
         let mut gain = Fx::ONE;
         while let Some(parent) = self.parents.get(at).copied().flatten() {
-            gain *= self.gains[at];
+            gain *= self.heard_gain(at);
             at = parent;
         }
         gain
@@ -109,7 +162,7 @@ impl MixGraph {
             (
                 index,
                 self.parents[index].expect("only master has no parent"),
-                self.gains[index],
+                self.heard_gain(index),
             )
         })
     }

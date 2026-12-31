@@ -3,7 +3,7 @@ use std::sync::{Arc, OnceLock};
 
 use serde_json::{Value, json};
 use tickora_audio::component as audio;
-use tickora_audio::{AudioFormat, Block, Capture, MixGraph, Mixer, SoundBank};
+use tickora_audio::{AudioFormat, Block, Capture, Levels, MixGraph, Mixer, SoundBank};
 use tickora_core::ecs::World;
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
@@ -210,14 +210,16 @@ impl Host for LightingHost {
         host::batches(bytes, |input: &NoInput| match *input {})
     }
 
-    fn replay_audio(
+    fn replay_mixed(
         &self,
+        levels: Levels,
         to: u64,
         sink: &mut dyn FnMut(u64, &Block, &Mixer) -> Result<(), String>,
     ) -> Result<(), String> {
         self.capture.range(0, to)?;
         let world = Lighting::new();
         let mut mixer = silent_mixer();
+        mixer.set_levels(levels);
         for tick in 0..to {
             let block = mixer.render(world.world());
             sink(tick, &block, &mixer)?;

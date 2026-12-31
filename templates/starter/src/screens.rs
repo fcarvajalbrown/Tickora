@@ -11,6 +11,9 @@ pub const LOOK: Look = Look::PLAIN;
 
 pub const SETTINGS: &[Field] = &[
     Field::Volume,
+    Field::MusicVolume,
+    Field::EffectsVolume,
+    Field::VoiceVolume,
     Field::Brightness,
     Field::ViewWidth,
     Field::Fullscreen,

@@ -1,7 +1,7 @@
 use std::io::Write;
 
 use serde_json::Value;
-use tickora_audio::{Block, Capture, Mixer, wav};
+use tickora_audio::{Block, Capture, Levels, Mixer, wav};
 use tickora_core::ecs::World;
 use tickora_core::input::{InputCodec, InputLog};
 use tickora_core::save::Save;
@@ -84,11 +84,20 @@ pub trait Host {
 
     fn read_log(&self, bytes: &[u8]) -> Result<Vec<Batch>, String>;
 
+    fn replay_mixed(
+        &self,
+        levels: Levels,
+        to: u64,
+        sink: &mut dyn FnMut(u64, &Block, &Mixer) -> Result<(), String>,
+    ) -> Result<(), String>;
+
     fn replay_audio(
         &self,
         to: u64,
         sink: &mut dyn FnMut(u64, &Block, &Mixer) -> Result<(), String>,
-    ) -> Result<(), String>;
+    ) -> Result<(), String> {
+        self.replay_mixed(Levels::FULL, to, sink)
+    }
 }
 
 pub fn saved<S: Sim<Input: InputCodec>>(
@@ -137,12 +146,22 @@ pub fn write_wav<H: Host + ?Sized>(
     to: u64,
     out: &mut dyn Write,
 ) -> Result<(), String> {
+    write_wav_at(host, Levels::FULL, from, to, out)
+}
+
+pub fn write_wav_at<H: Host + ?Sized>(
+    host: &H,
+    levels: Levels,
+    from: u64,
+    to: u64,
+    out: &mut dyn Write,
+) -> Result<(), String> {
     let format = host.audio().format();
     host.audio().range(from, to)?;
     let frames = (to - from) * u64::from(format.samples_per_tick());
     out.write_all(&wav::header(format.sample_rate(), frames)?)
         .map_err(|e| e.to_string())?;
-    host.replay_audio(to, &mut |tick, block, _| {
+    host.replay_mixed(levels, to, &mut |tick, block, _| {
         if tick < from {
             return Ok(());
         }

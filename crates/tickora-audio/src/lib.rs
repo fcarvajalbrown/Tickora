@@ -20,7 +20,7 @@ pub use capture::{BlockSummary, Capture, Meters};
 pub use component::{Listener, PlaySound, SoundEmitter};
 pub use echo::Echo;
 pub use format::AudioFormat;
-pub use graph::{MixGraph, SubmixDef, SubmixId};
+pub use graph::{Levels, MixGraph, SubmixDef, SubmixId};
 pub use mixer::{Block, Mixer, Origin, Surroundings, VoiceEvent, VoiceStart};
 pub use music::{ChangeOn, Layer, Mood, MusicCue, Score, ScoreDef};
 pub use occlusion::Occluder;

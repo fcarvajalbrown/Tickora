@@ -230,9 +230,15 @@ impl Things {
         let placed = self.objects.playing(world);
         let placed = placed.filter(move |it| it.is_loop || !stands_still);
         let placed = placed.filter_map(|it| {
+            let is_voice = it.is_speech && !it.subtitle.is_empty();
+            let find = if is_voice {
+                sounds::spoken
+            } else {
+                sounds::placed
+            };
             Some(Around {
                 id: it.id.to_string(),
-                sound: sounds::placed(bank, it.file, it.reach, it.is_loop)?,
+                sound: find(bank, it.file, it.reach, it.is_loop)?,
                 volume: it.volume,
                 at: it.at,
                 starts: it.ticks_played == 1,

@@ -11,7 +11,7 @@ use crate::capture::BlockSummary;
 use crate::component::{Listener, PlaySound, SoundEmitter, audio_rng};
 use crate::echo::{Echo, Echoes, carried};
 use crate::format::{AudioFormat, MAX_SAMPLE};
-use crate::graph::{MixGraph, SubmixId};
+use crate::graph::{Levels, MixGraph, SubmixId};
 use crate::math::{QUARTER, cosine, isqrt, mul_fx, ratio_fx, sine, sine_table};
 use crate::music::{MUSIC, MusicCue, MusicPlayer};
 use crate::occlusion::{Muffle, Occluder, approach, duck};
@@ -436,6 +436,10 @@ impl Mixer {
 
     pub fn graph(&self) -> &MixGraph {
         &self.graph
+    }
+
+    pub fn set_levels(&mut self, levels: Levels) {
+        self.graph.set_levels(levels);
     }
 
     pub fn voices(&self) -> usize {
