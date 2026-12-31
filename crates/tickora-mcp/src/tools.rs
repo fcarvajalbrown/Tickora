@@ -454,7 +454,12 @@ pub(crate) fn output_file(
 }
 
 fn listen(host: &dyn Host, args: &Args) -> Result<(Value, Option<Value>), String> {
-    only(args, &["from", "to", "path", "describe", "sheet"])?;
+    only(args, &["from", "to", "path", "describe", "sheet", "levels"])?;
+    let levels: Levels = typed(args, "levels")?.unwrap_or_default();
+    let steps = [levels.music, levels.effects, levels.voices];
+    if steps.iter().any(|step| *step > LEVEL_STEPS) {
+        return Err(format!("levels go from 0 to {LEVEL_STEPS}"));
+    }
     let from: u64 = typed(args, "from")?.unwrap_or(host.audio().first());
     let to: u64 = typed(args, "to")?.unwrap_or(host.tick());
     let (path, target) = output_file(args, "path", "wav")?;
@@ -464,7 +469,15 @@ fn listen(host: &dyn Host, args: &Args) -> Result<(Value, Option<Value>), String
         return Err("sheet needs describe".to_string());
     }
     let capture = host.audio();
-    let meters = capture.meters(from, to)?;
+    let mut meters = capture.meters(from, to)?;
+    if levels != Levels::FULL {
+        let mut mixed = Capture::starting_at(capture.format(), capture.first());
+        host.replay_mixed(levels, to, &mut |_, block, _| {
+            mixed.push(block.summary);
+            Ok(())
+        })?;
+        meters = mixed.meters(from, to)?;
+    }
     let mut wav = match &target {
         Some(target) => Some(std::io::BufWriter::new(saved::create(target)?)),
         None => None,
@@ -472,10 +485,10 @@ fn listen(host: &dyn Host, args: &Args) -> Result<(Value, Option<Value>), String
     let heard = if describe {
         let label = format!("seed {}", host.seed());
         let out = wav.as_mut().map(|out| out as &mut dyn std::io::Write);
-        Some(hearing::hear(host, from, to, &label, out)?)
+        Some(hearing::hear_at(host, levels, (from, to), &label, out)?)
     } else {
         if let Some(out) = wav.as_mut() {
-            crate::host::write_wav(host, from, to, out)?;
+            crate::host::write_wav_at(host, levels, from, to, out)?;
         }
         None
     };

@@ -3,10 +3,11 @@ use std::sync::Arc;
 use starter_game::cellar::Cellar;
 use starter_game::level::Plan;
 use tickora_audio::component::audio_rng;
-use tickora_audio::{Levels, Mixer, VoiceEvent};
+use tickora_audio::{Levels, Mixer, VoiceEvent, wav};
 use tickora_core::input::InputLog;
 use tickora_core::sim::Runner;
-use tickora_mcp::Playable;
+use tickora_mcp::host::write_wav_at;
+use tickora_mcp::{GameHost, Host, Playable};
 
 const SEED: u64 = 1;
 const TICKS: usize = 60;
@@ -58,6 +59,25 @@ fn a_sound_with_spoken_words_is_a_voice_and_every_other_sound_is_an_effect() {
     }
     let (_, groups) = hear(SPOKEN, Levels::FULL);
     assert!(groups.iter().any(|group| group == "voices"), "{groups:?}");
+}
+
+#[test]
+fn the_host_of_an_agent_replays_the_starter_with_the_sliders_given() {
+    let mut host = GameHost::<Cellar>::new(SEED);
+    for _ in 0..TICKS {
+        host.step(&[]).unwrap();
+    }
+    let replayed = |levels: Levels| {
+        let mut bytes = Vec::new();
+        write_wav_at(&host, levels, 0, host.tick(), &mut bytes).unwrap();
+        bytes.split_off(wav::HEADER_BYTES)
+    };
+    let no_effects = Levels {
+        effects: 0,
+        ..Levels::FULL
+    };
+    assert!(replayed(Levels::FULL).iter().any(|byte| *byte != 0));
+    assert!(replayed(no_effects).iter().all(|byte| *byte == 0));
 }
 
 #[test]
