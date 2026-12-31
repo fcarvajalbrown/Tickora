@@ -382,7 +382,11 @@ impl Points {
         let areas = no_go::areas(plan).enumerate();
         let shut = areas.filter(|(_, (row, area))| row.is_on(world) && area.keeps_out(creature));
         let shut = shut.flat_map(|(area, _)| gates.closes(first + area));
-        Some(gates.all().with_closed(&closed.chain(shut).copied().collect()))
+        Some(
+            gates
+                .all()
+                .with_closed(&closed.chain(shut).copied().collect()),
+        )
     }
 }
 

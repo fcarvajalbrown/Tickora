@@ -51,6 +51,6 @@
     {"at": 2031, "screenshot": "../work/look/open", "width": 960, "height": 540, "tolerance": "low"},
     {"at": 2167, "screenshot": "../work/look/exit", "width": 960, "height": 540, "tolerance": "low"},
     {"at": 2177, "state_hash": "10562255262749637195"},
-    {"at": 2177, "replay_hash": "9163567221797464800"}
+    {"at": 2177, "replay_hash": "15549650039625027083"}
   ]
 }

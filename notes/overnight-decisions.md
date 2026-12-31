@@ -1761,3 +1761,11 @@ On `overnight/creature-views`, `docs/design/creature-minds.md`. "Amnesia" is the
 | The agent's server looks at every tick it steps | a. Always, so the first reading knows the past (recommended: the cost is measured by `starter/tests/minds.rs`). b. Only after the first reading | a | No agents | `step` in `game.rs` of `tickora-mcp` |
 | May an agent look into the game a person plays in the open editor | a. Not yet: it plays its own (recommended for now: it needs a new message between them). b. A reading through `tickora_play` | a | No agents | Nothing to undo |
 | The mine | a. It does not tell yet (recommended: its creatures are its own code, and the game waits at its step 5). b. The same two functions for its three creatures | a | Not applicable | Nothing to undo |
+
+## How a sound is known in a recorded game (open, for Felipe)
+
+A sound has a number: its place in the alphabetical list of the game's recordings. Each sound that plays goes into the hash of its tick by that number. So a new recording moves the numbers of those after it, and every recorded game of a maker reports another hash, though the game goes and ends the same. Found when `glass_break` and `wood_break` came: five recorded games of the starter were pinned anew, their last state was the same. A stored save opens as before.
+
+| Question | Options | Taken, and why | Amnesia | Undo |
+| --- | --- | --- | --- | --- |
+| What a sound counts as in the hash | a. Its name, so a new recording changes nothing (recommended: every maker adds sounds). All hashes change once. b. Its number, as today. c. Nothing: a sound is only heard, never part of the game's state | b for now, because hashed state is his decision | No hashes | Nothing to undo |
