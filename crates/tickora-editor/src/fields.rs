@@ -5,6 +5,8 @@ use tickora_project::{
     Edit, Field, Hundredths, Kind, Kinds, Level, Object, ObjectId, Type, Unit, Value,
 };
 
+use crate::graph_edits;
+
 const DRAGGED_DECIMALS: f64 = 10_000.0;
 
 pub const GENERAL: &str = "General";
@@ -31,6 +33,13 @@ pub struct Spot {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct BoxSpot {
+    pub function: String,
+    pub id: String,
+    pub part: graph_edits::Slot,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Slot {
     Name,
     Folder,
@@ -38,6 +47,7 @@ pub enum Slot {
     Rotation,
     Setting(String),
     Step(Spot),
+    Box(BoxSpot),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -245,6 +255,7 @@ pub fn edit(target: &Target, slot: &Slot, value: Option<Value>) -> Result<Edit, 
         Slot::Rotation => Field::Turn(vector(value)?),
         Slot::Setting(name) => Field::Setting(name.clone(), value),
         Slot::Step(..) => return Err("is a step of an event".to_string()),
+        Slot::Box(..) => return Err("is a field of a box".to_string()),
     };
     Ok(Edit::Change(id, field))
 }

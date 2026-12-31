@@ -21,6 +21,7 @@ use crate::fields::{
     target_name, title, typed, unit_text,
 };
 use crate::files::{self, Files};
+use crate::graph;
 use crate::icons;
 use crate::leads;
 use crate::light::Light;
@@ -30,7 +31,7 @@ use crate::open::OpenProject;
 use crate::picking::Picking;
 use crate::selection::Selection;
 use crate::several::{DIFFERS, Shared, carried, value_of};
-use crate::when::{self, Asked, Wired};
+use crate::when::{self, Asked, Drawing, Wired};
 use crate::writing::Writing;
 
 const LABEL_SHARE: f32 = 0.36;
@@ -99,6 +100,9 @@ pub struct Details {
     pub(crate) opens_script: bool,
     pub(crate) began: Option<String>,
     pub(crate) bakes: bool,
+    pub(crate) draws: Option<Drawing>,
+    pub(crate) opens_graph: Option<String>,
+    pub(crate) graph_name: String,
 }
 
 impl Typing {
@@ -143,7 +147,7 @@ impl Wish {
     }
 
     fn edits(&self, project: &OpenProject) -> Result<Vec<Edit>, String> {
-        if matches!(self.slot, Slot::Step(..)) {
+        if matches!(self.slot, Slot::Step(..) | Slot::Box(..)) {
             return Ok(Vec::new());
         }
         let level = project
@@ -164,6 +168,9 @@ impl Wish {
     }
 
     fn grant(self, project: &mut OpenProject, began: Option<&str>) -> Result<(), String> {
+        if let (Target::Carried(file), Slot::Box(spot)) = (&self.target, &self.slot) {
+            return graph::write_box(project, file, spot, self.value.as_ref());
+        }
         if let Target::Carried(file) = &self.target {
             let value = self.value.as_ref();
             return carried::write(project, file, &self.slot, &self.label, value, began);
@@ -841,7 +848,7 @@ impl Details {
                 text = format!("{text} {}", unit_text(entry.unit));
             }
             ui.painter().rect_filled(place, round, look.colors.field);
-            if let Some((least, most)) = slides(target, &entry.takes) {
+            if let Some((least, most)) = slides(target, entry) {
                 let share = ((number - least) / (most - least)).clamp(0.0, 1.0) as f32;
                 let filled = place.with_max_x(place.left() + place.width() * share);
                 ui.painter()
@@ -900,7 +907,7 @@ impl Details {
         let shift = ui.input(|input| input.modifiers.shift);
         let slower = if shift { SLOWER } else { 1.0 };
         let moved = f64::from(field.drag_delta().x);
-        let a_point = match slides(target, &entry.takes) {
+        let a_point = match slides(target, entry) {
             Some((least, most)) => (most - least) / f64::from(field.rect.width().max(1.0)),
             None => per_point(&entry.takes, entry.unit, held.exact),
         };
@@ -963,8 +970,9 @@ impl Details {
     }
 }
 
-fn slides(target: &Target, takes: &Type) -> Option<(f64, f64)> {
-    match (target, takes) {
+fn slides(target: &Target, entry: &Entry) -> Option<(f64, f64)> {
+    match (target, &entry.takes) {
+        _ if matches!(entry.slot, Slot::Box(..)) => None,
         (Target::Material(_), Type::Real { min, max }) => Some((*min, *max)),
         (Target::Material(_) | Target::Carried(_), Type::Whole { min, max }) => {
             Some((*min as f64, *max as f64))

@@ -16,6 +16,7 @@ const SMALLEST_WINDOW_SIDE: f32 = 200.0;
 const RIGHT_COLUMN_FROM: f32 = 0.8;
 const TERMINAL_FROM: f32 = 0.57;
 const LOWER_ROW_FROM: f32 = 0.77;
+const GRAPH_FROM: f32 = 0.5;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -267,6 +268,7 @@ impl Layout {
                 Some((Split::SideBySide, TERMINAL_FROM))
             }
             Panel::ContentBrowser => Some((Split::Stacked, LOWER_ROW_FROM)),
+            Panel::Graph => Some((Split::Stacked, GRAPH_FROM)),
             _ => None,
         };
         if let (Some((split, share)), Some(docked)) = (after_the_view, &mut self.docked)
@@ -288,7 +290,7 @@ impl Layout {
                 (Some(rest), Panel::Terminal | Panel::Script) => {
                     Area::split(Split::SideBySide, TERMINAL_FROM, rest, new)
                 }
-                (Some(rest), Panel::ContentBrowser) => {
+                (Some(rest), Panel::ContentBrowser | Panel::Graph) => {
                     Area::split(Split::Stacked, LOWER_ROW_FROM, rest, new)
                 }
                 (Some(rest), _) => Area::split(Split::SideBySide, RIGHT_COLUMN_FROM, rest, new),

@@ -29,6 +29,7 @@ use crate::facts::Facts;
 use crate::fields::{Target, title};
 use crate::files::hear;
 use crate::game::LinkedGame;
+use crate::graph::GraphPanel;
 use crate::icons;
 use crate::layout::{Layout, LayoutFile, WindowPlace};
 use crate::linked::Told;
@@ -114,6 +115,7 @@ pub struct EditorApp {
     pub(crate) browser: Browser,
     pub(crate) material: MaterialPanel,
     pub(crate) carried: Carried,
+    pub(crate) graph: GraphPanel,
     pub(crate) selection: Selection,
     pub(crate) tools: Tools,
     memory: Memory,
@@ -166,9 +168,13 @@ pub(crate) fn finished(
     details: &mut Details,
     material: &mut MaterialPanel,
     carried: &mut Carried,
+    graph: &mut GraphPanel,
     project: &mut OpenProject,
 ) -> bool {
-    details.finish(project) && material.finish(project) && carried.finish(project)
+    details.finish(project)
+        && material.finish(project)
+        && carried.finish(project)
+        && graph.finish(project)
 }
 
 impl EditorApp {
@@ -189,6 +195,7 @@ impl EditorApp {
             browser: Browser::default(),
             material: MaterialPanel::default(),
             carried: Carried::default(),
+            graph: GraphPanel::default(),
             selection: Selection::default(),
             tools: Tools::default(),
             terminals: Terminals::default(),
@@ -389,6 +396,7 @@ impl EditorApp {
         self.browser.forget_project();
         self.material.forget_project();
         self.carried = Carried::default();
+        self.graph.forget();
         self.view.forget_project();
         self.forget_level();
         let root = self.project.as_ref().map(|it| it.folder().root());
@@ -485,6 +493,7 @@ impl EditorApp {
             &mut self.details,
             &mut self.material,
             &mut self.carried,
+            &mut self.graph,
             project,
         );
         if !is_finished {
@@ -601,6 +610,14 @@ impl EditorApp {
             self.stop(end);
         }
         context.request_repaint();
+    }
+
+    pub fn graph(&self) -> &GraphPanel {
+        &self.graph
+    }
+
+    pub fn graph_mut(&mut self) -> &mut GraphPanel {
+        &mut self.graph
     }
 
     pub fn material(&self) -> &MaterialPanel {
@@ -770,6 +787,8 @@ impl EditorApp {
         if let Some(play) = &mut self.play {
             play.begin_frame();
         }
+        let run = self.play.as_mut().and_then(Play::boxes_run);
+        self.graph.take_run(run, ui.ctx().input(|input| input.time));
         self.follow_in_the_game();
         let mut panels = Panels {
             view: &mut self.view,
@@ -778,6 +797,7 @@ impl EditorApp {
             browser: &mut self.browser,
             material: &mut self.material,
             carried: &mut self.carried,
+            graph: &mut self.graph,
             selection: &mut self.selection,
             tools: &self.tools,
             terminals: &mut self.terminals,
@@ -920,6 +940,12 @@ impl EditorApp {
         if std::mem::take(&mut self.details.bakes) {
             self.act(context, Act::BakeLight);
         }
+        if let Some(name) = self.details.opens_graph.take() {
+            self.graph.show_function(None, &name);
+            self.open(Panel::Graph);
+            self.bring_forward(Panel::Graph);
+            context.request_repaint();
+        }
         if std::mem::take(&mut self.details.opens_script) {
             self.open(Panel::Script);
             self.bring_forward(Panel::Script);
@@ -931,11 +957,20 @@ impl EditorApp {
         let before = (project.revision(), project.previews());
         self.details.pick(context, project, &mut self.selection);
         self.details.end(context, project);
+        if let Some(drawing) = self.details.draws.take() {
+            match crate::when::draw(project, drawing) {
+                Ok(name) => self.details.opens_graph = Some(name),
+                Err(reason) => self.details.refuse(reason),
+            }
+            context.request_repaint();
+        }
+        self.graph.settle(context, project);
         if project.revision() != before.0 {
             let step = project.project().done().next_back();
             self.said = step.map(|step| Said::Done(step.name().to_string()));
         }
-        if let Some(target) = self.details.goes_to.take() {
+        let wanted = self.details.goes_to.take();
+        if let Some(target) = wanted.or_else(|| self.graph.goes_to.take()) {
             self.selection = Selection::only(Some(target));
             context.request_repaint();
         }
@@ -1045,6 +1080,7 @@ impl EditorApp {
         let in_browser = self.browser.has_keyboard();
         let is_picking = self.details.picking.is_some();
         let in_script = self.details.script.has_keyboard(context);
+        let in_graph = self.is_open(Panel::Graph) && self.graph.has_keyboard();
         let escape_is_free = self.escape_is_free(context) && self.menu.is_none();
         let alone = context.input(|input| input.modifiers.is_none());
         let may_stop = plays_here && escape_is_free && alone && !writing;
@@ -1053,6 +1089,7 @@ impl EditorApp {
                 && (act != Act::Stop || may_stop)
                 && (!writing || act.works_while_writing() || (in_script && act.is_of_history()))
                 && (!in_browser || act.works_in_the_browser())
+                && (!in_graph || act.works_in_the_browser())
                 && (act != Act::SelectNothing || (escape_is_free && !plays_here))
         })
     }
@@ -1090,6 +1127,7 @@ impl EditorApp {
                     &mut self.details,
                     &mut self.material,
                     &mut self.carried,
+                    &mut self.graph,
                     project,
                 );
                 !is_finished || project.has_unsaved_changes()
@@ -1190,6 +1228,7 @@ impl EditorApp {
                     &mut self.details,
                     &mut self.material,
                     &mut self.carried,
+                    &mut self.graph,
                     project,
                 );
                 unsaved = !is_finished || project.has_unsaved_changes();
@@ -1471,6 +1510,7 @@ impl EditorApp {
         }
         let refused = self.details.refused();
         let refused = refused.or_else(|| self.material.refused());
+        let refused = refused.or_else(|| self.graph.refused());
         if let Some(reason) = refused.or_else(|| self.carried.refused()) {
             return Some(RichText::new(format!("Not changed: {reason}")).color(warn));
         }

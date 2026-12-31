@@ -154,6 +154,7 @@ impl EditorApp {
                 &mut self.details,
                 &mut self.material,
                 &mut self.carried,
+                &mut self.graph,
                 project,
             );
         }

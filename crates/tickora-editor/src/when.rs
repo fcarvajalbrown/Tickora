@@ -6,15 +6,18 @@ use egui::{
     TextEdit, TextStyle, Ui, UiBuilder, vec2,
 };
 use tickora_core::path::AssetPath;
+use tickora_core::rng::Rng;
+use tickora_project::graph::GraphFile;
 use tickora_project::{
-    Hundredths, Items, Kind, Level, Object, ObjectId, Type, Unit, Value, Warning, Word, a,
-    items_of, missing_item,
+    Author, Command, Edit, Hundredths, Items, Kind, Level, Object, ObjectId, Type, Unit, Value,
+    Warning, Word, a, graph_of, items_of, missing_item, script_of,
 };
-use tickora_script::rows::{Fact, Row, Test, Whom};
+use tickora_script::rows::{Fact, Row, Script, Test, Whom};
 use tickora_script::wiring::{self, Change, Happening, Owner, Steps, Wiring};
 
 use crate::details::{Details, call, words};
 use crate::fields::{Entry, Slot, Spot, Target, shown_name, target_name, title};
+use crate::graph_edits::{self, Act};
 use crate::icons;
 use crate::look;
 use crate::open::OpenProject;
@@ -25,7 +28,7 @@ pub(crate) const REACHED: &str = "Changed By";
 pub(crate) const TALLEST_LIST: f32 = 320.0;
 pub(crate) const MANY: usize = 12;
 const FIRST_WAIT: Hundredths = Hundredths::whole(1);
-const LONGEST_WAIT: Hundredths = Hundredths::whole(3_600);
+pub(crate) const LONGEST_WAIT: Hundredths = Hundredths::whole(3_600);
 const FIRST_WORDS: &str = "...";
 const OBJECT_SHARE: f32 = 0.55;
 const SHARE_OF_ONLY_IF: f32 = 0.2;
@@ -67,6 +70,7 @@ pub(crate) struct Wired {
     endings: Vec<Word>,
     earlier: Vec<Earlier>,
     remembered: BTreeSet<String>,
+    drawn: BTreeSet<String>,
     items: Items,
 }
 
@@ -335,6 +339,7 @@ impl Wired {
             own_facts: kind_of(project, chosen).map(facts).unwrap_or_default(),
             earlier: earlier(&wiring, level),
             remembered: wiring.remembered(),
+            drawn: drawn(project),
             items,
             endings: project.project().kinds().world().actions().to_vec(),
         })
@@ -499,7 +504,22 @@ fn entry(spot: Spot, row: &Row, label: String) -> Option<Entry> {
     })
 }
 
-fn searched<'a>(ui: &mut Ui, things: &'a [Thing]) -> Vec<&'a Thing> {
+pub(crate) trait Listable {
+    fn label(&self) -> &str;
+    fn kind(&self) -> &str;
+}
+
+impl Listable for Thing {
+    fn label(&self) -> &str {
+        &self.label
+    }
+
+    fn kind(&self) -> &str {
+        &self.kind
+    }
+}
+
+pub(crate) fn searched<'a, T: Listable>(ui: &mut Ui, things: &'a [T]) -> Vec<&'a T> {
     if things.len() <= MANY {
         return things.iter().collect();
     }
@@ -513,9 +533,9 @@ fn searched<'a>(ui: &mut Ui, things: &'a [Thing]) -> Vec<&'a Thing> {
     call(ui, &field, "Search the objects");
     ui.data_mut(|data| data.insert_temp(id, wanted.clone()));
     let wanted = wanted.trim().to_lowercase();
-    let fits = |thing: &&Thing| {
-        thing.label.to_lowercase().contains(&wanted)
-            || title(&thing.kind).to_lowercase().contains(&wanted)
+    let fits = |thing: &&T| {
+        thing.label().to_lowercase().contains(&wanted)
+            || title(thing.kind()).to_lowercase().contains(&wanted)
     };
     things.iter().filter(fits).collect()
 }
@@ -760,6 +780,22 @@ impl Details {
             });
         }
         let run = &happening.run;
+        if wired.drawn.contains(run) {
+            indented(ui, |ui| {
+                ui.label(format!("{run} is drawn as a graph"));
+                let about = "See and change its boxes and wires in the Graph panel";
+                if ui
+                    .small_button("Open the Graph")
+                    .on_hover_text(about)
+                    .clicked()
+                {
+                    self.opens_graph = Some(run.clone());
+                }
+            });
+            self.choose_others(ui, chosen, wired, place, run);
+            ui.add_space(sizes.between_high);
+            return;
+        }
         match &happening.steps {
             Steps::Rows(rows) => {
                 if rows.is_empty() {
@@ -794,6 +830,9 @@ impl Details {
                         self.what_to_ask(ui, &steps, place);
                     });
                     button.on_hover_text(about);
+                    if rows.is_empty() {
+                        self.offer_a_graph(ui, chosen, place, run);
+                    }
                 });
             }
             Steps::Text { file, line } => {
@@ -1406,4 +1445,85 @@ fn scrolled(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
     ScrollArea::vertical()
         .max_height(TALLEST_LIST)
         .show(ui, add);
+}
+
+pub(crate) struct Drawing {
+    owner: Target,
+    place: usize,
+    name: String,
+}
+
+fn drawn(project: &OpenProject) -> BTreeSet<String> {
+    let text = graph_of(project.file()).and_then(|file| project.project().script(&file));
+    let graph = text.and_then(|text| GraphFile::read(text).ok());
+    graph.map_or_else(BTreeSet::new, |(graph, _)| {
+        graph.functions.keys().cloned().collect()
+    })
+}
+
+pub(crate) fn draw(project: &mut OpenProject, drawing: Drawing) -> Result<String, String> {
+    let level = project.level().ok_or("no level is open")?;
+    let whose = whose(level, &drawing.owner);
+    let me = owner(&drawing.owner);
+    let file = project.file().clone();
+    let graph_file = graph_of(&file).ok_or("no level is open")?;
+    let script_file = script_of(&file).ok_or("no level is open")?;
+    let wiring = Wiring::of(project.project(), &file).ok_or("no level is open")?;
+    let happenings = wiring.happenings(&me);
+    let happening = happenings
+        .into_iter()
+        .find(|it| it.place == Some(drawing.place))
+        .ok_or("This event is no longer there")?;
+    let name = drawing.name;
+    let mut commands = if name == happening.run {
+        let text = project.project().script(&script_file).unwrap_or_default();
+        let mut script =
+            Script::read(script_file.as_str(), text).map_err(|mistake| mistake.to_string())?;
+        script.remove(&name).map_err(|it| it.to_string())?;
+        let edit = Edit::Script(Some(script.into_text()));
+        vec![Command::new(&script_file, edit)]
+    } else {
+        let run = name.clone();
+        let place = drawing.place;
+        wiring.commands(&me, Change::Run { place, run })?
+    };
+    let graph = match project.project().script(&graph_file) {
+        Some(text) => GraphFile::read(text)?.0,
+        None => GraphFile::default(),
+    };
+    let new = Act::NewFunction(name.clone());
+    let (graph, _) = graph_edits::apply(&graph, "", &new, &mut Rng::from_seed(0))?;
+    commands.push(Command::new(&graph_file, Edit::Script(Some(graph.write()))));
+    let step = format!("Draw {} of {whose} as a Graph", title(&happening.when));
+    project
+        .run(Author::Person, &step, commands)
+        .map_err(|refusal| refusal.to_string())?;
+    Ok(name)
+}
+
+impl Details {
+    fn offer_a_graph(&mut self, ui: &mut Ui, chosen: &Target, place: usize, run: &str) {
+        let about = "Draw what is done with boxes and wires, in place of a list of steps";
+        let (button, _) = menu("New function").ui(ui, |ui| {
+            let field = TextEdit::singleline(&mut self.graph_name)
+                .hint_text(run.to_string())
+                .desired_width(look::of(ui.ctx()).sizes.field * 8.0);
+            let field = ui.add(field);
+            call(ui, &field, "Name of the function");
+            if ui.button("Graph").clicked() {
+                let typed = std::mem::take(&mut self.graph_name);
+                let name = match typed.trim() {
+                    "" => run.to_string(),
+                    typed => typed.to_string(),
+                };
+                self.draws = Some(Drawing {
+                    owner: chosen.clone(),
+                    place,
+                    name,
+                });
+                ui.close();
+            }
+        });
+        button.on_hover_text(about);
+    }
 }
