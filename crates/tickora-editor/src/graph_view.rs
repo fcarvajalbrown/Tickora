@@ -141,9 +141,7 @@ pub(crate) fn size_of(step: Option<&Step>) -> Vec2 {
 
 pub(crate) fn style(look: &Look) -> SnarlStyle {
     let colors = &look.colors;
-    let head = Frame::NONE
-        .inner_margin(INSIDE)
-        .corner_radius(look.round());
+    let head = Frame::NONE.inner_margin(INSIDE).corner_radius(look.round());
     let mut style = SnarlStyle::new();
     style.node_layout = Some(NodeLayout::coil().with_min_pin_row_height(LINE));
     style.node_frame = Some(
@@ -240,15 +238,18 @@ impl Drawing {
     }
 
     pub fn rewired(&self, function: &Function) -> BTreeMap<String, Option<String>> {
-        let is_drawn =
-            |from: &str, to: &str| self.exit(from).is_some() && self.entry(to).is_some();
+        let is_drawn = |from: &str, to: &str| self.exit(from).is_some() && self.entry(to).is_some();
         let now: BTreeMap<String, String> = self
             .snarl
             .wires()
             .map(|(from, to)| (self.key(from), self.id(to.node).to_string()))
             .collect();
         let mut changes = BTreeMap::new();
-        for (from, to) in function.wires.iter().filter(|(from, to)| is_drawn(from, to)) {
+        for (from, to) in function
+            .wires
+            .iter()
+            .filter(|(from, to)| is_drawn(from, to))
+        {
             if !now.contains_key(from) {
                 changes.insert(from.clone(), None);
             } else if now.get(from) != Some(to) {
@@ -454,13 +455,7 @@ impl SnarlViewer<Shown> for Viewer<'_> {
         }
     }
 
-    fn final_node_rect(
-        &mut self,
-        node: NodeId,
-        rect: Rect,
-        ui: &mut Ui,
-        snarl: &mut Snarl<Shown>,
-    ) {
+    fn final_node_rect(&mut self, node: NodeId, rect: Rect, ui: &mut Ui, snarl: &mut Snarl<Shown>) {
         self.rects.push((node, rect));
         let shown = &snarl[node];
         let Some(font) = self.letters(SMALL_SIZE) else {

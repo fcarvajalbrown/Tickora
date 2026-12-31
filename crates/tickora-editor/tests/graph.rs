@@ -470,7 +470,10 @@ fn a_box_is_told_another_object_and_another_action_from_lists() {
     desk.click_at(desk.head("Wait"), Modifiers::NONE);
     desk.undo();
     desk.undo();
-    assert_eq!(desk.text().unwrap(), GraphFile::read(SAMPLE).unwrap().0.write());
+    assert_eq!(
+        desk.text().unwrap(),
+        GraphFile::read(SAMPLE).unwrap().0.write()
+    );
 }
 
 #[test]
@@ -480,7 +483,11 @@ fn a_cancel_box_is_told_whose_waits_stop() {
         "noise": {"boxes": {"wait-h6xs": {"wait": 1.5}}, "wires": {"start": "wait-h6xs"}}}}"#;
     let mut desk = Desk::with_the_panel("cancel", Some(graph));
     assert_eq!(desk.panel().shown(), Some("calm"));
-    let step = |desk: &Desk| desk.graph().functions["calm"].boxes["cancel-a2b3"].step.clone();
+    let step = |desk: &Desk| {
+        desk.graph().functions["calm"].boxes["cancel-a2b3"]
+            .step
+            .clone()
+    };
     let label = "Cancel the Waits of a Function: waits of";
     desk.choose(label, "all objects");
     assert_eq!(step(&desk), Step::CancelAll("noise".to_string()));
@@ -524,9 +531,9 @@ fn a_wire_is_moved_to_another_box_with_ctrl_held() {
     let mut desk = Desk::with_the_panel("rewire", Some(SAMPLE));
     let from = desk.rect(&format!("Entry of {WHISPER}")).center();
     let to = desk.rect(&format!("Entry of {DOOR_SHUT}")).center();
-    desk.window.input_mut().modifiers = Modifiers::COMMAND;
+    desk.window.event(Event::ModifiersChanged(Modifiers::COMMAND));
     desk.drag(from, to);
-    desk.window.input_mut().modifiers = Modifiers::NONE;
+    desk.window.event(Event::ModifiersChanged(Modifiers::NONE));
     desk.window.run_steps(4);
     let moved = ("ask-w3np.no".to_string(), "do-m2pq".to_string());
     assert!(desk.wires().contains(&moved), "{:?}", desk.wires());
@@ -651,7 +658,12 @@ fn boxes_are_copied_pasted_and_doubled_and_a_field_keeps_its_keys() {
     assert_eq!(graph.functions[SCARE].boxes.len(), 5);
     desk.fill("Wait: seconds", "soon");
     desk.key(Modifiers::NONE, Key::Enter);
-    assert!(desk.panel().refused().unwrap().contains("should be a number"));
+    assert!(
+        desk.panel()
+            .refused()
+            .unwrap()
+            .contains("should be a number")
+    );
     assert_eq!(desk.steps(), ["Change a Box of door_scare"]);
     desk.click_at(desk.head("Wait"), Modifiers::NONE);
     desk.key(Modifiers::NONE, Key::Home);

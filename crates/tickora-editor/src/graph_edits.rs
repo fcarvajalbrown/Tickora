@@ -208,9 +208,10 @@ pub fn shown(step: &Step, slot: Slot) -> String {
         (Step::Ask { reading, .. }, Slot::Asks) => reading.clone(),
         (Step::Cancel(_), Slot::Of) => OF_ME.to_string(),
         (Step::CancelAll(_), Slot::Of) => OF_ALL.to_string(),
-        (Step::Run(function) | Step::Cancel(function) | Step::CancelAll(function), Slot::Function) => {
-            function.clone()
-        }
+        (
+            Step::Run(function) | Step::Cancel(function) | Step::CancelAll(function),
+            Slot::Function,
+        ) => function.clone(),
         (
             Step::Check { name, .. } | Step::Set { name, .. } | Step::Add { name, .. },
             Slot::Name,
@@ -267,7 +268,10 @@ pub fn put(step: &Step, slot: Slot, text: &str) -> Result<Step, String> {
                 _ => Err(format!("{text:?} does not say whose waits stop")),
             };
         }
-        (Step::Run(function) | Step::Cancel(function) | Step::CancelAll(function), Slot::Function) => {
+        (
+            Step::Run(function) | Step::Cancel(function) | Step::CancelAll(function),
+            Slot::Function,
+        ) => {
             if !is_a_name(text.trim()) {
                 return Err(format!(
                     "{text:?} is no name of a function: letters, digits and _"

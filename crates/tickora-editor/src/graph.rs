@@ -116,7 +116,6 @@ pub struct GraphPanel {
     wrong: Option<(u64, AssetPath, Vec<Wrong>)>,
     drawing: Drawing,
     drawn: Option<Stamp>,
-    places: Places,
     cast: Cast,
     pub(crate) goes_to: Option<Target>,
     lit: Vec<(String, String, f64)>,
@@ -185,14 +184,8 @@ pub(crate) fn write_box(
     change(project, file, &spot.function, &act).map(drop)
 }
 
-fn boxes_of(
-    project: &OpenProject,
-    sheet: &Sheet,
-    told: impl Fn(&str) -> String,
-) -> Vec<Shown> {
-    let level = project
-        .level()
-        .filter(|_| !is_shared(sheet.path.as_str()));
+fn boxes_of(project: &OpenProject, sheet: &Sheet, told: impl Fn(&str) -> String) -> Vec<Shown> {
+    let level = project.level().filter(|_| !is_shared(sheet.path.as_str()));
     let reached = graph_edits::reached(sheet.function);
     let start = std::iter::once((START, None));
     let boxes = sheet.function.boxes.iter();
@@ -328,7 +321,11 @@ impl GraphPanel {
 
     fn files(&mut self, project: &OpenProject, own: &AssetPath) -> Names {
         let at = project.revision();
-        if !self.names.as_ref().is_some_and(|(known, of, _)| *known == at && of == own) {
+        if !self
+            .names
+            .as_ref()
+            .is_some_and(|(known, of, _)| *known == at && of == own)
+        {
             let graphs = project.project().graphs();
             let mut files: Names = graphs
                 .filter(|(file, _)| *file == own || is_shared(file.as_str()))
@@ -371,7 +368,9 @@ impl GraphPanel {
     }
 
     fn told(&self, name: &str, id: &str) -> Vec<&str> {
-        let here = self.wrong().filter(|it| it.function.as_deref() == Some(name));
+        let here = self
+            .wrong()
+            .filter(|it| it.function.as_deref() == Some(name));
         here.filter(|it| it.id.as_deref() == Some(id))
             .map(|it| it.reason.as_str())
             .collect()
@@ -492,7 +491,11 @@ impl GraphPanel {
                         let is_shown = file == path && self.function.as_ref() == Some(name);
                         let is_wrong = file == path && self.is_wrong(name);
                         let words = egui::RichText::new(name);
-                        let words = if is_wrong { words.color(warning) } else { words };
+                        let words = if is_wrong {
+                            words.color(warning)
+                        } else {
+                            words
+                        };
                         if ui.selectable_label(is_shown, words).clicked() && !is_shown {
                             self.show_function(Some(file.clone()), name);
                         }
@@ -562,7 +565,8 @@ impl GraphPanel {
         if self.drawn.as_ref() == Some(&stamp) {
             return;
         }
-        let is_the_same = |drawn: &Stamp| (&drawn.file, &drawn.function) == (&stamp.file, &stamp.function);
+        let is_the_same =
+            |drawn: &Stamp| (&drawn.file, &drawn.function) == (&stamp.file, &stamp.function);
         if !self.drawn.as_ref().is_some_and(is_the_same) {
             self.drawing = Drawing::default();
             (self.moving, self.marquee, self.carry) = (None, None, None);
@@ -571,9 +575,7 @@ impl GraphPanel {
         self.drawing.take(boxes, sheet.function);
         let known = |id: &String| id == START || sheet.function.boxes.contains_key(id);
         self.chosen.retain(known);
-        let level = project
-            .level()
-            .filter(|_| !is_shared(sheet.path.as_str()));
+        let level = project.level().filter(|_| !is_shared(sheet.path.as_str()));
         self.cast = Cast {
             actors: graph_menu::actors(project.project().kinds(), level),
             functions: functions.to_vec(),
@@ -605,12 +607,8 @@ impl GraphPanel {
             places: &places,
         };
         self.follow(project, &sheet, functions);
-        let (pressed, at) = ui.input(|input| {
-            (
-                input.pointer.any_pressed(),
-                input.pointer.interact_pos(),
-            )
-        });
+        let (pressed, at) =
+            ui.input(|input| (input.pointer.any_pressed(), input.pointer.interact_pos()));
         if let (true, Some(at)) = (pressed, at) {
             self.has_keys = is_over(ui, ground, at);
         }
@@ -627,7 +625,11 @@ impl GraphPanel {
         let chosen = &self.chosen;
         self.drawing.place(|id| {
             let place = places.get(id).copied().unwrap_or_default();
-            if chosen.contains(id) { place + by } else { place }
+            if chosen.contains(id) {
+                place + by
+            } else {
+                place
+            }
         });
         let look = look::of(ui.ctx());
         let ids = || function.boxes.keys();
@@ -716,7 +718,11 @@ impl GraphPanel {
         };
         for (node, rect) in rects {
             if let Some(shown) = snarl.get_node(*node) {
-                tell(*rect, ("box", shown.id.as_str()), format!("Box {}", shown.title));
+                tell(
+                    *rect,
+                    ("box", shown.id.as_str()),
+                    format!("Box {}", shown.title),
+                );
             }
         }
         for (end, rect) in spots {
@@ -729,7 +735,11 @@ impl GraphPanel {
             };
             let title = &shown.title;
             match exit {
-                None => tell(*rect, ("entry", shown.id.as_str()), format!("Entry of {title}")),
+                None => tell(
+                    *rect,
+                    ("entry", shown.id.as_str()),
+                    format!("Entry of {title}"),
+                ),
                 Some(key) => {
                     let label = match key.split_once('.') {
                         Some((_, exit)) => format!("Exit {exit} of {title}"),
@@ -783,9 +793,7 @@ impl GraphPanel {
                 }
                 self.moving = Some(Vec2::ZERO);
             }
-            if around.dragged_by(PointerButton::Primary)
-                && self.moving.is_some()
-            {
+            if around.dragged_by(PointerButton::Primary) && self.moving.is_some() {
                 self.moving = around.total_drag_delta();
             }
             if around.dragged_by(PointerButton::Secondary)
@@ -820,12 +828,8 @@ impl GraphPanel {
         let shifted = graph_view::drag_with_shift(ui.ctx(), graph);
         let both = [Some(back), shifted.as_ref()];
         let both = || both.iter().copied().flatten();
-        let (pointer, origin) = ui.input(|input| {
-            (
-                input.pointer.interact_pos(),
-                input.pointer.press_origin(),
-            )
-        });
+        let (pointer, origin) =
+            ui.input(|input| (input.pointer.interact_pos(), input.pointer.press_origin()));
         if both().any(|it| it.drag_started_by(PointerButton::Primary))
             && let Some(at) = origin.or(pointer)
         {
@@ -916,8 +920,7 @@ impl GraphPanel {
                 pointer.button_pressed(primary),
                 pointer.any_released(),
                 pointer.any_down(),
-                pointer.button_down(PointerButton::Secondary)
-                    || input.key_pressed(Key::Escape),
+                pointer.button_down(PointerButton::Secondary) || input.key_pressed(Key::Escape),
                 pointer.interact_pos(),
                 pointer.press_origin(),
                 input.modifiers.command,
@@ -1145,9 +1148,7 @@ impl GraphPanel {
         } else if pastes {
             match self.copied.clone() {
                 Some(text) => self.ask(sheet.path, sheet.name, Act::Paste { text, at }),
-                None => ui
-                    .ctx()
-                    .send_viewport_cmd(ViewportCommand::RequestPaste),
+                None => ui.ctx().send_viewport_cmd(ViewportCommand::RequestPaste),
             }
         } else if closes {
             self.drawn = None;
