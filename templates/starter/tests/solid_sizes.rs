@@ -84,19 +84,14 @@ impl Room {
 fn a_solid_thing_of_a_wrong_size_is_refused_when_its_level_is_read() {
     let room = Room::copied("wrong-sizes");
     for (kind, shape, shortest, _) in SOLID {
-        let longest = if kind == "loose_thing" {
-            200_000.0
-        } else {
-            LONGEST
-        };
-        for wrong in [shortest - 0.01, longest + 0.01, 0.01, 10_000_000.0] {
+        for wrong in [shortest - 0.01, LONGEST + 0.01, 0.01, 10_000_000.0] {
             for axis in 0..3 {
                 let mut size = [50.0; 3];
                 size[axis] = wrong;
                 let (file, id, opened) = room.opened_with((kind, shape), size);
                 let found = (wrong * 100.0).round() / 100.0;
                 let wanted = format!(
-                    "{file}: {id}: \"size\" should be from {shortest} to {longest}, found {found}"
+                    "{file}: {id}: \"size\" should be from {shortest} to {LONGEST}, found {found}"
                 );
                 let said = opened.err().unwrap_or_default();
                 assert!(
