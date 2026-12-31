@@ -89,7 +89,6 @@ impl Objects {
         let Some(person) = self.points_mut().person else {
             return Vec::new();
         };
-        self.points_mut().look_at_the_doors(&plan, world);
         let mut coming = Vec::new();
         for (row, creature) in named(&plan) {
             let state = row
@@ -109,6 +108,7 @@ impl Objects {
                 _ => continue,
             };
             let points = self.points_mut();
+            points.look_at_the_doors(&plan, world, &row.id);
             let Some(region) = points.region(&row.id) else {
                 continue;
             };
@@ -152,7 +152,7 @@ impl Objects {
             return;
         };
         let points = self.points_mut();
-        points.look_at_the_doors(&plan, world);
+        points.look_at_the_doors(&plan, world, &row.id);
         let Some((person, region)) = points.person.zip(points.region(&row.id)) else {
             return;
         };
@@ -206,7 +206,6 @@ impl Objects {
         still_hunts: &BTreeSet<String>,
     ) {
         let plan = self.plan();
-        self.points_mut().look_at_the_doors(&plan, world);
         let Some(person) = self.points_mut().person else {
             return;
         };
@@ -218,7 +217,8 @@ impl Objects {
                 continue;
             }
             let goes_on = still_hunts.contains(&creature.comes_along);
-            let points = std::mem::take(self.points_mut());
+            let mut points = std::mem::take(self.points_mut());
+            points.look_at_the_doors(&plan, world, &row.id);
             let region = points.region(&row.id);
             let near = state(world, row)
                 .filter(|state| !state.asleep)

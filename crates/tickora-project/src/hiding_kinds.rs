@@ -1,7 +1,7 @@
 use crate::engine_kinds::{
     amount, between, box_of, box_size, loudness, nothing, percent, sound_or_none, word, working,
 };
-use crate::kind::{Answers, Kind, Type, Unit, Value};
+use crate::kind::{Answers, Kind, Type, Unit};
 use crate::number::Hundredths;
 
 pub const HIDING_SPOT: &str = "hiding_spot";
