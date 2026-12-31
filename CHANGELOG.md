@@ -208,6 +208,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 ### Fixed
 
 - `cancel` in a script or a *cancel* box of a graph stops only the waits that the same object started; it stopped those of every object with that function. A game that relies on that writes `cancel_all`, or `"of": "all"` in the box.
+- A game goes on when the graphics driver restarts: it waits without a picture, makes the graphics again and shows the pause menu in the same tick. After 30 seconds without success, or when the card is lost again and again, it keeps the progress and closes as before. The editor closes with a message, and the next start offers what was not saved (`docs/design/saving.md`).
 - The picture an agent takes of a level (`tickora_level_picture`) shows the leaves of doors and the models of lamps, keys, notes and other placed things, as the editor does.
 - A new level that was saved and then undone no longer stops every later save of the project. Its file goes with the next save, and Redo brings it back. When it has to stay, the message says why and what to do. The same holds after a level was brought back from a backup, and when an agreed deletion is undone, saved and done again.
 - *Save Level As* in the editor copies the graph of the level too. The copy named functions that it did not have.

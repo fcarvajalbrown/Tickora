@@ -49,7 +49,18 @@ The checkpoints passed are part of the state and of its hash once there is one. 
 
 ## When the graphics stop
 
-The game window asks the game to keep the player's progress (`Game::keep_progress`) before it closes. The starter saves only where the player could have pressed Save: `saving` is `menu`, the player is playing, and it is not the title screen. It writes `hand.tksave` and moves the older one to `hand_before.tksave`, which no menu shows. Otherwise it writes nothing and says that the earlier saves are kept. The window does not make the graphics again.
+A graphics driver that restarts takes everything the game had on the card with it. The window then makes the graphics again and the game goes on in the same tick, with the same state.
+
+1. **The loss is heard.** The card reports it to `GraphicsDevice::loss`. A picture that fails or waits too long asks once more with `find_loss`. A card out of memory and a fault of our own do not count: those end the game as before, with their reason.
+2. **The game waits in the dark.** `Running::lose_the_picture` does what a lost focus does: the game pauses, buttons are let go, the mouse is free, the sound stops. No tick runs, no press is heard, and the time away is not game time.
+3. **The graphics are made again.** The first try comes after a quarter of a second, the next ones after longer waits, up to 4 seconds. A game that ran on a real card waits for a real card and does not go on with slow software drawing. Meshes, textures and baked light are sent again from ordinary memory.
+4. **The player finds the pause menu.** Nothing moves until he goes on himself. `log.txt` has one line for the loss and one for the return, each with its tick.
+
+After 30 seconds without success, or at the fourth loss within a minute, the window gives up. The waits and the limits are in `comeback.rs`, which knows no card and is tested alone.
+
+When it gives up, the window asks the game to keep the player's progress (`Game::keep_progress`) before it closes. The starter saves only where the player could have pressed Save: `saving` is `menu`, the player is playing, and it is not the title screen. It writes `hand.tksave` and moves the older one to `hand_before.tksave`, which no menu shows. Otherwise it writes nothing and says that the earlier saves are kept.
+
+The editor cannot do this: its window belongs to eframe, which has no way to change the card. It keeps the unsaved work as a backup, says why, and closes. The next start offers the work. A game played in its own window from the editor returns by itself.
 
 ## For an agent
 
