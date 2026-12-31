@@ -13,6 +13,8 @@ pub struct Levels {
     pub music: u32,
     pub effects: u32,
     pub voices: u32,
+    #[serde(skip)]
+    pub headphones: bool,
 }
 
 impl Levels {
@@ -20,6 +22,7 @@ impl Levels {
         music: LEVEL_STEPS,
         effects: LEVEL_STEPS,
         voices: LEVEL_STEPS,
+        headphones: false,
     };
 }
 

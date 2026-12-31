@@ -74,6 +74,7 @@ pub enum Field {
     MusicVolume,
     EffectsVolume,
     VoiceVolume,
+    Headphones,
 }
 
 impl Field {
@@ -96,6 +97,7 @@ impl Field {
         Field::MusicVolume,
         Field::EffectsVolume,
         Field::VoiceVolume,
+        Field::Headphones,
     ];
 
     pub fn is_slider(self) -> bool {
@@ -119,6 +121,7 @@ impl Field {
             Field::MusicVolume => "Music",
             Field::EffectsVolume => "Effects",
             Field::VoiceVolume => "Voices",
+            Field::Headphones => "Headphones",
             Field::Brightness => "Brightness",
             Field::ViewWidth => "Width of the view",
             Field::Fullscreen => "Fullscreen",
@@ -242,8 +245,10 @@ impl Stored for Settings {
             music,
             effects,
             voices,
+            headphones,
         } = self.levels;
         text += &format!("music={music}\neffects={effects}\nvoices={voices}\n");
+        text += &format!("headphones={headphones}\n");
         if let Some(width) = self.view_width {
             text += &format!("view_width={width}\n");
         }
@@ -259,6 +264,7 @@ impl Stored for Settings {
             "music" => within(value, 0, VOLUME_STEPS, &mut self.levels.music),
             "effects" => within(value, 0, VOLUME_STEPS, &mut self.levels.effects),
             "voices" => within(value, 0, VOLUME_STEPS, &mut self.levels.voices),
+            "headphones" => flag(value, &mut self.levels.headphones),
             "brightness" => within(value, BRIGHTNESS.0, BRIGHTNESS.1, &mut self.brightness),
             "fullscreen" => flag(value, &mut self.fullscreen),
             "vsync" => flag(value, &mut self.vsync),
@@ -462,6 +468,7 @@ impl Chosen {
             Field::MusicVolume => turn_steps(&mut kept.levels.music, direction),
             Field::EffectsVolume => turn_steps(&mut kept.levels.effects, direction),
             Field::VoiceVolume => turn_steps(&mut kept.levels.voices, direction),
+            Field::Headphones => kept.levels.headphones = !kept.levels.headphones,
             Field::Brightness => {
                 kept.brightness = (kept.brightness + direction).clamp(BRIGHTNESS.0, BRIGHTNESS.1);
             }
@@ -524,6 +531,7 @@ impl Chosen {
             Field::MusicVolume => now.levels.music.to_string(),
             Field::EffectsVolume => now.levels.effects.to_string(),
             Field::VoiceVolume => now.levels.voices.to_string(),
+            Field::Headphones => switch(now.levels.headphones),
             Field::Brightness => format!("{:+}", now.brightness).replace("+0", "0"),
             Field::ViewWidth => self.view_width().to_string(),
             Field::Fullscreen => switch(now.fullscreen),
@@ -747,9 +755,23 @@ mod tests {
             music: 9,
             effects: 8,
             voices: 7,
+            headphones: false,
         };
         assert_eq!(chosen.preferences().levels, wanted);
         assert_eq!(chosen.preferences().gain, 1.0);
+    }
+
+    #[test]
+    fn headphones_are_off_until_a_player_turns_them_on() {
+        let mut chosen = Chosen::open(&Options::default(), WIDTHS);
+        assert!(!chosen.preferences().levels.headphones);
+        assert_eq!(chosen.shown(Field::Headphones), "Off");
+        chosen.turn(Field::Headphones, 1);
+        assert!(chosen.preferences().levels.headphones);
+        assert_eq!(chosen.shown(Field::Headphones), "On");
+        assert!(chosen.kept.to_text().contains("headphones=true\n"));
+        assert!(!chosen.kept.read("headphones", "loud"));
+        assert!(chosen.kept.levels.headphones);
     }
 
     #[test]
