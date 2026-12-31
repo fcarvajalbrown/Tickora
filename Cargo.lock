@@ -1015,6 +1015,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "egui-scale"
+version = "0.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7e9d20d648f051542c9677bacdb721ceb591132cb822ac592e0ec4cca0f5699d"
+dependencies = [
+ "egui",
+]
+
+[[package]]
+name = "egui-snarl"
+version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "abe22b0cf35b94f5b60878fd6d2b99beea7d40f85a9f4fbfa7d061564801f965"
+dependencies = [
+ "ahash",
+ "egui",
+ "egui-scale",
+ "slab",
+ "smallvec",
+]
+
+[[package]]
 name = "egui-wgpu"
 version = "0.38.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4080,6 +4102,7 @@ dependencies = [
  "eframe",
  "egui",
  "egui-phosphor",
+ "egui-snarl",
  "egui-wgpu",
  "egui_dock",
  "egui_kittest",

@@ -70,6 +70,8 @@ ecolor 0.38.1|MIT OR Apache-2.0
 eframe 0.38.1|MIT OR Apache-2.0
 egui 0.38.1|MIT OR Apache-2.0
 egui-phosphor 0.15.0|MIT OR Apache-2.0
+egui-scale 0.8.0|MIT OR Apache-2.0
+egui-snarl 0.14.0|MIT OR Apache-2.0
 egui-wgpu 0.38.1|MIT OR Apache-2.0
 egui-winit 0.38.1|MIT OR Apache-2.0
 egui_dock 0.23.0|MIT
