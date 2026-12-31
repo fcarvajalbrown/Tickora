@@ -101,6 +101,11 @@ impl LoosePlan {
         }
     }
 
+    pub fn can_be_built(&self, scratch: &mut PhysicsWorld, entity: Entity) -> bool {
+        let built = scratch.spawn_body(entity, self.setup.clone(), Placement::default());
+        built.is_ok()
+    }
+
     pub fn pose_at_start(&self) -> Pose {
         Pose {
             place: self.place,

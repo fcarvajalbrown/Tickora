@@ -5,8 +5,10 @@ use serde::{Deserialize, Serialize};
 use tickora_core::ecs::{Component, EcsError, Entity, FieldValue, Fields, World};
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
+use tickora_core::limits::{SURE_LOOSE_SIDE_CM, THINNEST_LOOSE_PART_CM};
 use tickora_core::noise::Location;
 use tickora_core::save::SaveError;
+use tickora_physics::PhysicsWorld;
 use tickora_project::{ANIMATED_MESH, Hundredths, Kind, Line, Object, ObjectId, Type, Value};
 use tickora_script::{Kept, Thing};
 
@@ -338,6 +340,24 @@ impl Row {
     }
 }
 
+fn try_the_loose_things(rows: &[Row]) -> Result<(), String> {
+    let mut scratch = None;
+    for (index, row) in (0..).zip(rows) {
+        let Body::Loose(loose) = &row.body else {
+            continue;
+        };
+        let scratch = scratch.get_or_insert_with(PhysicsWorld::new);
+        if !loose.can_be_built(scratch, Entity::new(index, 0)) {
+            return Err(format!(
+                "{}: \"size\" makes a {} the physics cannot build, it is too large or too long and thin; sides from {THINNEST_LOOSE_PART_CM} to {SURE_LOOSE_SIDE_CM} cm always build",
+                row.id,
+                row.text("shape"),
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn join_the_wheels(rows: &mut [Row]) {
     let driven = rows.iter().filter_map(|row| match &row.body {
         Body::Crank(crank) if !crank.drives.is_empty() => {
@@ -381,6 +401,7 @@ impl Plan {
             rows.push(Row::new(object, kind, setup));
         }
         join_the_wheels(&mut rows);
+        try_the_loose_things(&rows)?;
         if rows.iter().any(|row| matches!(row.body, Body::Creature(_))) {
             world.register::<CreatureState>();
         }

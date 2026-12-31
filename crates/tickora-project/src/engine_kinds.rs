@@ -7,9 +7,7 @@ use crate::light_kind::light_box;
 use crate::machine_kinds::{ladder, ledge, lever, lift, wheel};
 use crate::number::Hundredths;
 use crate::text_file::MATERIAL_ENDING;
-use tickora_core::limits::{
-    LONGEST_ROUND_SIDE_CM, LONGEST_SOLID_SIDE_CM, THINNEST_LOOSE_PART_CM, THINNEST_LOOSE_WALL_CM,
-};
+use tickora_core::limits::{LONGEST_SOLID_SIDE_CM, THINNEST_LOOSE_PART_CM, THINNEST_LOOSE_WALL_CM};
 
 pub const MODELS: [&str; 2] = [".glb", ".gltf"];
 pub const SOUNDS: [&str; 5] = [".wav", ".ogg", ".oga", ".mp3", ".flac"];
@@ -619,7 +617,7 @@ fn loose_thing() -> Result<Kind, String> {
     )?
     .has(
         "size",
-        solid_size(in_hundredths(THINNEST_LOOSE_PART_CM), LONGEST_ROUND_SIDE_CM),
+        solid_size(in_hundredths(THINNEST_LOOSE_PART_CM), LONGEST_SOLID_SIDE_CM),
         Unit::Centimetres,
         box_of(30, 30, 30),
         "Full size of that outline: depth, width, height. A barrel and a ball stand in it",
