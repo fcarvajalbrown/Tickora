@@ -168,6 +168,7 @@ Settings and sessions are saved in `%LOCALAPPDATA%\El Chiflón del Diablo` on Wi
 - The coal mine has no saved games. It is a short demo.
 - The engine is meant to run on an NVIDIA GTX 1080, and asks the graphics card only for wgpu's downlevel default limits and the texture size it already supports. Nobody has tested it on that card yet.
 - It is not on crates.io, and until 1.0 anything can change in any release. [docs/compatibility.md](docs/compatibility.md) has a proposal for what would stay stable after that.
+- Open faults are listed in [docs/known-bugs.md](docs/known-bugs.md).
 
 ## Project layout
 
