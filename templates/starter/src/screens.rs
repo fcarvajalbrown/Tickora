@@ -20,6 +20,7 @@ pub const SETTINGS: &[Field] = &[
     Field::VSync,
     Field::FrameLimit,
     Field::Particles,
+    Field::Mirrors,
     Field::Sensitivity,
     Field::InvertY,
     Field::HoldToCrouch,

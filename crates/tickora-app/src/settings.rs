@@ -63,6 +63,7 @@ pub enum Field {
     VSync,
     FrameLimit,
     Particles,
+    Mirrors,
     Sensitivity,
     InvertY,
     HoldToCrouch,
@@ -77,7 +78,7 @@ pub enum Field {
 }
 
 impl Field {
-    pub const ALL: [Field; 18] = [
+    pub const ALL: [Field; 19] = [
         Field::Volume,
         Field::Brightness,
         Field::ViewWidth,
@@ -85,6 +86,7 @@ impl Field {
         Field::VSync,
         Field::FrameLimit,
         Field::Particles,
+        Field::Mirrors,
         Field::Sensitivity,
         Field::InvertY,
         Field::HoldToCrouch,
@@ -125,6 +127,7 @@ impl Field {
             Field::VSync => "VSync",
             Field::FrameLimit => "Frame limit",
             Field::Particles => "Particles",
+            Field::Mirrors => "Mirrors",
             Field::Sensitivity => "Mouse sensitivity",
             Field::InvertY => "Invert Y",
             Field::HoldToCrouch => "Hold to crouch",
@@ -187,6 +190,7 @@ pub struct Settings {
     pub vsync: bool,
     pub frame_limit: u32,
     pub particles: ParticleCount,
+    pub mirrors: bool,
     pub sensitivity: f64,
     pub invert_y: bool,
     pub hold_to_crouch: bool,
@@ -208,6 +212,7 @@ impl Default for Settings {
             vsync: true,
             frame_limit: 0,
             particles: ParticleCount::default(),
+            mirrors: true,
             sensitivity: 1.0,
             invert_y: false,
             hold_to_crouch: false,
@@ -223,13 +228,14 @@ impl Default for Settings {
 impl Stored for Settings {
     fn to_text(&self) -> String {
         let mut text = format!(
-            "volume={}\nbrightness={}\nfullscreen={}\nvsync={}\nframe_limit={}\nparticles={}\nsensitivity={}\ninvert_y={}\nhold_to_crouch={}\nhead_bob={}\ncolour_blind={}\nsubtitles={}\ntext_size={}\n",
+            "volume={}\nbrightness={}\nfullscreen={}\nvsync={}\nframe_limit={}\nparticles={}\nmirrors={}\nsensitivity={}\ninvert_y={}\nhold_to_crouch={}\nhead_bob={}\ncolour_blind={}\nsubtitles={}\ntext_size={}\n",
             self.volume,
             self.brightness,
             self.fullscreen,
             self.vsync,
             self.frame_limit,
             self.particles.name(),
+            self.mirrors,
             self.sensitivity,
             self.invert_y,
             self.hold_to_crouch,
@@ -268,6 +274,7 @@ impl Stored for Settings {
                 self.particles = known.unwrap_or(self.particles);
                 known.is_some()
             }
+            "mirrors" => flag(value, &mut self.mirrors),
             "sensitivity" => within(value, SENSITIVITY.0, SENSITIVITY.1, &mut self.sensitivity),
             "invert_y" => flag(value, &mut self.invert_y),
             "hold_to_crouch" => flag(value, &mut self.hold_to_crouch),
@@ -432,6 +439,7 @@ impl Chosen {
             gamma: gamma(self.kept.brightness),
             colour_blind: self.kept.colour_blind,
             particles: self.kept.particles,
+            mirrors: self.kept.mirrors,
             ..Display::default()
         }
     }
@@ -481,6 +489,7 @@ impl Chosen {
             Field::Particles => {
                 kept.particles = turned(&ParticleCount::ALL, kept.particles, direction);
             }
+            Field::Mirrors => kept.mirrors = !kept.mirrors,
             Field::Sensitivity => {
                 kept.sensitivity = next_sensitivity(now.sensitivity, direction);
                 self.sensitivity_of_the_start = None;
@@ -537,6 +546,7 @@ impl Chosen {
                 };
                 self.words.of(label).into_owned()
             }
+            Field::Mirrors => switch(now.mirrors),
             Field::Sensitivity => format!("{:.1}", now.sensitivity),
             Field::InvertY => switch(now.invert_y),
             Field::HoldToCrouch => switch(now.hold_to_crouch),
