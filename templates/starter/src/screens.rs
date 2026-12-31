@@ -19,6 +19,7 @@ pub const SETTINGS: &[Field] = &[
     Field::Fullscreen,
     Field::VSync,
     Field::FrameLimit,
+    Field::Particles,
     Field::Sensitivity,
     Field::InvertY,
     Field::HoldToCrouch,

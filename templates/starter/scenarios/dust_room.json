@@ -1,0 +1,16 @@
+{
+  "name": "walk through the dust under a lamp, past a torn cable and a leaking pipe",
+  "host": "starter-game",
+  "seed": 1,
+  "start": "dust_room",
+  "inputs": [
+    {"at": 10, "inputs": [{"type": "move", "forward": 1, "right": 0}]},
+    {"at": 590, "inputs": [{"type": "move", "forward": 0, "right": 0}]},
+    {"at": 600, "inputs": [{"type": "use"}]}
+  ],
+  "run_to": 610,
+  "expect": [
+    {"at": 590, "entity": {"index": 0, "generation": 0}, "field": "character.on_ground", "value": {"eq": true}},
+    {"at": 610, "entity": {"index": 0, "generation": 0}, "field": "player.outcome", "value": {"eq": "escaped"}}
+  ]
+}

@@ -25,7 +25,7 @@ The menu's "Controls" page changes every key and button, except Esc and the cont
 
 You save at the lantern on the barrels of the first room, and the game saves by itself the first time you come to the key and the oil. Each of the two keeps its last save, in `saves/` of the folder below.
 
-Ten levels come with it. `cellar` is the game. `empty_room` is for building something of your own, and nothing hunts you there. The other eight are small examples: `small_room`, won with a key, and `store_room` behind it, `workshop` with things to grab and throw, `hanging_room` with a model that moves, `machine_room` with a ladder, a lift, a lever and a wheel, `graph_room`, whose trigger runs a graph, `hiding_room`, where a creature walks its round and you hide with E, or slip into a passage it never enters, and `drop_room` with a gap to jump over, a drop and a low passage. `--start` opens one of them:
+Eleven levels come with it. `cellar` is the game. `empty_room` is for building something of your own, and nothing hunts you there. The other nine are small examples: `small_room`, won with a key, and `store_room` behind it, `workshop` with things to grab and throw, `hanging_room` with a model that moves, `machine_room` with a ladder, a lift, a lever and a wheel, `graph_room`, whose trigger runs a graph, `hiding_room`, where a creature walks its round and you hide with E, or slip into a passage it never enters, `drop_room` with a gap to jump over, a drop and a low passage, and `dust_room` with dust under a lamp, smoke, steam, sparks, drips and embers. `--start` opens one of them:
 
 ```
 cargo run --release -- --start empty_room
@@ -136,6 +136,7 @@ A level plays all of these, and its functions too. The *Add* menu of the editor 
 | `hiding_spot` | A place to hide in with E; E or walking brings you out. A creature that did not see you go in does not know you are there. One that saw you, hears you or sees your lamp pulls you out. `looked_into` is the chance that a creature which lost you looks in all the same. `levels/hiding_room.level.json` has one: `--start hiding_room` |
 | `no_go_area` | A box no creature enters, not even while it hunts. `lets_in` names one that may |
 | `path_node` | A point on the round of a creature: the creature names the first one in `path`, and each node names the `next` |
+| `dust`, `smoke`, `steam`, `sparks`, `drips`, `embers`, `particles` | Small things in the air, only to be seen. Each kind is a ready set of the same settings: how many, how long they live, where they fly, how they look. `switch_on`, `switch_off` and `burst` are what a function can tell them |
 | `area` | Nothing here: it is a named box for the Rust code of a game. For something that happens in a place, take a `trigger` |
 
 Whether you push loose things by walking and weigh on them is `pushes_things` of the level's world, on in every new level of the editor.
