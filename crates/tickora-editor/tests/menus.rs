@@ -21,7 +21,7 @@ use tickora_editor::shades::Shade;
 use tickora_editor::tools::Tool;
 use tickora_link::{ManyDeletes, Rule};
 use tickora_project::graph::GraphFile;
-use tickora_project::{Hundredths, Kinds, Level, Value};
+use tickora_project::{Hundredths, Kinds, Level, PARTICLE_PRESETS, Value};
 
 const HEAD: &str = "mesh-head";
 const FLASK: &str = "mesh-flsk";
@@ -267,6 +267,9 @@ fn the_ground_menu_adds_every_kind_that_games_play_where_the_click_was() {
     hands.choose(&["Add"]);
     hands.keep_picture("ground-menu");
     for kind in Kinds::engine().iter() {
+        if PARTICLE_PRESETS.contains(&kind.name()) {
+            continue;
+        }
         let name = tickora_editor::fields::title(kind.name());
         assert_eq!(hands.shows(&name), kind.name() != "prefab", "{name}");
     }
@@ -289,6 +292,8 @@ fn the_ground_menu_adds_every_kind_that_games_play_where_the_click_was() {
         ("sound", vec!["Add", "Sound", "audio/caught.wav"]),
         ("trigger", vec!["Add", "Trigger"]),
         ("echo_zone", vec!["Add", "Echo Zone"]),
+        ("dust", vec!["Add", "Particles", "Dust"]),
+        ("embers", vec!["Add", "Particles", "Embers"]),
         ("hiding_spot", vec!["Add", "Hiding Spot"]),
         ("no_go_area", vec!["Add", "No Go Area"]),
         ("path_node", vec!["Add", "Path Node"]),

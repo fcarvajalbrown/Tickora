@@ -2,10 +2,12 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use tickora_assets::{AssetPath, AssetSet, material_name, placeholder};
-use tickora_project::{Kinds, Level, Object, ObjectId, Value, Warning, no_longer_played};
+use tickora_project::{
+    Kinds, Level, Object, ObjectId, PARTICLES, Value, Warning, no_longer_played,
+};
 use tickora_render::ambient::MAX_PROBES;
 use tickora_render::scene3::{MAX_LIGHTS, MAX_SPOTS};
-use tickora_render::{Mesh, MeshInstance, PointLight, Scene3, SpotLight};
+use tickora_render::{Emitter, Mesh, MeshInstance, PointLight, Scene3, SpotLight};
 use tickora_shapes::{Shapes, is_shape};
 
 use crate::baking::BakedLight;
@@ -13,6 +15,7 @@ use crate::decals::Decal;
 use crate::lens::Lens;
 use crate::lights;
 use crate::objects::{self, Table};
+use crate::particles;
 use crate::parts::Added;
 use crate::pick::{self, Hit, Mark, Surface};
 use crate::shapes;
@@ -43,6 +46,7 @@ pub(crate) enum Part {
     Point(PointLight),
     Spot(SpotLight),
     Decal(Decal),
+    Particles(Box<Emitter>),
     Nothing,
 }
 
@@ -114,6 +118,9 @@ pub(crate) fn part_among(object: &Object, source: Source, shapes: &Shapes) -> Re
         "decal" => objects::decal(object, table)
             .map(Part::Decal)
             .ok_or_else(|| unfit.to_string()),
+        PARTICLES => particles::emitter(object, table)
+            .map(|emitter| Part::Particles(Box::new(emitter)))
+            .ok_or_else(|| unfit.to_string()),
         base if is_shape(base) => shapes::part(object, source, shapes),
         "prefab" => Err("is not drawn yet".to_string()),
         _ => Ok(Part::Nothing),
@@ -159,6 +166,13 @@ impl LevelView {
         let points = points.map(|(_, light)| light).collect();
         let spots = parts.spots.into_iter().filter(|(id, _)| is_lit(id));
         let spots = spots.map(|(_, light)| light).collect();
+        let is_on = |id: &ObjectId| {
+            let object = source.level.object(id);
+            let on = object.and_then(|it| it.get(source.kinds, "enabled"));
+            on != Some(&Value::Flag(false))
+        };
+        let particles = parts.particles.into_iter().filter(|(id, _)| is_on(id));
+        scene.emitters = particles.map(|(_, emitter)| emitter).collect();
         let points = lights::points(points, &lens);
         let (spots, without_shadows) = lights::spots(spots, &lens);
         scene.lights = points.lights;

@@ -5,7 +5,7 @@ use egui::{
 use egui::{Pos2, RadioButton, RectAlign, RichText, ScrollArea, Ui, vec2};
 use tickora_core::path::AssetPath;
 use tickora_level::Surface;
-use tickora_project::ObjectId;
+use tickora_project::{Kind, ObjectId, PARTICLES};
 
 use crate::acts::Act;
 use crate::app::EditorApp;
@@ -191,7 +191,10 @@ impl EditorApp {
         };
         let mut chosen = None;
         let kinds = project.project().kinds().iter();
-        for kind in kinds.filter(|kind| is_offered(kind)) {
+        let (airborne, others): (Vec<&Kind>, Vec<&Kind>) = kinds
+            .filter(|kind| is_offered(kind))
+            .partition(|kind| kind.base() == PARTICLES);
+        for kind in others {
             let name = title(kind.name());
             let add = |file: Option<AssetPath>| Order::Add {
                 kind: kind.name().to_string(),
@@ -220,6 +223,17 @@ impl EditorApp {
             menu.response
                 .on_disabled_hover_text(format!("The project has no {endings} files to add"));
         }
+        ui.menu_button(title(PARTICLES), |ui| {
+            for kind in airborne {
+                let button = ui.button(title(kind.name()));
+                if button.on_hover_text(kind.help()).clicked() {
+                    chosen = Some(Order::Add {
+                        kind: kind.name().to_string(),
+                        file: None,
+                    });
+                }
+            }
+        });
         chosen
     }
 

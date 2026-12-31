@@ -64,6 +64,7 @@ pub fn of_kind(kind: &str) -> &'static str {
         "trigger" => sign::TARGET,
         "echo_zone" => sign::BROADCAST,
         "creature" => sign::GHOST,
+        "particles" => sign::SPARKLE,
         "hiding_spot" => sign::EYE_SLASH,
         "no_go_area" => sign::PROHIBIT,
         "path_node" => sign::FOOTPRINTS,

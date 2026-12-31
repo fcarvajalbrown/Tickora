@@ -13,11 +13,11 @@ pub(crate) struct Table<'a> {
 }
 
 impl<'a> Table<'a> {
-    fn value(&self, name: &str) -> Option<&'a Value> {
+    pub fn value(&self, name: &str) -> Option<&'a Value> {
         self.settings.get(self.kind, name)
     }
 
-    fn real(&self, name: &str) -> Option<f32> {
+    pub fn real(&self, name: &str) -> Option<f32> {
         match self.value(name)? {
             Value::Real(number) => Some(*number as f32),
             _ => None,
@@ -31,21 +31,21 @@ impl<'a> Table<'a> {
         }
     }
 
-    fn color(&self, name: &str) -> Option<[f32; 3]> {
+    pub fn color(&self, name: &str) -> Option<[f32; 3]> {
         match self.value(name)? {
             Value::Color(parts) => Some(parts.map(|part| part as f32)),
             _ => None,
         }
     }
 
-    fn whole(&self, name: &str) -> Option<i64> {
+    pub fn whole(&self, name: &str) -> Option<i64> {
         match self.value(name)? {
             Value::Whole(number) => Some(*number),
             _ => None,
         }
     }
 
-    fn flag(&self, name: &str) -> Option<bool> {
+    pub fn flag(&self, name: &str) -> Option<bool> {
         match self.value(name)? {
             Value::Flag(flag) => Some(*flag),
             _ => None,

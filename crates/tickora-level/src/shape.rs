@@ -33,6 +33,7 @@ fn area_size(object: &Object, source: Source) -> Option<Vec3> {
             | "hiding_spot"
             | "light_box"
             | "no_go_area"
+            | "particles"
             | "trigger"
     ) {
         return None;

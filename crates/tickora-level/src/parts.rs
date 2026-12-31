@@ -1,7 +1,9 @@
 use std::collections::BTreeMap;
 
 use tickora_project::{ObjectId, Warning};
-use tickora_render::{Fog, MeshInstance, PerspectiveCamera, PointLight, Scene3, SpotLight};
+use tickora_render::{
+    Emitter, Fog, MeshInstance, PerspectiveCamera, PointLight, Scene3, SpotLight,
+};
 use tickora_shapes::Shapes;
 
 use crate::animations;
@@ -14,6 +16,7 @@ pub struct Parts {
     pub meshes: Vec<(ObjectId, MeshInstance)>,
     pub points: Vec<(ObjectId, PointLight)>,
     pub spots: Vec<(ObjectId, SpotLight)>,
+    pub particles: Vec<(ObjectId, Emitter)>,
     pub without_mesh: Vec<ObjectId>,
     pub warnings: Vec<Warning>,
 }
@@ -90,6 +93,7 @@ impl Source<'_> {
                     parts.spots.push((id.clone(), light));
                 }
                 Part::Decal(decal) => decals.push((id.clone(), decal)),
+                Part::Particles(emitter) => parts.particles.push((id.clone(), *emitter)),
                 Part::Nothing => {}
             }
             parts.without_mesh.push(id.clone());

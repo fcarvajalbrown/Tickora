@@ -12,6 +12,7 @@ mod models;
 mod objects;
 pub mod outlines;
 mod outside;
+mod particles;
 mod parts;
 pub mod pick;
 pub mod ray;

@@ -435,7 +435,7 @@ pub const ACTS: [Known; 53] = {
             View,
             Project,
             "Triggers",
-            "Outline areas, triggers, checkpoints, echo zones, light boxes and exits",
+            "Outline areas, triggers, checkpoints, echo zones, light boxes, particles and exits",
         ),
         known(
             A::Senses,
