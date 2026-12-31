@@ -4,6 +4,7 @@ use tickora_script::machine::readings_of_a_machine;
 use tickora_script::wiring;
 
 use crate::fields::{shown_name, title};
+use crate::graph_edits;
 
 pub const ME: &str = "me";
 pub const WHO: &str = "who";
@@ -56,6 +57,19 @@ pub fn is_an_object(id: &str) -> bool {
 
 pub fn title_of(level: Option<&Level>, step: &Step) -> String {
     match step {
+        Step::Ask {
+            object,
+            reading,
+            compared: Some((is, to)),
+        } => {
+            let of = match object.as_str() {
+                ME => String::new(),
+                object => format!("{}: ", name_of(level, object)),
+            };
+            let (asked, way) = (title(reading), graph_edits::way(*is));
+            format!("{of}{asked} {way} {}?", graph_edits::shown_value(to))
+        }
+        Step::Blend(seconds) => format!("Blend for {seconds} s"),
         Step::Do { object, .. } | Step::Ask { object, .. } => {
             title_with(&name_of(level, object), step)
         }

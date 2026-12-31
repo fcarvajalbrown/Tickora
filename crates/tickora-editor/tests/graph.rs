@@ -750,7 +750,7 @@ fn a_state_machine_is_drawn_with_the_mouse_and_undone_step_by_step() {
     let speed = "This object: Speed?";
     desk.pick("Exit of State: walk", at(420.0, 0.0), "object speed", speed);
     desk.pick(
-        &format!("Exit yes of {speed}"),
+        "Exit yes of Speed is at least 1?",
         at(640.0, 0.0),
         "blend",
         "Blend Into the Next State",

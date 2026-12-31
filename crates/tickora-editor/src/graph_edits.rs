@@ -167,7 +167,7 @@ pub fn is_a_name(name: &str) -> bool {
     starts_well && name.len() <= LONGEST_NAME && name.chars().all(known)
 }
 
-fn shown_value(given: &Given) -> String {
+pub fn shown_value(given: &Given) -> String {
     match given {
         Given::Flag(true) => "yes".to_string(),
         Given::Flag(false) => "no".to_string(),
