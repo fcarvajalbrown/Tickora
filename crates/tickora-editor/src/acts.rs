@@ -47,6 +47,8 @@ pub enum Act {
     Collision,
     Triggers,
     Senses,
+    Minds,
+    OneMind,
     Grid,
     Icons,
     Play,
@@ -121,7 +123,7 @@ impl Known {
     }
 }
 
-pub const ACTS: [Known; 51] = {
+pub const ACTS: [Known; 53] = {
     use Act as A;
     use Needs::{Nothing, Objects, Project};
     use Part::{Edit, File, Help, Play, Select, View};
@@ -443,6 +445,20 @@ pub const ACTS: [Known; 51] = {
             "Show how far each creature sees and hears",
         ),
         known(
+            A::Minds,
+            View,
+            Project,
+            "Creature Minds",
+            "While the game plays here, draw what creatures sense and plan: where each goes and why, whom it sees, what it hears",
+        ),
+        known(
+            A::OneMind,
+            View,
+            Project,
+            "Only the Chosen Creature",
+            "Creature Minds draws only the creature that is chosen in the panel of that name",
+        ),
+        known(
             A::Grid,
             View,
             Project,
@@ -476,6 +492,18 @@ pub const ACTS: [Known; 51] = {
 };
 
 impl Act {
+    pub const MARKS: [Act; 5] = [
+        Act::Collision,
+        Act::Triggers,
+        Act::Senses,
+        Act::Minds,
+        Act::OneMind,
+    ];
+
+    pub fn is_for_the_game(self) -> bool {
+        matches!(self, Act::Minds | Act::OneMind)
+    }
+
     pub fn known(self) -> &'static Known {
         let mut acts = ACTS.iter();
         acts.find(|known| known.act == self)
@@ -483,10 +511,7 @@ impl Act {
     }
 
     pub fn is_a_switch(self) -> bool {
-        matches!(
-            self,
-            Act::Grid | Act::Icons | Act::Collision | Act::Triggers | Act::Senses
-        )
+        matches!(self, Act::Grid | Act::Icons) || Act::MARKS.contains(&self)
     }
 
     pub fn is_offered(self) -> bool {

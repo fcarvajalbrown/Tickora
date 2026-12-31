@@ -10,6 +10,7 @@ use tickora_app::{
 };
 use tickora_assets::AssetSet;
 use tickora_level::{Added, Source};
+use tickora_objects::{CreatureMind, Watcher};
 use tickora_project::Warning;
 
 thread_local! {
@@ -28,6 +29,8 @@ pub trait Guest {
     fn focus(&mut self, focused: bool) -> Action;
     fn hold_mouse(&mut self, held: bool);
     fn frame(&mut self, elapsed: Duration) -> Action;
+    fn frame_watched(&mut self, elapsed: Duration, watcher: &mut Watcher) -> Action;
+    fn minds(&self) -> Option<Vec<CreatureMind>>;
     fn draw(&mut self, width: u32, height: u32) -> Picture;
     fn everything(&mut self, width: u32, height: u32) -> Picture;
     fn record_to(&mut self, path: PathBuf);
@@ -73,6 +76,18 @@ impl<G: Game> Guest for Running<G> {
 
     fn frame(&mut self, elapsed: Duration) -> Action {
         Running::frame(self, elapsed)
+    }
+
+    fn frame_watched(&mut self, elapsed: Duration, watcher: &mut Watcher) -> Action {
+        self.frame_seen_by(elapsed, |sim| {
+            if let Some(glance) = G::glance(sim) {
+                watcher.look(glance);
+            }
+        })
+    }
+
+    fn minds(&self) -> Option<Vec<CreatureMind>> {
+        G::minds(self.game().stage().sim())
     }
 
     fn draw(&mut self, width: u32, height: u32) -> Picture {

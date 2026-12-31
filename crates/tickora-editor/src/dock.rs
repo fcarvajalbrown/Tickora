@@ -13,6 +13,7 @@ use crate::graph::GraphPanel;
 use crate::greeting;
 use crate::layout::{Area, Floating, Layout, Split, WindowPlace};
 use crate::material::MaterialPanel;
+use crate::minds::MindsPanel;
 use crate::open::OpenProject;
 use crate::orders::Order;
 use crate::outliner::Outliner;
@@ -36,6 +37,7 @@ pub struct Panels<'a> {
     pub material: &'a mut MaterialPanel,
     pub carried: &'a mut Carried,
     pub graph: &'a mut GraphPanel,
+    pub minds: &'a mut MindsPanel,
     pub browser: &'a mut Browser,
     pub selection: &'a mut Selection,
     pub tools: &'a Tools,
@@ -85,6 +87,10 @@ impl TabViewer for Panels<'_> {
             (Panel::Item, Some(project)) => self.carried.items.show(ui, project),
             (Panel::Meter, Some(project)) => self.carried.meters.show(ui, project),
             (Panel::Graph, Some(project)) => self.graph.show(ui, project, self.selection),
+            (Panel::Minds, Some(_)) => {
+                let watcher = self.play.as_ref().and_then(|play| play.watcher());
+                self.minds.show(ui, watcher);
+            }
             (Panel::Terminal, project) => {
                 let folder = project.map(|project| project.folder().root());
                 self.terminals.show(ui, folder);

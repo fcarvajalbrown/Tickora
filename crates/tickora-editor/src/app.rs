@@ -37,6 +37,7 @@ use crate::look::{self, ThemeFile};
 use crate::making::Making;
 use crate::material::MaterialPanel;
 use crate::menus::OpenMenu;
+use crate::minds::MindsPanel;
 use crate::naming::Naming;
 use crate::open::OpenProject;
 use crate::orders::{FolderFor, GAME_FILLS_THE_VIEW, Order};
@@ -44,7 +45,7 @@ use crate::outliner::Outliner;
 use crate::outliner::Wish;
 use crate::outside::what_counts_later;
 use crate::panel::Panel;
-use crate::play::{self, Devices, End, Play, seed_from_the_clock};
+use crate::play::{self, Devices, Draws, End, Play, seed_from_the_clock};
 use crate::remembered::{Left, Memory};
 use crate::selection::Selection;
 use crate::settings::SettingsFile;
@@ -116,6 +117,7 @@ pub struct EditorApp {
     pub(crate) material: MaterialPanel,
     pub(crate) carried: Carried,
     pub(crate) graph: GraphPanel,
+    pub(crate) minds: MindsPanel,
     pub(crate) selection: Selection,
     pub(crate) tools: Tools,
     memory: Memory,
@@ -196,6 +198,7 @@ impl EditorApp {
             material: MaterialPanel::default(),
             carried: Carried::default(),
             graph: GraphPanel::default(),
+            minds: MindsPanel::default(),
             selection: Selection::default(),
             tools: Tools::default(),
             terminals: Terminals::default(),
@@ -599,6 +602,7 @@ impl EditorApp {
     fn run_game(&mut self, context: &Context) {
         let is_behind_a_question = self.is_asking();
         let has_a_menu = self.menu.is_some();
+        self.watch_the_minds();
         let Some(play) = &mut self.play else {
             return;
         };
@@ -618,6 +622,22 @@ impl EditorApp {
 
     pub fn graph_mut(&mut self) -> &mut GraphPanel {
         &mut self.graph
+    }
+
+    fn watch_the_minds(&mut self) {
+        let is_open = self.is_open(Panel::Minds);
+        let marks = self.tools.marks;
+        let Some(play) = &mut self.play else {
+            return;
+        };
+        self.minds.follow(play.watcher(), &self.selection);
+        let chosen = self.minds.chosen().filter(|_| marks.one_mind);
+        let draws = chosen.map_or(Draws::All, |chosen| Draws::Only(chosen.to_string()));
+        play.watch(is_open || marks.minds, marks.minds.then_some(draws));
+    }
+
+    pub fn minds_mut(&mut self) -> &mut MindsPanel {
+        &mut self.minds
     }
 
     pub fn material(&self) -> &MaterialPanel {
@@ -798,6 +818,7 @@ impl EditorApp {
             material: &mut self.material,
             carried: &mut self.carried,
             graph: &mut self.graph,
+            minds: &mut self.minds,
             selection: &mut self.selection,
             tools: &self.tools,
             terminals: &mut self.terminals,

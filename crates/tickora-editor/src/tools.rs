@@ -176,7 +176,7 @@ impl Tools {
                 }
             }
             ui.separator();
-            for act in [Act::Collision, Act::Triggers, Act::Senses] {
+            for act in Act::MARKS {
                 if let Some(on) = self.marks.switch(act).filter(|_| act.is_offered()) {
                     let known = act.known();
                     ui.add(Checkbox::new(on, known.name))

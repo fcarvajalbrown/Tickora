@@ -116,6 +116,12 @@ impl Canvas {
         )
     }
 
+    pub fn mark(&mut self, picture: &Picture, lines: &[Lines]) {
+        let scene = &picture.scene;
+        self.inspector
+            .lines(&self.surface, scene, &scene.camera, lines);
+    }
+
     pub fn measured(&self) -> Option<EffectCost> {
         self.timed.as_ref()?.cost().effects
     }

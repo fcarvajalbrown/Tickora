@@ -17,10 +17,12 @@ use tickora_assets::AssetSet;
 use tickora_assets::set::MESH_ENDINGS;
 use tickora_audio::import::ENDINGS as SOUND_ENDINGS;
 use tickora_core::path::AssetPath;
-use tickora_objects::{Waits, taken_while_playing, waiting};
+use tickora_level::minds;
+use tickora_objects::{Waits, Watcher, taken_while_playing, waiting};
 use tickora_project::graph::GraphFile;
 use tickora_project::project::LEVEL_FOLDER;
 use tickora_project::{Level, Value, level_name, script_of};
+use tickora_render::{Lines, PerspectiveCamera};
 use tickora_script::rows::Script;
 
 use crate::canvas::{Canvas, Graphics};
@@ -28,6 +30,7 @@ use crate::carried::Thing;
 use crate::fields::Target;
 use crate::game::{Guest, LinkedGame, guarded};
 use crate::keys;
+use crate::minds::draw_words;
 use crate::open::OpenProject;
 use crate::view::{NAME, WHOLE_PICTURE, whole_pixels};
 
@@ -81,6 +84,15 @@ pub struct Play {
     worn: Arc<AssetSet>,
     pictures_sent: u32,
     count_later: BTreeSet<AssetPath>,
+    watcher: Option<Watcher>,
+    draws: Option<Draws>,
+    camera: Option<PerspectiveCamera>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Draws {
+    All,
+    Only(String),
 }
 
 struct InGame {
@@ -212,6 +224,15 @@ impl InGame {
             Some(gone) => Err(format!(
                 "{gone} was renamed or deleted, and the script changed with it. The next Play has both"
             )),
+        }
+    }
+}
+
+impl Draws {
+    fn only(&self) -> Option<&str> {
+        match self {
+            Draws::All => None,
+            Draws::Only(creature) => Some(creature),
         }
     }
 }
@@ -372,6 +393,9 @@ impl Play {
             worn: project.assets().set().clone(),
             pictures_sent: 0,
             count_later: BTreeSet::new(),
+            watcher: None,
+            draws: None,
+            camera: None,
         })
     }
 
@@ -409,6 +433,38 @@ impl Play {
 
     pub(crate) fn boxes_run(&mut self) -> Option<BoxesRun> {
         self.with(|guest| guest.boxes_run())
+    }
+
+    pub fn watcher(&self) -> Option<&Watcher> {
+        self.watcher.as_ref()
+    }
+
+    pub(crate) fn watch(&mut self, wanted: bool, draws: Option<Draws>) {
+        self.draws = draws;
+        if !wanted {
+            self.watcher = None;
+        } else if self.watcher.is_none() {
+            self.watcher = Some(Watcher::default());
+        }
+    }
+
+    fn play_on(&mut self, context: &Context, elapsed: Duration) {
+        let mut watcher = self.watcher.take();
+        self.does(context, |guest| match &mut watcher {
+            Some(watcher) => guest.frame_watched(elapsed, watcher),
+            None => guest.frame(elapsed),
+        });
+        if let Some(watcher) = &mut watcher {
+            watcher.minds = self.with(|guest| guest.minds()).flatten();
+        }
+        self.watcher = watcher;
+    }
+
+    fn lines(&self) -> Vec<Lines> {
+        match (&self.watcher, &self.draws) {
+            (Some(watcher), Some(draws)) => minds::lines(watcher, draws.only()),
+            _ => Vec::new(),
+        }
     }
 
     pub(crate) fn take_end(&mut self) -> Option<End> {
@@ -470,7 +526,7 @@ impl Play {
         let elapsed = Duration::try_from_secs_f64(now - self.before).unwrap_or_default();
         self.before = now;
         if !is_behind_a_question {
-            self.does(context, |guest| guest.frame(elapsed));
+            self.play_on(context, elapsed);
         }
         self.ticks = self.with(|guest| guest.ticks()).unwrap_or(self.ticks);
         if self.has_the_mouse() {
@@ -661,6 +717,12 @@ impl Play {
             let mut picture = Mesh::with_texture(canvas.texture());
             picture.add_rect_with_uv(place, WHOLE_PICTURE, Color32::WHITE);
             ui.painter().add(Shape::mesh(picture));
+            if let (Some(watcher), Some(draws), Some(camera)) =
+                (&self.watcher, &self.draws, self.camera)
+            {
+                let seen = (camera, canvas.size());
+                draw_words(ui, place, seen, watcher, draws.only());
+            }
         }
     }
 
@@ -717,6 +779,11 @@ impl Play {
         }
         if let Some(picture) = self.with(|guest| guest.draw(width, height)) {
             canvas.show(&picture)?;
+            let lines = self.lines();
+            if !lines.is_empty() {
+                canvas.mark(&picture, &lines);
+            }
+            self.camera = Some(picture.scene.camera);
             self.pictures_sent += canvas.pictures_sent();
         }
         self.canvas = Some(canvas);

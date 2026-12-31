@@ -43,6 +43,7 @@ pub mod marks;
 pub mod material;
 mod menus;
 mod meters;
+pub mod minds;
 pub mod moves;
 mod naming;
 pub mod open;

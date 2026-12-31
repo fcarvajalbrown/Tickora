@@ -70,7 +70,7 @@ const VIEW: [&[Act]; 6] = [
         Act::Culling,
         Act::Cost,
     ],
-    &[Act::Collision, Act::Triggers, Act::Senses],
+    &Act::MARKS,
     &[Act::Grid, Act::Icons],
     &[Act::MoveTool, Act::TurnTool, Act::SizeTool],
 ];

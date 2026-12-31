@@ -16,6 +16,8 @@ pub struct Marks {
     pub collision: bool,
     pub triggers: bool,
     pub senses: bool,
+    pub minds: bool,
+    pub one_mind: bool,
 }
 
 impl Marks {
@@ -24,6 +26,8 @@ impl Marks {
             Act::Collision => Some(&mut self.collision),
             Act::Triggers => Some(&mut self.triggers),
             Act::Senses => Some(&mut self.senses),
+            Act::Minds => Some(&mut self.minds),
+            Act::OneMind => Some(&mut self.one_mind),
             _ => None,
         }
     }
@@ -99,6 +103,11 @@ impl Drawings {
                 Row::sign(opaque(CATCHES), "Catches"),
                 Row::words("At its start, as if there were no walls; faint while it sleeps"),
             ]);
+        }
+        if marks.minds {
+            rows.push(Row::words(
+                "What creatures sense and plan is drawn while the game plays here",
+            ));
         }
         rows
     }

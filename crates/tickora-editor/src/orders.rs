@@ -263,7 +263,7 @@ impl EditorApp {
             | Act::Cost => {
                 self.tools.shade = Shade::of(act).unwrap_or_default().or_lit();
             }
-            Act::Collision | Act::Triggers | Act::Senses => {
+            Act::Collision | Act::Triggers | Act::Senses | Act::Minds | Act::OneMind => {
                 if let Some(on) = self.tools.marks.switch(act) {
                     *on = !*on;
                 }
@@ -450,6 +450,8 @@ impl EditorApp {
             Act::Collision => Some(self.tools.marks.collision),
             Act::Triggers => Some(self.tools.marks.triggers),
             Act::Senses => Some(self.tools.marks.senses),
+            Act::Minds => Some(self.tools.marks.minds),
+            Act::OneMind => Some(self.tools.marks.one_mind),
             Act::Grid => Some(self.tools.grid),
             Act::Icons => Some(self.tools.icons),
             Act::MoveTool => Some(self.tools.tool == Tool::Move),
@@ -478,7 +480,9 @@ impl EditorApp {
             Act::Stop if self.is_ending_apart() => return Err("The game is ending"),
             Act::Stop if !self.is_playing() => return Err("The game is not running"),
             Act::Stop => return fine,
-            _ if act.changes_the_view() && self.play.is_some() => return Err(GAME_FILLS_THE_VIEW),
+            _ if act.changes_the_view() && !act.is_for_the_game() && self.play.is_some() => {
+                return Err(GAME_FILLS_THE_VIEW);
+            }
             _ => {}
         }
         let level = project.level().ok_or("No level is open")?;
