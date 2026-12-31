@@ -16,16 +16,14 @@ const LEVELS: [&str; 5] = [
     "graph_room",
     "hanging_room",
 ];
-const SOLID: [(&str, Option<&str>); 6] = [
-    ("drawer", None),
-    ("lid", None),
-    ("lift", None),
-    ("loose_thing", Some("box")),
-    ("loose_thing", Some("barrel")),
-    ("loose_thing", Some("ball")),
+const SOLID: [(&str, Option<&str>, f64, f64); 6] = [
+    ("drawer", None, 3.0, 200_000.0),
+    ("lid", None, 1.0, 200_000.0),
+    ("lift", None, 0.1, 200_000.0),
+    ("loose_thing", Some("box"), 1.0, 100_000.0),
+    ("loose_thing", Some("barrel"), 1.0, 100_000.0),
+    ("loose_thing", Some("ball"), 1.0, 100_000.0),
 ];
-const SHORTEST: f64 = 0.1;
-const LONGEST: f64 = 200_000.0;
 const TICKS: u64 = 120;
 
 struct Room {
@@ -84,18 +82,18 @@ impl Room {
 #[test]
 fn a_solid_thing_of_a_wrong_size_is_refused_when_its_level_is_read() {
     let room = Room::copied("wrong-sizes");
-    for thing in SOLID {
-        for (size, found) in [
-            ([0.09, 50.0, 50.0], "0.09"),
-            ([50.0, 0.01, 50.0], "0.01"),
-            ([50.0, 50.0, 200_000.01], "200000.01"),
-            ([10_000_000.0, 50.0, 50.0], "10000000"),
-        ] {
-            let (file, id, opened) = room.opened_with(thing, size);
-            let said = opened.err();
-            let wanted =
-                format!("{file}: {id}: \"size\" should be from 0.1 to 200000, found {found}");
-            assert_eq!(said, Some(wanted), "{thing:?} {size:?}");
+    for (kind, shape, shortest, longest) in SOLID {
+        for wrong in [shortest - 0.01, longest + 0.01, 0.01, 10_000_000.0] {
+            for axis in 0..3 {
+                let mut size = [50.0; 3];
+                size[axis] = wrong;
+                let (file, id, opened) = room.opened_with((kind, shape), size);
+                let found = (wrong * 100.0).round() / 100.0;
+                let wanted = format!(
+                    "{file}: {id}: \"size\" should be from {shortest} to {longest}, found {found}"
+                );
+                assert_eq!(opened.err(), Some(wanted), "{kind} {shape:?} {size:?}");
+            }
         }
     }
 }
@@ -104,13 +102,14 @@ fn a_solid_thing_of_a_wrong_size_is_refused_when_its_level_is_read() {
 fn a_solid_thing_at_any_end_of_its_allowed_size_plays() {
     let room = Room::copied("end-sizes");
     let mut wrong = Vec::new();
-    for thing in SOLID {
+    for (kind, shape, shortest, longest) in SOLID {
+        let thing = (kind, shape);
         for corner in 0..8 {
             let size = [0, 1, 2].map(|axis| {
                 if corner >> axis & 1 == 1 {
-                    LONGEST
+                    longest
                 } else {
-                    SHORTEST
+                    shortest
                 }
             });
             let played = catch_unwind(AssertUnwindSafe(|| {
