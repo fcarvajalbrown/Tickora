@@ -48,7 +48,7 @@ fn lowest_and_whether_it_came_back(game: &mut Game<Closures>) -> (i64, bool) {
     for _ in 0..TICKS_TO_LAND {
         tick(game);
         let now = height(game);
-        came_back |= now > lowest + 1_000;
+        came_back |= lowest < now - 1_000;
         lowest = lowest.min(now);
     }
     (lowest, came_back)
