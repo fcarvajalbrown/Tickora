@@ -4,7 +4,7 @@ Every feature of [engine-1.0-answers.md](engine-1.0-answers.md), without the eig
 
 ## Summary
 
-- **109 features** once every line of the answers page is split. **71 work for a maker without Rust, none only in the mine or only from Rust, 6 work partly, 32 are not there.** Features differ much in size, so this is no measure of the work left.
+- **109 features** once every line of the answers page is split. **72 work for a maker without Rust, none only in the mine or only from Rust, 6 work partly, 31 are not there.** Features differ much in size, so this is no measure of the work left.
 - **How it was counted:** the third column of the 109 numbered rows below, one row for one feature.
 - The strong part is the one a maker touches first: the editor, placed objects with events and scripts, doors, drawers, notes, the pack and journal, several levels that remember, saving, grabbing and throwing, an agent working in the open editor.
 - The weak parts are whole areas with nothing in them: graphs (5 of 6 missing), 3D sound for headphones (row 76), text and accessibility (1 of 9 missing), water, ropes, carts, particles, glass and mirrors.
@@ -110,7 +110,7 @@ Climbing is row 23, levers and wheels rows 31 and 32, breakables row 36.
 | 59 | Characters with a skeleton from glTF | Works | A placed `animated_mesh` plays the animations of its file, and events start, stop and hear them: `starter/tests/hanging_room.rs`: `the_bundle_shrinks_from_who_comes_near_and_calms_down_with_the_same_hash_everywhere`; dropped into the 3D view: `tickora-editor/tests/content.rs`: `a_model_with_animations_is_dropped_in_as_one_that_moves`. It is not solid. A placed creature wears one too, named by its `model` |
 | 60 | FBX | None | Refused by name: `tickora-assets/tests/bad_input.rs` |
 | 61 | Blending of animations | Works | The setting *Fade*: `tickora-objects/tests/animations.rs`: `one_animation_goes_over_into_the_next_and_never_jumps`. Two animations at once, for walking and turning, only from Rust (`tickora-render/tests/skin.rs`) |
-| 62 | State machines, drawn as a graph | None | |
+| 62 | State machines, drawn as a graph | Works | A function of the Graph panel whose boxes play animations, named by a creature or an animated mesh: `starter/tests/state_room.rs`: `the_walker_goes_from_walk_to_run_by_its_graph_when_it_hunts`; lit during Play: `starter/tests/states.rs`: `the_state_that_plays_is_lit_in_the_panel_while_the_game_plays`; drawn with the mouse: `tickora-editor/tests/graph.rs`. No state inside a state |
 | 63 | Behaviour trees as a graph or as text | Works | A text file named by the creature's `tree`, a mistake told with its line: `tickora-play/src/tree.rs`, `tickora-play/tests/hunter.rs`, `starter/tests/follower.rs`: `a_creature_with_the_hunters_mind_and_the_shipped_tree_hunts_in_a_level`. No graph |
 | 64 | A ready-made hunter with settings | Works | `mind` of a placed creature is `simple` or `hunter`, with the hunter's numbers as settings: `tickora-objects/tests/creatures.rs` and the same test of the starter |
 
@@ -197,7 +197,7 @@ One more came up while reading and Felipe has answered it: the rules of a level 
 
 A proposal. What others stand on comes first, then what a stranger making a small horror game would miss soonest; size breaks ties. Sizes are rough guesses in agent sessions of about 80 turns, made without building anything.
 
-**Built since this list was made, and taken out of the table:** items 2 to 12, 14, 15, 16, 21, 23 to 26, 30 and 33. **Being built now, not in the list:** the look of the mine.
+**Built since this list was made, and taken out of the table:** items 2 to 12, 14, 15, 16, 21, 23 to 26, 30, 33 and 35. **Being built now, not in the list:** the look of the mine.
 
 Lanes say who may work at the same time. Two items in the same lane touch the same files and go one after the other; items in different lanes can be built together.
 
@@ -228,7 +228,6 @@ Lanes say who may work at the same time. Two items in the same lane touch the sa
 | 31 | Ropes and chains, carts and trolleys (46, 52) | P | 30 | 3 | A cart rolls on rails and a hanging chain swings and comes to rest |
 | 32 | Water and swimming (44, 45) | P, R | 20, 31 | 4 | The player swims across a flooded room and a meter for air falls under water |
 | 34 | Graphs: functions, construction scripts, debugging, menus and HUD (55 to 58) | G | 2 | 6 | The checks of steps 21.1 to 21.6 in `roadmap-draft.md` |
-| 35 | State machines as a graph (62) | G | 2 | 3 | A placed creature goes from walk to run by a graph |
 | 36 | The timeline window (108) | E | 34, 35 | 3 | A camera and a sound follow two tracks in a starter level |
 | 37 | Developer console (17) | T | 27 | 2 | A key opens it in a debug build and it is absent in a package |
 | 38 | Old projects converted (21) | E | file formats at rest | 2 | A level of an older format opens, with a backup and a list |
