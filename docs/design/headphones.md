@@ -76,6 +76,5 @@ The Bunker plays through FMOD Ex (`fmodex64.dll`). Its script `MenuHandler.hps` 
 - Nobody has listened yet. Whether a sound behind is heard behind is for ears.
 - Every head is the same head.
 - The coal mine has its own settings and does not offer it.
-- No level of its own: any level with placed sounds shows it.
 
 The open choices are in `notes/overnight-decisions.md`, "3D sound for headphones".
