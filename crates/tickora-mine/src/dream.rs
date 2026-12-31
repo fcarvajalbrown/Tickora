@@ -636,6 +636,7 @@ impl Dream {
             running: player.sprinting(),
             stride: player.stride,
             lean: [0, 0],
+            crouching: false,
         };
         let stride = mover.step(&TUNING, &self.place.grid, from);
         player.stride = mover.stride;

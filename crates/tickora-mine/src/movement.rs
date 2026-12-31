@@ -77,5 +77,6 @@ fn mover_of(player: &Player) -> Mover {
         running: player.sprinting(),
         stride: player.stride,
         lean: [0, 0],
+        crouching: false,
     }
 }
