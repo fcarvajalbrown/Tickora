@@ -342,6 +342,8 @@ Nothing is drawn on the screen for it, as in Amnesia. `"on_screen": "when_it_mov
 
 Select a placed sound and write what is said into *Subtitle*. For a sound that nobody speaks, such as water, turn *Speech* off: its text is then shown only to players who choose *Speech and sounds* in the settings. [fonts.md](design/fonts.md) has the rest.
 
+The player's settings have *Volume* over everything and three sliders under it. *Voices* turns the placed sounds that have *Speech* on and words in *Subtitle*, *Music* turns the music of the level, and *Effects* turns every other sound.
+
 To begin in a level without the editor, name it:
 
 ```

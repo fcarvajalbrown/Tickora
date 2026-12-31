@@ -124,7 +124,7 @@ They measure the sound that comes out of the mixer.
 
 A game made from the starter has four sliders from 0 to 10: Volume over everything, and Music, Effects and Voices for the groups `music`, `sfx` and `voices` of the mix graph. A voice is a placed sound with *speech* on and words in *subtitle*; every other sound is an effect. The sliders scale the groups while the block is mixed, so the simulation, its hashes and what a creature hears do not know them, and at 10 the sound is bit for bit the sound without groups. A paused game plays no sound, so a change made in the pause menu is heard from the first moment after it. `tickora_listen` takes `levels` to hear a range as a player would.
 
-The public source of Amnesia: The Dark Descent has one slider, the master volume (`LuxMainMenu_Options.cpp`). Unreal has no fixed names: a maker makes Sound Classes and a Sound Class Mix changes their volumes while the game runs. Keel is not used: it levels finished recordings on the maker's desk, and these sliders act while the game runs.
+The public source of Amnesia: The Dark Descent has one slider, the master volume (`LuxMainMenu_Options.cpp`). In Unreal a maker groups sounds into Sound Classes, often named Master, Music, SFX and Voice, and a Sound Class Mix changes their volumes while the game runs. Keel is not used: it levels finished recordings on the maker's desk, and these sliders act while the game runs.
 
 ## Open choices for Felipe
 
