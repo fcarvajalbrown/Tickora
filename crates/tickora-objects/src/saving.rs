@@ -7,6 +7,7 @@ use tickora_script::Thing;
 
 use crate::hand::Offer;
 use crate::plan::Row;
+use crate::progress::ObjectProgress;
 use crate::stages::{Objects, Seen};
 use crate::volume::Volume;
 
@@ -198,4 +199,48 @@ pub(crate) fn save_what_waits(objects: &mut Objects, world: &mut World) {
     if is_wanted {
         objects.want(Wanted::Checkpoint);
     }
+}
+
+pub(crate) fn keep_a_place(world: &World, row: &Row, done: &mut ObjectProgress) {
+    let state = row.entity.and_then(|it| world.get::<SavePlaceState>(it));
+    done.used = state.map_or(0, |state| state.times_used);
+}
+
+pub(crate) fn lay_a_place(world: &mut World, row: &Row, done: &ObjectProgress) {
+    let state = row
+        .entity
+        .and_then(|it| world.get_mut::<SavePlaceState>(it));
+    if let Some(state) = state {
+        state.times_used = done.used;
+    }
+}
+
+pub(crate) fn keep_a_checkpoint(world: &World, row: &Row, done: &mut ObjectProgress) {
+    let state = row.entity.and_then(|it| world.get::<CheckpointState>(it));
+    let state = state.copied().unwrap_or_default();
+    done.reached = state.reached;
+    done.inside = state.player_inside;
+    done.waits = state.waits;
+}
+
+pub(crate) fn lay_a_checkpoint(world: &mut World, row: &Row, done: &ObjectProgress) {
+    let state = row
+        .entity
+        .and_then(|it| world.get_mut::<CheckpointState>(it));
+    if let Some(state) = state {
+        *state = CheckpointState {
+            reached: done.reached,
+            player_inside: done.inside,
+            waits: done.waits,
+        };
+    }
+}
+
+pub(crate) fn was_reached(world: &World, row: &Row) -> bool {
+    let Some(entity) = row.entity else {
+        return false;
+    };
+    let place = world.get::<SavePlaceState>(entity);
+    let checkpoint = world.get::<CheckpointState>(entity);
+    place.is_some_and(|place| place.times_used > 0) || checkpoint.is_some_and(|it| it.reached)
 }

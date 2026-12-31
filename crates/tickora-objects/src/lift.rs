@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use serde::{Deserialize, Serialize};
 use tickora_core::ecs::{Component, FieldValue, Fields, World};
 use tickora_core::fx::Fx;
@@ -8,18 +10,21 @@ use tickora_physics::{
     PhysicsWorld, Placed, Placement, Rotation, Shape,
 };
 use tickora_play::Prompt;
+use tickora_play::mover::distance;
 use tickora_script::Thing;
 
 use crate::crank;
 use crate::events::{hash_thing, name_of};
 use crate::hand::Offer;
 use crate::plan::{Body, Plan, Row};
+use crate::progress::{ObjectProgress, share_of};
 use crate::sound::Playing;
 use crate::stages::Objects;
 use crate::volume::Volume;
 
 const FREE_AGAIN_AFTER: u32 = 30;
 const HEARD_TO: Fx = Fx::from_int(2_400);
+const NOT_MOVED: Fx = Fx::from_raw(Fx::ONE.raw() / 1_000);
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LiftState {
@@ -324,5 +329,99 @@ impl Objects {
                 *kept = pose;
             }
         }
+    }
+}
+
+impl LiftPlan {
+    fn point_at(&self, share: Fx) -> Location {
+        let low = self.low.at;
+        let between = |low: Fx, high: Fx| low + (high - low) * share;
+        Location::new(
+            between(low.x, self.high.x),
+            between(low.y, self.high.y),
+            between(low.z, self.high.z),
+        )
+    }
+
+    fn share_at(&self, at: Location) -> Fx {
+        let low = self.low.at;
+        let far = |to: Location| {
+            let up = (to.z - low.z).abs();
+            distance(low, to) + up
+        };
+        share_of(far(at), far(self.high))
+    }
+}
+
+pub(crate) fn keep(world: &World, row: &Row, plan: &LiftPlan, done: &mut ObjectProgress) {
+    let Some(entity) = row.entity else {
+        return;
+    };
+    let (lift, pose) = (world.get::<Lift>(entity), world.get::<Pose>(entity));
+    let (Some(lift), Some(pose)) = (lift, pose) else {
+        return;
+    };
+    let start = if plan.starts_up { Fx::ONE } else { Fx::ZERO };
+    let share = plan.share_at(pose.place.at);
+    let is_elsewhere = (share - start).abs() > NOT_MOVED;
+    if lift.goes_up != plan.starts_up || is_elsewhere {
+        let state = world.get::<LiftState>(entity);
+        done.open = Some(lift.goes_up);
+        done.share = share;
+        done.moves = state.is_some_and(|state| state.moves);
+        done.by = state.and_then(|state| state.by.clone());
+    }
+}
+
+pub(crate) fn lay(
+    world: &mut World,
+    physics: &mut PhysicsWorld,
+    row: &Row,
+    plan: &LiftPlan,
+    done: &ObjectProgress,
+) {
+    let (Some(entity), Some(goes_up)) = (row.entity, done.open) else {
+        return;
+    };
+    if let Some(lift) = world.get_mut::<Lift>(entity) {
+        lift.goes_up = goes_up;
+    }
+    if let Some(state) = world.get_mut::<LiftState>(entity) {
+        state.moves = done.moves;
+        state.by.clone_from(&done.by);
+    }
+    stand_at(world, physics, row, plan, done.share);
+}
+
+fn stand_at(world: &mut World, physics: &mut PhysicsWorld, row: &Row, plan: &LiftPlan, share: Fx) {
+    let Some(entity) = row.entity else {
+        return;
+    };
+    let place = Placement {
+        at: plan.point_at(share),
+        ..plan.low
+    };
+    if let Some(pose) = world.get_mut::<Pose>(entity) {
+        pose.place = place;
+    }
+    physics.remove_body(entity);
+    physics
+        .spawn_body(entity, plan.setup.clone(), place)
+        .expect("it stood there when the level was opened");
+}
+
+pub(crate) fn follow_the_wheel(
+    world: &mut World,
+    physics: &mut PhysicsWorld,
+    plan: &Plan,
+    row: &Row,
+    lift: &LiftPlan,
+    laid: &BTreeSet<&str>,
+) {
+    let wheel = lift.driven_by.as_deref();
+    let wheel = wheel.filter(|wheel| laid.contains(wheel));
+    let share = wheel.and_then(|wheel| crank::share_of(world, plan, wheel));
+    if let Some(share) = share {
+        stand_at(world, physics, row, lift, share);
     }
 }

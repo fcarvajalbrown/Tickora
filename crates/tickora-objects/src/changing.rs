@@ -46,7 +46,7 @@ pub struct Waits {
     pub what: Vec<String>,
 }
 
-fn acts_at_once(kind: &str, setting: &str) -> bool {
+pub(crate) fn acts_at_once(kind: &str, setting: &str) -> bool {
     let settings: &[&str] = match kind {
         "door" => &[
             "creature",
@@ -106,7 +106,7 @@ fn needs_another_body(setting: &str, now: Option<&Value>, wanted: &Value) -> boo
     setting == OPENS_BY && now.is_some_and(is_dragged) != is_dragged(wanted)
 }
 
-fn moves_at_once(kind: &str) -> bool {
+pub(crate) fn moves_at_once(kind: &str) -> bool {
     matches!(
         kind,
         ANIMATED_MESH

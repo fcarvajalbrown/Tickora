@@ -20,6 +20,21 @@ pub struct MeterState {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MeterStates(BTreeMap<String, MeterState>);
 
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct MeterProgress {
+    value: i64,
+    used: Vec<UsedMark>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+struct UsedMark {
+    number: u32,
+    at: i64,
+    goes_up: bool,
+}
+
 fn parts(number: Hundredths) -> i64 {
     number.count() * TICKS_PER_SECOND
 }
@@ -78,6 +93,33 @@ impl MeterState {
         then.collect()
     }
 
+    fn progress(&self, meter: &Meter) -> MeterProgress {
+        let used = self.used_marks.iter().filter_map(|number| {
+            let mark = meter.marks.get(*number as usize)?;
+            Some(UsedMark {
+                number: *number,
+                at: mark.at.count(),
+                goes_up: mark.going == Going::Up,
+            })
+        });
+        MeterProgress {
+            value: self.value,
+            used: used.collect(),
+        }
+    }
+
+    fn lay(&mut self, meter: &Meter, done: &MeterProgress) {
+        self.value = done.value.clamp(parts(meter.from), parts(meter.to));
+        let marks = meter.marks.iter().zip(0u32..);
+        let used = marks.filter(|(mark, number)| {
+            let is_it = |used: &UsedMark| used.at == mark.at.count() || used.number == *number;
+            let goes_up = mark.going == Going::Up;
+            let mut used = done.used.iter().filter(|used| used.goes_up == goes_up);
+            mark.once && used.any(is_it)
+        });
+        self.used_marks = used.map(|(_, number)| number).collect();
+    }
+
     fn hash_into(&self, hasher: &mut StateHasher) {
         hasher.write_i64(self.value);
         hasher.write_u64(self.used_marks.len() as u64);
@@ -95,6 +137,34 @@ impl MeterStates {
                 .map(|(name, meter)| (name.clone(), MeterState::at_start(meter)))
                 .collect(),
         )
+    }
+
+    pub fn fits(&self, meters: &Meters) -> bool {
+        let known = meters.iter().map(|(name, _)| name);
+        self.0.keys().eq(known)
+    }
+
+    pub(crate) fn progress(&self, meters: &Meters) -> BTreeMap<String, MeterProgress> {
+        let known = meters.iter().filter_map(|(name, meter)| {
+            let state = self.0.get(name)?;
+            Some((name.clone(), state.progress(meter)))
+        });
+        known.collect()
+    }
+
+    pub(crate) fn lay(
+        &mut self,
+        meters: &Meters,
+        done: &BTreeMap<String, MeterProgress>,
+        told: &mut Vec<String>,
+    ) {
+        for (name, meter) in meters.iter() {
+            if let (Some(state), Some(done)) = (self.0.get_mut(name), done.get(name)) {
+                state.lay(meter, done);
+            }
+        }
+        let gone = done.keys().filter(|name| !self.0.contains_key(*name));
+        told.extend(gone.map(|name| format!("the meter {name} is gone")));
     }
 
     pub fn get(&self, name: &str) -> Option<&MeterState> {

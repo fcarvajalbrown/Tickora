@@ -10,6 +10,7 @@ use tickora_script::Thing;
 use crate::hand::Offer;
 use crate::pack::{MOST_PLACES, Pack};
 use crate::plan::Row;
+use crate::progress::ObjectProgress;
 use crate::stages::Objects;
 use crate::volume::Volume;
 
@@ -113,5 +114,19 @@ pub(crate) fn act_used(objects: &mut Objects, world: &mut World, row: &Row, plan
         take(objects, world, row, plan, Some(Thing::Player));
     } else {
         objects.note(row, None, "cannot be used: it was taken already");
+    }
+}
+
+pub(crate) fn keep(world: &World, row: &Row, plan: &ItemPlan, done: &mut ObjectProgress) {
+    let state = row.entity.and_then(|it| world.get::<ItemState>(it));
+    if let Some(state) = state {
+        done.taken = plan.at_start(row).left.saturating_sub(state.left);
+    }
+}
+
+pub(crate) fn lay(world: &mut World, row: &Row, done: &ObjectProgress) {
+    let state = row.entity.and_then(|it| world.get_mut::<ItemState>(it));
+    if let Some(state) = state {
+        state.left = state.left.saturating_sub(done.taken);
     }
 }

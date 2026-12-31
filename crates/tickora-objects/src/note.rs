@@ -8,6 +8,7 @@ use tickora_script::Thing;
 use crate::hand::Offer;
 use crate::journal;
 use crate::plan::Row;
+use crate::progress::ObjectProgress;
 use crate::stages::Objects;
 use crate::volume::Volume;
 
@@ -133,4 +134,17 @@ pub(crate) fn close(objects: &mut Objects, world: &World, who: Option<Thing>) ->
         objects.raise(row, "closed", who);
     }
     true
+}
+
+pub(crate) fn keep(world: &World, row: &Row, done: &mut ObjectProgress) {
+    let state = row.entity.and_then(|it| world.get::<NoteState>(it));
+    let state = state.copied().unwrap_or_default();
+    (done.read, done.gone) = (state.read, state.gone);
+}
+
+pub(crate) fn lay(world: &mut World, row: &Row, done: &ObjectProgress) {
+    let state = row.entity.and_then(|it| world.get_mut::<NoteState>(it));
+    if let Some(state) = state {
+        (state.read, state.gone) = (done.read, done.gone);
+    }
 }

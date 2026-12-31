@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use serde::{Deserialize, Serialize};
 use tickora_core::ecs::{Component, Entity, FieldValue, Fields, World};
 use tickora_core::fx::Fx;
@@ -17,6 +19,7 @@ use crate::hand::Offer;
 use crate::hung::{self, HungPlan, HungState};
 use crate::key::KeyPlan;
 use crate::plan::{Body, Plan, Row};
+use crate::progress::{ObjectProgress, changed};
 use crate::stages::Objects;
 use crate::volume::Volume;
 use crate::waiting::ticks;
@@ -273,6 +276,10 @@ impl DoorPlan {
             break_sound: row.text("break_sound"),
             holds_for: ticks(row.number("holds_for")),
         }
+    }
+
+    fn swing_at(&self, share: Fx) -> u32 {
+        (Fx::from_int(self.swing_ticks as i32) * share).floor_to_int() as u32
     }
 
     pub fn follow(&mut self, wheel: String) {
@@ -787,5 +794,62 @@ pub(crate) fn stand(
     match solid {
         Some(solid) => physics.spawn_body(entity, solid, Placement::at(door.at)),
         None => Ok(()),
+    }
+}
+
+pub(crate) fn keep(world: &World, row: &Row, door: &DoorPlan, done: &mut ObjectProgress) {
+    let Some(state) = row.entity.and_then(|it| world.get::<DoorState>(it)) else {
+        return;
+    };
+    let start = door.at_start(row);
+    done.locked = changed(state.locked, &start.locked);
+    (done.broken, done.struck) = (state.broken, state.ticks_struck);
+    if let Some(hung) = &door.hung {
+        hung::keep(world, row, hung, done);
+    } else if (state.opening, state.swing) != (start.opening, start.swing) {
+        done.open = Some(state.opening);
+        done.share = Fx::from_ratio(state.swing.into(), door.swing_ticks.into());
+        done.by.clone_from(&state.shut_by);
+    }
+}
+
+pub(crate) fn lay(
+    world: &mut World,
+    physics: &mut PhysicsWorld,
+    row: &Row,
+    door: &DoorPlan,
+    done: &ObjectProgress,
+) {
+    let Some(state) = state(world, row) else {
+        return;
+    };
+    state.locked = done.locked.unwrap_or(state.locked);
+    (state.broken, state.ticks_struck) = (done.broken, done.struck);
+    if let Some(open) = done.open {
+        state.opening = open;
+        state.swing = door.swing_at(done.share + Fx::EPSILON);
+        state.shut_by = done.by.clone().filter(|_| !open);
+    }
+    if let Some(hung) = &door.hung {
+        hung::lay(world, physics, row, hung, done);
+    }
+}
+
+pub(crate) fn follow_the_wheel(
+    world: &mut World,
+    plan: &Plan,
+    row: &Row,
+    door: &DoorPlan,
+    laid: &BTreeSet<&str>,
+) {
+    let wheel = door.driven_by.as_deref();
+    let wheel = wheel.filter(|wheel| laid.contains(wheel));
+    let share = wheel.and_then(|wheel| crank::share_of(world, plan, wheel));
+    let state = state(world, row).filter(|state| !state.broken);
+    if let (Some(share), Some(state)) = (share, state)
+        && !(state.locked && share > Fx::ZERO && !state.is_open())
+    {
+        state.swing = door.swing_at(share);
+        state.opening = state.swing > 0;
     }
 }

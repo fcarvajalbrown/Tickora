@@ -1,3 +1,4 @@
+use std::cell::OnceCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
@@ -13,10 +14,12 @@ use tickora_project::{ANIMATED_MESH, Hundredths, Kind, Line, Object, ObjectId, T
 use tickora_script::{Kept, Thing};
 
 use crate::animation::{AnimatedPlan, AnimationState};
+use crate::changing::{acts_at_once, moves_at_once};
 use crate::climb::ClimbPlan;
 use crate::crank::{CrankPlan, CrankState};
 use crate::creature::{CreaturePlan, CreatureState, HunterState};
 use crate::door::{DoorPlan, DoorState};
+use crate::events::hash_text;
 use crate::exit::{ExitPlan, ExitState};
 use crate::hung::{HungPlan, HungState};
 use crate::item::{ItemPlan, ItemState};
@@ -96,6 +99,7 @@ pub(crate) struct Plan {
     named: BTreeMap<String, Vec<usize>>,
     level: Option<(Rc<Kind>, BTreeMap<String, Value>)>,
     level_lines: Vec<Run>,
+    print: OnceCell<u64>,
 }
 
 impl Component for Placed {
@@ -258,6 +262,25 @@ impl Row {
         }
         self.entity = Some(entity);
         Ok(())
+    }
+
+    fn hash_what_waits_for_a_new_game(&self, hasher: &mut StateHasher) {
+        let base = self.kind.base();
+        hash_text(hasher, &self.id);
+        hash_text(hasher, base);
+        if !moves_at_once(base) {
+            Component::hash_into(&self.at, hasher);
+            for part in self.turn {
+                part.hash_into(hasher);
+            }
+        }
+        hasher.write_bool(self.text("opens_by") == "drag");
+        for (name, value) in &self.settings {
+            if !acts_at_once(base, name) {
+                hash_text(hasher, name);
+                hash_text(hasher, &format!("{value:?}"));
+            }
+        }
     }
 
     pub fn flag(&self, name: &str) -> bool {
@@ -468,6 +491,7 @@ impl Plan {
             rows,
             level: Some((Rc::new(world_kind.clone()), settings.collect())),
             level_lines: level.on().iter().map(|line| run(line, false)).collect(),
+            print: OnceCell::new(),
         })
     }
 
@@ -489,7 +513,18 @@ impl Plan {
             rows,
             level: self.level.clone(),
             level_lines: setup.level.on().iter().map(|it| run(it, false)).collect(),
+            print: OnceCell::new(),
         }
+    }
+
+    pub fn print(&self) -> u64 {
+        *self.print.get_or_init(|| {
+            let mut hasher = StateHasher::new();
+            for row in self.rows.iter().filter(|row| row.kind.is_working()) {
+                row.hash_what_waits_for_a_new_game(&mut hasher);
+            }
+            hasher.finish()
+        })
     }
 
     pub fn row(&self, id: &str) -> Option<&Row> {

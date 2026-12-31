@@ -10,6 +10,7 @@ use tickora_script::{Kept, Thing};
 use crate::events::{hash_thing, name_of};
 use crate::hand::Offer;
 use crate::plan::{Plan, Row};
+use crate::progress::{ObjectProgress, changed, share_of as share_between};
 use crate::stages::Objects;
 use crate::volume::Volume;
 
@@ -492,6 +493,37 @@ pub(crate) fn answer(plan: &CrankPlan, state: &CrankState, reading: &str) -> Kep
             let percent = plan.share(state) * Fx::from_int(100);
             Kept::Whole((percent + Fx::from_ratio(1, 2)).floor_to_int())
         }
+    }
+}
+
+pub(crate) fn keep(world: &World, row: &Row, plan: &CrankPlan, done: &mut ObjectProgress) {
+    let Some(state) = row.entity.and_then(|it| world.get::<CrankState>(it)) else {
+        return;
+    };
+    let start = plan.at_start(row);
+    done.locked = changed(state.locked, &start.locked);
+    let place = |it: &CrankState| (it.at, it.open, it.end, it.goal);
+    if place(state) != place(&start) {
+        done.open = Some(state.open);
+        done.end = state.end;
+        done.share = share_between(state.at, plan.turns_to);
+        done.goal = state.goal.map(|goal| share_between(goal, plan.turns_to));
+        done.by.clone_from(&state.by);
+    }
+}
+
+pub(crate) fn lay(world: &mut World, row: &Row, plan: &CrankPlan, done: &ObjectProgress) {
+    let Some(state) = state(world, row) else {
+        return;
+    };
+    state.locked = done.locked.unwrap_or(state.locked);
+    if let Some(open) = done.open {
+        state.at = plan.turns_to * done.share;
+        state.clicked_at = state.at;
+        state.open = open;
+        state.end = done.end;
+        state.goal = done.goal.map(|goal| plan.turns_to * goal);
+        state.by.clone_from(&done.by);
     }
 }
 

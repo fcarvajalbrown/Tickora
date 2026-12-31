@@ -92,6 +92,17 @@ impl Beings {
         self.whereabouts.is_empty() && self.on_the_way.is_empty()
     }
 
+    pub fn all_whereabouts(&self) -> &BTreeMap<String, String> {
+        &self.whereabouts
+    }
+
+    pub(crate) fn at_rest_in(whereabouts: BTreeMap<String, String>) -> Beings {
+        Beings {
+            whereabouts,
+            ..Beings::default()
+        }
+    }
+
     pub fn whereabouts(&self, name: &str) -> Option<&str> {
         self.whereabouts.get(name).map(String::as_str)
     }

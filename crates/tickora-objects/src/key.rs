@@ -9,6 +9,7 @@ use tickora_script::Thing;
 
 use crate::hand::Offer;
 use crate::plan::Row;
+use crate::progress::ObjectProgress;
 use crate::stages::Objects;
 use crate::volume::Volume;
 
@@ -130,4 +131,21 @@ pub(crate) fn unlocked_a_door(
         *state = KeyState::Gone;
     }
     objects.raise(row, "used", who);
+}
+
+pub(crate) fn keep(world: &World, row: &Row, done: &mut ObjectProgress) {
+    let state = row.entity.and_then(|it| world.get::<KeyState>(it));
+    let state = state.copied().unwrap_or_default();
+    done.taken = u32::from(state != KeyState::Lying);
+    done.used_up = state == KeyState::Gone;
+}
+
+pub(crate) fn lay(world: &mut World, row: &Row, done: &ObjectProgress) {
+    if let Some(state) = state(world, row).filter(|_| done.taken > 0) {
+        *state = if done.used_up {
+            KeyState::Gone
+        } else {
+            KeyState::Carried
+        };
+    }
 }

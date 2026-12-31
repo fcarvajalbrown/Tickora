@@ -32,6 +32,7 @@ mod oil;
 mod pack;
 mod plan;
 mod points;
+mod progress;
 mod saving;
 pub mod shelf;
 pub mod shine;
@@ -70,6 +71,9 @@ pub use note::{NoteState, Page};
 pub use oil::OilState;
 pub use pack::{Held, MOST_PLACES, NotMade, Pack};
 pub use plan::{MOST_WORKING_OBJECTS, Placed, Switched};
+pub use progress::{
+    Ground, LevelProgress, ObjectProgress, PROGRESS_VERSION, Progress, Standpoint, Who,
+};
 pub use saving::{CheckpointState, SavePlaceState, Wanted};
 pub use shelf::{Crossed, OpenLevel, Shelf};
 pub use shine::Shine;

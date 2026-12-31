@@ -9,6 +9,7 @@ use tickora_script::Thing;
 use crate::crossing::Crossing;
 use crate::hand::Offer;
 use crate::plan::Row;
+use crate::progress::{ObjectProgress, changed};
 use crate::stages::{Objects, Seen};
 use crate::volume::Volume;
 
@@ -191,4 +192,15 @@ pub(crate) fn act(world: &mut World, row: &Row, action: &str) -> bool {
     let locked = action == "lock";
     let state = state(world, row).filter(|state| state.locked != locked);
     state.map(|state| state.locked = locked).is_some()
+}
+
+pub(crate) fn keep(world: &World, row: &Row, done: &mut ObjectProgress) {
+    let state = row.entity.and_then(|it| world.get::<ExitState>(it));
+    done.locked = state.and_then(|state| changed(state.locked, &row.flag("locked")));
+}
+
+pub(crate) fn lay(world: &mut World, row: &Row, done: &ObjectProgress) {
+    if let (Some(state), Some(locked)) = (state(world, row), done.locked) {
+        state.locked = locked;
+    }
 }

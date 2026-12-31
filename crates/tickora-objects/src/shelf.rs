@@ -13,6 +13,7 @@ use crate::coming::Coming;
 use crate::crossing::{Arrival, Crossing};
 use crate::events::hash_text;
 use crate::following::{Beings, Follower};
+use crate::progress::{LevelProgress, Progress};
 use crate::stages::Objects;
 
 pub const MOST_CROSSINGS_KEPT: usize = 1_000;
@@ -38,6 +39,7 @@ struct Kept {
 pub struct Shelf {
     kept: Kept,
     crossed: VecDeque<Crossed>,
+    left: BTreeMap<String, LevelProgress>,
 }
 
 pub struct OpenLevel<'a> {
@@ -72,6 +74,29 @@ impl Shelf {
             self.crossed.pop_front();
         }
         self.crossed.push_back(crossed);
+    }
+
+    pub fn left(&self) -> &BTreeMap<String, LevelProgress> {
+        &self.left
+    }
+
+    pub fn knows_what_was_left(&mut self, level: &str, progress: LevelProgress) {
+        self.left.insert(level.to_string(), progress);
+    }
+
+    pub fn arrived_at(&self) -> &str {
+        &self.kept.arrived_at
+    }
+
+    pub fn goes_on(&mut self, progress: &Progress, level: &str, objects: &mut Objects) {
+        self.crossed.clear();
+        if self.is_empty() {
+            return;
+        }
+        self.kept.here = level.to_string();
+        self.kept.arrived_at = progress.arrived_at().to_string();
+        self.kept.beings = Beings::at_rest_in(progress.where_each_being_is());
+        self.tell_who_is_here(objects);
     }
 
     pub fn beings(&self) -> &Beings {
@@ -170,6 +195,7 @@ impl Shelf {
         player: Entity,
         room: OpenLevel,
     ) -> Result<Parts, SaveError> {
+        let left = room.objects.progress(room.world);
         let (away, carried) =
             Away::put_away(level, player, room.world, room.physics, room.objects)?;
         self.remember(Crossed {
@@ -179,6 +205,7 @@ impl Shelf {
             print: away.print(),
         });
         self.kept.away.insert(level.to_string(), away);
+        self.knows_what_was_left(level, left);
         Ok(carried)
     }
 
@@ -195,6 +222,7 @@ impl Shelf {
             put_in_for_the_first_time(player, carried, room.world)?;
             return Ok(false);
         };
+        self.left.remove(level);
         away.take_out(room.world, room.physics, room.objects)?;
         room.world.put_in(player, carried, away.seats())?;
         self.remember(Crossed {
@@ -238,6 +266,7 @@ impl Shelf {
         Ok(Shelf {
             kept,
             crossed: VecDeque::new(),
+            left: BTreeMap::new(),
         })
     }
 }

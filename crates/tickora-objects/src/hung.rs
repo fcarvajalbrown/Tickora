@@ -12,6 +12,7 @@ use tickora_script::Thing;
 use crate::events::{hash_thing, name_of};
 use crate::hand::Offer;
 use crate::plan::Row;
+use crate::progress::ObjectProgress;
 use crate::stages::Objects;
 use crate::volume::Volume;
 
@@ -365,4 +366,45 @@ pub(crate) fn step(
         physics.fling(entity, Fx::ZERO);
     }
     physics.drive(entity, speed, gain);
+}
+
+pub(crate) fn keep(world: &World, row: &Row, plan: &HungPlan, done: &mut ObjectProgress) {
+    let state = row.entity.and_then(|it| world.get::<HungState>(it));
+    let moved = state.filter(|it| it.open != plan.starts_open || it.goal.is_some());
+    if let Some(state) = moved {
+        let goal = |opens: bool| if opens { Fx::ONE } else { Fx::ZERO };
+        done.open = Some(state.open);
+        done.share = plan.share(state);
+        done.goal = state.goal.map(goal);
+        done.by.clone_from(&state.by);
+    }
+}
+
+pub(crate) fn lay(
+    world: &mut World,
+    physics: &mut PhysicsWorld,
+    row: &Row,
+    plan: &HungPlan,
+    done: &ObjectProgress,
+) {
+    let (Some(entity), Some(open)) = (row.entity, done.open) else {
+        return;
+    };
+    let Some(state) = world.get_mut::<HungState>(entity) else {
+        return;
+    };
+    *state = HungState {
+        at: plan.hang.opens_to * done.share,
+        open,
+        goal: done.goal.map(|goal| goal > Fx::ZERO),
+        by: done.by.clone(),
+    };
+    let hang = Hang {
+        starts_at: state.at,
+        ..plan.hang
+    };
+    physics.remove_body(entity);
+    physics
+        .spawn_hung(entity, plan.setup.clone(), plan.shut, &hang)
+        .expect("it was hung there when the level was opened");
 }

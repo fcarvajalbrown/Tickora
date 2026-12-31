@@ -13,6 +13,7 @@ use tickora_script::Thing;
 use crate::events::hash_text;
 use crate::hand::Offer;
 use crate::plan::Row;
+use crate::progress::{ObjectProgress, changed};
 use crate::shine::{Shine, fixed};
 use crate::stages::{Objects, Seen};
 use crate::volume::Volume;
@@ -245,6 +246,21 @@ pub(crate) fn step(world: &mut World, row: &Row, plan: &LampPlan) {
             (state.fade + 1).min(plan.fade_ticks)
         } else {
             state.fade.saturating_sub(1)
+        };
+    }
+}
+
+pub(crate) fn keep(world: &World, row: &Row, plan: &LampPlan, done: &mut ObjectProgress) {
+    let state = row.entity.and_then(|it| world.get::<LampState>(it));
+    done.lit = state.and_then(|state| changed(state.lit, &plan.at_start(row).lit));
+}
+
+pub(crate) fn lay(world: &mut World, row: &Row, plan: &LampPlan, done: &ObjectProgress) {
+    let state = row.entity.and_then(|it| world.get_mut::<LampState>(it));
+    if let (Some(state), Some(lit)) = (state, done.lit) {
+        *state = LampState {
+            lit,
+            fade: if lit { plan.fade_ticks } else { 0 },
         };
     }
 }

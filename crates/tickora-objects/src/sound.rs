@@ -6,6 +6,7 @@ use tickora_core::noise::{Hearing, Location, Noise, hears};
 use tickora_project::Object;
 
 use crate::plan::Row;
+use crate::progress::ObjectProgress;
 use crate::stages::Objects;
 use crate::volume::Volume;
 use crate::waiting::TICKS_PER_SECOND;
@@ -165,6 +166,27 @@ pub(crate) fn step(objects: &mut Objects, world: &mut World, row: &Row, plan: &S
     }
     if played.is_multiple_of(TICKS_BETWEEN_NOISES) {
         objects.noise(plan.at, plan.loudness);
+    }
+}
+
+pub(crate) fn keep(world: &World, row: &Row, done: &mut ObjectProgress) {
+    let state = row.entity.and_then(|it| world.get::<SoundState>(it));
+    if let Some(state) = state.filter(|state| **state != SoundState::at_start(row)) {
+        (done.playing, done.ticks) = (Some(state.playing), state.ticks_played);
+    }
+}
+
+pub(crate) fn lay(world: &mut World, row: &Row, plan: &SoundPlan, done: &ObjectProgress) {
+    let state = row.entity.and_then(|it| world.get_mut::<SoundState>(it));
+    if let (Some(state), Some(playing)) = (state, done.playing) {
+        *state = SoundState {
+            playing,
+            ticks_played: if plan.is_loop {
+                done.ticks
+            } else {
+                done.ticks.min(plan.length)
+            },
+        };
     }
 }
 

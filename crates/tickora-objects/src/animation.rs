@@ -6,6 +6,7 @@ use tickora_project::{ANIMATIONS, AnimationWords};
 
 use crate::drawn::Posed;
 use crate::plan::Row;
+use crate::progress::{ObjectProgress, share_of};
 use crate::stages::Objects;
 use crate::waiting::{TICKS_PER_SECOND, ticks};
 
@@ -287,6 +288,41 @@ pub(crate) fn step(objects: &mut Objects, world: &mut World, row: &Row, plan: &A
     }
     if passed.the_end {
         objects.raise(row, words.finished, None);
+    }
+}
+
+pub(crate) fn keep(world: &World, row: &Row, plan: &AnimatedPlan, done: &mut ObjectProgress) {
+    let state = row.entity.and_then(|it| world.get::<AnimationState>(it));
+    let newest = state.and_then(|state| state.layers.last());
+    let Some((layer, animation)) = newest.and_then(|it| Some((it, plan.of(it)?))) else {
+        return;
+    };
+    let start = plan.at_start();
+    let began = &start.layers[0];
+    let only_goes_round = animation.is_loop && (layer.number, layer.runs) == (0, began.runs);
+    if layer != began && !only_goes_round {
+        done.animation = Some(layer.number);
+        done.share = share_of(layer.at, animation.length);
+        done.playing = Some(layer.runs);
+    }
+}
+
+pub(crate) fn lay(world: &mut World, row: &Row, plan: &AnimatedPlan, done: &ObjectProgress) {
+    let state = row
+        .entity
+        .and_then(|it| world.get_mut::<AnimationState>(it));
+    let (Some(state), Some(number)) = (state, done.animation) else {
+        return;
+    };
+    let animation = plan.animations.get(usize::from(number));
+    let known = animation.filter(|it| number == 0 || !it.name.is_empty());
+    if let Some(animation) = known {
+        state.layers = vec![AnimationLayer {
+            number,
+            at: animation.length * done.share,
+            share: Fx::ONE,
+            runs: done.playing.unwrap_or(false),
+        }];
     }
 }
 

@@ -18,6 +18,8 @@ use crate::points::Found;
 const BESIDE_CM: [i32; 4] = [25, 50, 75, 100];
 const AROUND: [(i32, i32); 4] = [(1, 0), (0, 1), (-1, 0), (0, -1)];
 const START_DROP_CM: i32 = 50;
+const SAFE_DROP_CM: i32 = 300;
+const OVER_THE_FLOOR_CM: i32 = 20;
 pub(crate) const NODES_AHEAD: usize = 10;
 const FAR_FROM_A_NODE_CM: i32 = 200;
 const STRAIGHT_AT_CM: i32 = 200;
@@ -145,16 +147,49 @@ impl Solids {
     }
 
     pub fn room_to_stand(&self, physics: &PhysicsWorld, at: Location) -> Option<Location> {
-        let beside = BESIDE_CM.into_iter().flat_map(|far| {
+        let drop = Fx::from_int(START_DROP_CM);
+        self.places_near(physics, at, drop).next()
+    }
+
+    pub fn safe_to_stand(&self, physics: &PhysicsWorld, at: Location) -> Option<Location> {
+        let drop = Fx::from_int(SAFE_DROP_CM);
+        let chest = |feet: &Location| above(*feet, self.person.chest_cm);
+        let mut places = self.places_near(physics, at, drop);
+        places.find(|feet| self.level.inside(chest(feet)).is_none())
+    }
+
+    fn places_near<'a>(
+        &'a self,
+        physics: &'a PhysicsWorld,
+        at: Location,
+        drop: Fx,
+    ) -> impl Iterator<Item = Location> + 'a {
+        let beside = BESIDE_CM.into_iter().flat_map(move |far| {
             let ways = AROUND.into_iter();
             ways.map(move |(x, y)| {
                 let [x, y] = [x, y].map(|way: i32| Fx::from_int(way * far));
                 Location::new(at.x + x, at.y + y, at.z)
             })
         });
+        let characters = on(Channel::Characters);
+        let body = self.person.body;
         [at].into_iter()
             .chain(beside)
-            .find_map(|at| self.person.stand(physics, at))
+            .filter_map(move |at| body.stand(physics, at, drop, &characters))
+    }
+
+    pub(crate) fn floor_at(&self, physics: &PhysicsWorld, at: Location) -> Option<Location> {
+        let over = above(at, OVER_THE_FLOOR_CM);
+        let under = above(at, -OVER_THE_FLOOR_CM);
+        let speck = Shape::Sphere { radius: SPECK };
+        let characters = on(Channel::Characters);
+        let around = physics.overlap(&speck, Placement::at(over), &characters);
+        let is_buried = around.is_ok_and(|around| around.contains(&Struck::Level));
+        if is_buried || self.level.inside(over).is_some() {
+            return None;
+        }
+        let floor = physics.line_trace(over, under, &characters)?;
+        Some(Location::new(at.x, at.y, floor.at.z))
     }
 
     pub fn physics(&self) -> PhysicsWorld {

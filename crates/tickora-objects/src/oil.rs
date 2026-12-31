@@ -9,6 +9,7 @@ use tickora_script::Thing;
 
 use crate::hand::Offer;
 use crate::plan::Row;
+use crate::progress::ObjectProgress;
 use crate::stages::Objects;
 use crate::volume::Volume;
 use crate::waiting::ticks;
@@ -72,4 +73,16 @@ pub(crate) fn act_used(objects: &mut Objects, world: &mut World, row: &Row, plan
     objects.sound(&plan.sound, plan.at);
     objects.noise(plan.at, plan.loudness);
     objects.pour(plan.ticks);
+}
+
+pub(crate) fn keep(world: &World, row: &Row, done: &mut ObjectProgress) {
+    let state = row.entity.and_then(|it| world.get::<OilState>(it));
+    done.taken = u32::from(state.is_some_and(|state| state.taken));
+}
+
+pub(crate) fn lay(world: &mut World, row: &Row, done: &ObjectProgress) {
+    let state = row.entity.and_then(|it| world.get_mut::<OilState>(it));
+    if let Some(state) = state {
+        state.taken = done.taken > 0;
+    }
 }

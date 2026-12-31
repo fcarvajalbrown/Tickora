@@ -31,6 +31,7 @@ use crate::note::{NoteState, Page};
 use crate::oil::OilState;
 use crate::plan::{Body, Plan, Row, Switched};
 use crate::points::Points;
+use crate::progress::LevelProgress;
 use crate::saving::{CheckpointState, SavePlaceState, Wanted};
 use crate::shine::{self, Shine};
 use crate::sound::{Playing, SoundState};
@@ -56,6 +57,7 @@ const HELD: &str = "held";
 const CLIMBS: &str = "climbs";
 const SOUNDS_GOING_ON: &str = "sounds_going_on";
 const SAVES_ON_ARRIVAL: &str = "saves_on_arrival";
+const LEVEL_PRINT: &str = "level_print";
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Ending {
@@ -624,6 +626,7 @@ impl Objects {
 
     pub fn save(&self, parts: &mut Parts) -> Result<(), SaveError> {
         let state = &self.state;
+        parts.put(LEVEL_PRINT, &self.plan.print())?;
         parts.put("events", &state.events)?;
         parts.put("waiting", &state.waiting)?;
         parts.put("late", &state.late)?;
@@ -657,6 +660,11 @@ impl Objects {
 
     pub fn load(&mut self, parts: &mut Parts, world: &World) -> Result<(), SaveError> {
         self.plan.check(world)?;
+        let print = parts.take_if_there::<u64>(LEVEL_PRINT)?;
+        if print.is_some_and(|print| print != self.plan.print()) {
+            let changed = "the things of the level have changed since";
+            return Err(SaveError::misfit("the level", changed));
+        }
         self.state = State {
             events: parts.take("events")?,
             waiting: parts.take("waiting")?,
@@ -686,6 +694,47 @@ impl Objects {
         }
         self.told = Told::default();
         Ok(())
+    }
+
+    pub(crate) fn keep_the_story(&self, progress: &mut LevelProgress) {
+        let state = &self.state;
+        let leaves = state.crossing.is_some();
+        let is_leaving = |event: &Event| {
+            leaves && event.object == Thing::Level && event.event == LEFT
+        };
+        let events = state.events.iter().filter(|event| !is_leaving(event));
+        progress.events = events.cloned().collect();
+        progress.late = state.late.iter().cloned().collect();
+        let timers = state.waiting.iter().map(|call| call.function.clone());
+        progress.timers = timers.collect();
+        progress.table.clone_from(&state.table);
+        progress.used_once.clone_from(&state.used_once);
+        progress.dropped.clone_from(&state.dropped);
+        progress.ending.clone_from(&state.ending);
+        progress.open_note.clone_from(&state.open_note);
+    }
+
+    pub(crate) fn tell_the_story_on(&mut self, progress: &LevelProgress, is_here: bool) {
+        let plan = Rc::clone(&self.plan);
+        let is_known = |thing: &Thing| match thing {
+            Thing::Object(id) => plan.row(id).is_some(),
+            Thing::Level | Thing::Player => true,
+        };
+        let events = progress.events.iter();
+        let events = events.filter(|event| is_known(&event.object));
+        let late = progress.late.iter().filter(|call| is_known(&call.me));
+        self.state = State {
+            events: events.cloned().collect(),
+            late: late.cloned().collect(),
+            table: progress.table.clone(),
+            used_once: progress.used_once.clone(),
+            ending: progress.ending.clone().filter(|_| is_here),
+            ..State::default()
+        };
+        let open_note = progress.open_note.as_deref();
+        if let Some(row) = open_note.and_then(|id| plan.row(id)) {
+            self.raise(row, "closed", Some(Thing::Player));
+        }
     }
 
     pub fn hear_later(&mut self, noises: &[Noise]) {
@@ -841,13 +890,16 @@ impl Objects {
         crossing::arrival(&self.plan, wanted)
     }
 
-    pub fn arrive(&mut self, world: &mut World, feet: Location, arrival: &Arriving) {
-        let plan = Rc::clone(&self.plan);
-        for row in &plan.rows {
+    pub fn stands_in_the_exits(&self, world: &mut World, feet: Location) {
+        for row in &self.plan.rows {
             if let Body::Exit(plan) = &row.body {
                 exit::arrive(world, row, plan, feet);
             }
         }
+    }
+
+    pub fn arrive(&mut self, world: &mut World, feet: Location, arrival: &Arriving) {
+        self.stands_in_the_exits(world, feet);
         if arrival.is_return {
             self.raise_in_the_level(ENTERED);
         }

@@ -23,6 +23,7 @@ use crate::drawn::{Drawn, Posed};
 use crate::events::hash_text;
 use crate::plan::{Body, Plan, Row};
 use crate::points::{Points, Region, door_at, index_of_the_door};
+use crate::progress::{ObjectProgress, changed};
 use crate::stages::{Objects, Setup};
 use crate::volume::Volume;
 use crate::waiting::{TICKS_PER_SECOND, ticks};
@@ -1059,5 +1060,17 @@ pub(crate) fn step(
         objects.raise(row, "caught", player());
         objects.sound(&creature.caught_sound, now_at);
         objects.end(false, &creature.ending);
+    }
+}
+
+pub(crate) fn keep(world: &World, row: &Row, plan: &CreaturePlan, done: &mut ObjectProgress) {
+    let state = row.entity.and_then(|it| world.get::<CreatureState>(it));
+    done.asleep = state.and_then(|state| changed(state.asleep, &plan.at_start(row).asleep));
+}
+
+pub(crate) fn lay(world: &mut World, row: &Row, done: &ObjectProgress) {
+    let state = row.entity.and_then(|it| world.get_mut::<CreatureState>(it));
+    if let (Some(state), Some(asleep)) = (state, done.asleep) {
+        state.asleep = asleep;
     }
 }

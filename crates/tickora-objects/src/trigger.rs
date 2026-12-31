@@ -9,6 +9,7 @@ use tickora_script::Thing;
 use crate::events::hash_thing;
 use crate::hand::Offer;
 use crate::plan::Row;
+use crate::progress::ObjectProgress;
 use crate::stages::{Objects, Seen};
 use crate::volume::Volume;
 use crate::waiting::ticks;
@@ -148,6 +149,28 @@ pub(crate) fn look(
 impl TriggerState {
     pub fn is_occupied(&self) -> bool {
         !self.inside.is_empty()
+    }
+}
+
+pub(crate) fn keep(world: &World, row: &Row, done: &mut ObjectProgress) {
+    let state = row.entity.and_then(|it| world.get::<TriggerState>(it));
+    let Some(state) = state else {
+        return;
+    };
+    done.inside = state.inside.contains(&Thing::Player);
+    done.looked_at = state.look_is_told;
+}
+
+pub(crate) fn lay(world: &mut World, row: &Row, plan: &TriggerPlan, done: &ObjectProgress) {
+    let state = row.entity.and_then(|it| world.get_mut::<TriggerState>(it));
+    let Some(state) = state else {
+        return;
+    };
+    if done.inside {
+        state.inside = vec![Thing::Player];
+    }
+    if done.looked_at {
+        (state.look_is_told, state.ticks_looked_at) = (true, plan.look_ticks);
     }
 }
 
