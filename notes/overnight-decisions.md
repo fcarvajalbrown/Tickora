@@ -1793,3 +1793,19 @@ On `overnight/glass`, `docs/design/glass.md`. "Amnesia" is the public source of 
 | What glass mirrors | a. The soft light of the room (recommended until row 68, mirrors, is built). b. A cube picture named in `reflection`, which the file already keeps | a | b | `mirrored_start` |
 | The player's switch for bending, planned in `surfaces.md` | a. Not yet (recommended until a card is measured). b. On and off in the settings | a | On and off | Not built |
 | Glass in the debug views | a. Solid in Triangles and Culling, clear in the light view (recommended: a colour that means something must not mix). b. Clear in all | a | Not applicable | `shading.rs` |
+
+## Mirrors (open, for Felipe)
+
+On `overnight/mirrors`, `docs/design/mirrors.md`. "Amnesia" is the public source of HPL2, the notes on The Bunker and four web searches.
+
+| Question | Options | Taken, and why | Amnesia | Undo |
+| --- | --- | --- | --- | --- |
+| What does a player see of himself in a mirror | a. The room without him (recommended until he has a body: an empty mirror also suits a horror game, and nothing is wrong that a maker did not choose). b. A figure of the maker's that only mirrors show. It needs a new setting on an object. c. No mirrors before he has a body | a | Not found, neither in the source nor in the searches | Nothing to undo |
+| His lamp in the mirror | a. Its light on the walls and none in his hand, as today (recommended with a. above). b. A lantern that only mirrors show, floating without a body | a | Not found | Nothing to undo |
+| What metal, bottles and windows mirror | a. The soft light of the room, as today (recommended until b. is decided). b. A still cube picture baked for each room and kept beside the baked light, about 260 KB (the next step: brass and glass gain most). It is stored, so it is yours to choose. c. A cube picture taken when a level is loaded, nothing stored, some loading time. d. A cube picture that the material names, made by hand | a | b and d: its materials name a cube picture | `starting_light` in the shaders |
+| How many mirrors in one picture | a. One plane, the largest (recommended: a second one costs as much again). b. Two | a | Its guide: never more than one in view | `largest` in `renderer/mirrors.rs` |
+| Size of the mirrored picture | a. Half (recommended). b. Whole, sharper, up to four times the pixels. c. A third | a | Half, for its water | `SMALLER` |
+| Contact shadows in a mirror | a. None (recommended: they would cost most of what the mirror costs). b. As in the room | a | Not looked up | `occlusion` in `record3` |
+| `clear` when it is left out | a. 0.95, as on glass (recommended: a thin film of dust). b. 1, a perfect one | a | Not applicable | `Material::mirror` in `surface.rs` |
+| The player's switch | a. On and off, off is dull metal (recommended, as `surfaces.md` planned). b. None until a card is measured | a | On and off: `WorldReflection` in `LuxConfigHandler.cpp` | `Field::Mirrors` |
+| A dirty mirror of the starter | a. Painted by `tools/mirror_dirt` (recommended: same bytes again). b. A scanned picture with CC0 | a | Not applicable | `mirror_dirt.png` |
