@@ -733,6 +733,10 @@ impl EditorApp {
     }
 
     pub fn show(&mut self, ui: &mut Ui) {
+        if self.has_lost_its_graphics() {
+            self.leave_without_graphics(ui.ctx());
+            return;
+        }
         self.serve_link(ui.ctx());
         self.watch_files(ui.ctx());
         self.tend_the_light(ui.ctx());
@@ -1661,6 +1665,9 @@ impl eframe::App for EditorApp {
     fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
         self.show(ui);
         self.choose_folder(ui.ctx(), frame);
+        if self.has_lost_its_graphics() {
+            self.leave_without_graphics(ui.ctx());
+        }
     }
 
     fn on_exit(&mut self) {
@@ -1675,5 +1682,15 @@ impl eframe::App for EditorApp {
         self.file.keep(&self.seen);
         self.memory.save();
         self.terminals.end_all();
+    }
+}
+
+impl Drop for EditorApp {
+    fn drop(&mut self) {
+        if std::thread::panicking()
+            && let Some(project) = &mut self.project
+        {
+            project.keep_unsaved_work();
+        }
     }
 }

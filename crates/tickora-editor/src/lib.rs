@@ -66,13 +66,14 @@ mod when;
 mod windows;
 mod writing;
 
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use eframe::NativeOptions;
+use eframe::{AppCreator, NativeOptions};
 use egui::{IconData, ViewportBuilder};
 use egui_wgpu::{WgpuSetup, WgpuSetupExisting};
-use tickora_app::Game;
+use tickora_app::{Game, report};
 use tickora_render::{AdapterChoice, GraphicsDevice, Image};
 
 use crate::apart::Shown;
@@ -120,35 +121,47 @@ pub(crate) fn open_window(
 ) -> Result<(), String> {
     let graphics = GraphicsDevice::new(AdapterChoice::from_env()?)?;
     let options = window_options(&graphics, layout.window())?;
-    eframe::run_native(
-        TITLE,
-        options,
-        Box::new(move |creation| {
-            let panels = creation
-                .wgpu_render_state
-                .clone()
-                .ok_or("the window has no graphics card")?;
-            let mut app = EditorApp::new(&creation.egui_ctx, layout)
-                .with_graphics(Graphics {
-                    device: graphics,
-                    panels,
-                })
-                .with_settings(settings)
-                .with_game(game)
-                .with_play_apart(Shown::InAWindow);
-            app.play_with_sound();
-            app.play_with_controllers();
-            app.remember_the_levels();
-            app.keep_backups();
-            let app = match &theme {
-                Some(theme) => app.with_theme(theme),
-                None => app,
-            };
-            let app = app.with_project(project).with_shells().with_link();
-            Ok(Box::new(app))
-        }),
+    let device = graphics.clone();
+    let create: AppCreator = Box::new(move |creation| {
+        let panels = creation
+            .wgpu_render_state
+            .clone()
+            .ok_or("the window has no graphics card")?;
+        let mut app = EditorApp::new(&creation.egui_ctx, layout)
+            .with_graphics(Graphics { device, panels })
+            .with_settings(settings)
+            .with_game(game)
+            .with_play_apart(Shown::InAWindow);
+        app.play_with_sound();
+        app.play_with_controllers();
+        app.remember_the_levels();
+        app.keep_backups();
+        let app = match &theme {
+            Some(theme) => app.with_theme(theme),
+            None => app,
+        };
+        let app = app.with_project(project).with_shells().with_link();
+        Ok(Box::new(app))
+    });
+    let ran = catch_unwind(AssertUnwindSafe(|| eframe::run_native(TITLE, options, create)));
+    if let Some(loss) = graphics.loss() {
+        report::failed(TITLE, &without_graphics(&loss.reason), None);
+        return Err("the editor closed because its graphics stopped".to_string());
+    }
+    match ran {
+        Ok(ended) => ended.map_err(|error| format!("the editor window failed: {error}")),
+        Err(panic) => resume_unwind(panic),
+    }
+}
+
+fn without_graphics(reason: &str) -> String {
+    format!(
+        "The graphics stopped working, so the editor has to close. This can happen when the \
+         graphics driver restarts or is updated.\n\
+         What was not saved is kept: open the project again and the editor offers to bring it \
+         back.\n\
+         Details: {reason}"
     )
-    .map_err(|error| format!("the editor window failed: {error}"))
 }
 
 fn window_options(graphics: &GraphicsDevice, place: WindowPlace) -> Result<NativeOptions, String> {

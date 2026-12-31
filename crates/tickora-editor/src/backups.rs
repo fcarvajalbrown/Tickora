@@ -1,4 +1,4 @@
-use egui::{Context, Grid, ScrollArea, Ui};
+use egui::{Context, Grid, ScrollArea, Ui, ViewportCommand};
 use tickora_core::path::AssetPath;
 use tickora_project::backup::{DAYS_KEPT, MOST_BYTES, NEWEST_KEPT};
 use tickora_project::{BACKUP_FOLDER, Backup, Clash, Keep, Why};
@@ -93,6 +93,19 @@ impl EditorApp {
             project.keep_backups();
             self.safety.for_a_new_project();
         }
+    }
+
+    pub(crate) fn has_lost_its_graphics(&self) -> bool {
+        let graphics = self.graphics.as_ref();
+        graphics.is_some_and(|graphics| graphics.device.loss().is_some())
+    }
+
+    pub(crate) fn leave_without_graphics(&mut self, context: &Context) {
+        self.finish_details();
+        if let Some(project) = &mut self.project {
+            project.keep_unsaved_work();
+        }
+        context.send_viewport_cmd(ViewportCommand::Close);
     }
 
     pub(crate) fn keep_work_safe(&mut self, context: &Context) {
