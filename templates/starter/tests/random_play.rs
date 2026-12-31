@@ -16,12 +16,13 @@ use tickora_core::sim::{Loaded, Origin, Runner};
 use tickora_objects::{CheckpointState, ItemState, KeyState, OilState, Pack, Placed};
 use tickora_play::Mover;
 
-const LEVELS: [&str; 8] = [
+const LEVELS: [&str; 9] = [
     "cellar",
     "workshop",
     "machine_room",
     "hanging_room",
     "hiding_room",
+    "breaking_room",
     "store_room",
     "small_room",
     "graph_room",

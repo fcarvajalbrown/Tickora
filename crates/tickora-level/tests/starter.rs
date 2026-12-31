@@ -42,6 +42,7 @@ fn every_level_is_written_the_way_the_editor_writes_it() {
     assert_eq!(
         files,
         [
+            "levels/breaking_room.level.json",
             "levels/cellar.level.json",
             "levels/drop_room.level.json",
             "levels/dust_room.level.json",

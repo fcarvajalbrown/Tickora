@@ -353,6 +353,39 @@
    {"t": "box", "m": "rock", "size": [0.2, 0.11, 0.09], "at": [0, 0, 0.045]}
   ]
  },
+ "bottle": {
+  "uv_tile": 0.4,
+  "parts": [
+   {"t": "cyl", "m": "bottle_glass", "r": 0.045, "h": 0.19, "at": [0, 0, 0], "sections": 18},
+   {"t": "cyl", "m": "bottle_glass", "r": 0.045, "h": 0.05, "at": [0, 0, 0.19], "r_top": 0.017, "sections": 18},
+   {"t": "cyl", "m": "bottle_glass", "r": 0.016, "h": 0.07, "at": [0, 0, 0.24], "sections": 18}
+  ]
+ },
+ "bottle_shard": {
+  "uv_tile": 0.4,
+  "parts": [
+   {"t": "extrude", "m": "bottle_glass", "profile": [[-0.035, -0.02], [0.03, -0.03], [0.012, 0.035]], "length": 0.01}
+  ]
+ },
+ "bottle_neck": {
+  "uv_tile": 0.4,
+  "parts": [
+   {"t": "tube", "m": "bottle_glass", "sections": 18, "path": [[-0.05, 0, 0.017], [0.02, 0, 0.017], [0.045, 0, 0.022]], "radii": [0.016, 0.017, 0.022]}
+  ]
+ },
+ "board": {
+  "uv_tile": 1.0,
+  "parts": [
+   {"t": "box", "m": "timber", "size": [0.035, 1.72, 0.2], "at": [0, 0, 0.1]}
+  ]
+ },
+ "splinter": {
+  "uv_tile": 1.0,
+  "parts": [
+   {"t": "box", "m": "timber", "size": [0.09, 0.34, 0.03], "at": [0, 0, 0.015]},
+   {"t": "box", "m": "timber", "size": [0.03, 0.14, 0.018], "at": [0.02, 0.21, 0.011]}
+  ]
+ },
  "wide_door": {
   "uv_tile": 1.0,
   "parts": [

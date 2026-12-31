@@ -38,7 +38,7 @@ const fn view(name: &'static str, level: &'static str, at: [f64; 2], yaw: f64, p
     }
 }
 
-const PLACES: [View; 24] = [
+const PLACES: [View; 26] = [
     view("start", "cellar", [2_540.0, 260.0], 140.0, -8.0),
     view("hall", "cellar", [1_300.0, 1_120.0], 90.0, -4.0),
     view("way_out", "cellar", [300.0, 960.0], -90.0, 4.0),
@@ -63,6 +63,8 @@ const PLACES: [View; 24] = [
     view("note", "small_room", [150.0, 440.0], 163.0, -14.0),
     view("lamp", "small_room", [460.0, 330.0], 130.0, 14.0),
     view("workshop", "workshop", [110.0, 340.0], -50.0, -14.0),
+    view("bottle", "breaking_room", [200.0, 120.0], 90.0, -48.0),
+    view("boards", "breaking_room", [290.0, 160.0], 90.0, -16.0),
 ];
 
 fn played(level: &str, lamp_is_lit: bool) -> Result<Runner<Cellar>, String> {

@@ -51,12 +51,13 @@ What counts as changed: the collision of the level, a working object that is new
 | Creatures | asleep or awake, and in which level they are |
 | Every object | switched on or off |
 | Scripts | their table, what ran `once`, events and calls due in this tick |
+| Things that broke | that they did, and where their pieces lie; how long a creature has struck a thing |
 | Items on the floor | where they lie, or at the start of the level when there is no floor any more |
 | Levels put away | all of the above |
 
 | Not kept | What happens |
 | --- | --- |
-| Loose things, and what he holds | back where the level puts them |
+| Whole loose things, and what he holds | back where the level puts them |
 | Creatures | at their start, and nothing hunts or follows him |
 | Waiting calls (`after`, `wait`) | gone; the log names their functions |
 | An open note or page | closed; `closed` happens |

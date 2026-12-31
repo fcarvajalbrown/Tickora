@@ -61,3 +61,7 @@ Envelope lengths are in samples at the mixer's rate. Call `render` once per tick
 ## Echo and music
 
 `Mixer::render_in` also takes what is around the listener: walls that muffle (`Occluder`), the `Echo` of the room the ears are in, and a `MusicCue`, which is a `Score` of layers and the `Mood` of the moment. A new echo fades in over its `fade_ms`; a new mood is heard from the next beat, bar or point of the score. `docs/design/echo-music.md` has the rules, the costs and the text files. `listen::decay::ring_seconds` measures how long an echo rings.
+
+## Headphones
+
+`Mixer::set_levels` with `headphones: true` gives every sound with a place its direction all around a listener who wears headphones, and `Surroundings::head_pitch` says in degrees how far he looks up. With it off, the samples are the same to the bit as without it. `docs/design/headphones.md` has the model, its cost and what it was compared with.

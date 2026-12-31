@@ -2,6 +2,7 @@
 pub mod bank;
 pub mod capture;
 pub mod component;
+pub mod ears;
 pub mod echo;
 pub mod format;
 pub mod graph;
@@ -18,6 +19,7 @@ pub mod wav;
 pub use bank::{Attenuation, Envelope, Pick, SoundBank, SoundDef, SoundId, Source, Variation};
 pub use capture::{BlockSummary, Capture, Meters};
 pub use component::{Listener, PlaySound, SoundEmitter};
+pub use ears::Direction;
 pub use echo::Echo;
 pub use format::AudioFormat;
 pub use graph::{LEVEL_STEPS, Levels, MixGraph, SubmixDef, SubmixId};

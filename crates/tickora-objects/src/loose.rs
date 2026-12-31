@@ -9,6 +9,7 @@ use tickora_physics::{
 };
 use tickora_play::Prompt;
 
+use crate::breaking::BreakPlan;
 use crate::hand::Offer;
 use crate::plan::Row;
 use crate::volume::Volume;
@@ -35,6 +36,8 @@ pub(crate) struct LoosePlan {
     pub loudness: Fx,
     pub hit_sound: String,
     pub hard_hit_sound: String,
+    pub is_fixed: bool,
+    pub breaking: Option<Box<BreakPlan>>,
 }
 
 impl Component for LooseState {
@@ -84,22 +87,53 @@ impl LoosePlan {
         let weight = row.number("weight").to_fx();
         let material = PhysicalMaterial::known(&row.text("physical_material"));
         let [pitch, yaw, roll] = row.turn;
+        let is_fixed = row.flag("fixed");
+        let setup = if is_fixed {
+            BodySetup::fixed(shapes)
+        } else {
+            BodySetup::loose(shapes, weight)
+        };
         LoosePlan {
             setup: BodySetup {
                 material: material.unwrap_or_default(),
-                ..BodySetup::loose(shapes, weight)
+                ..setup
             },
             place: Placement {
                 at: row.at,
                 turn: Rotation::from_degrees(pitch, yaw, roll),
             },
             half,
-            can_be_held: row.flag("can_be_held"),
+            can_be_held: row.flag("can_be_held") && !is_fixed,
             weight,
             loudness: row.share("loudness"),
             hit_sound: row.text("hit_sound"),
             hard_hit_sound: row.text("hard_hit_sound"),
+            is_fixed,
+            breaking: BreakPlan::new(row),
         }
+    }
+
+    pub fn half(&self) -> Location {
+        self.half
+    }
+
+    pub fn setup(&self) -> &BodySetup {
+        &self.setup
+    }
+
+    pub fn sound_of_a_hard_hit(&self) -> &str {
+        if self.hard_hit_sound.is_empty() {
+            &self.hit_sound
+        } else {
+            &self.hard_hit_sound
+        }
+    }
+
+    pub fn middle(&self, pose: &Pose) -> Location {
+        let axes = pose.place.turn.axes();
+        let up = axes.turn(Location::new(Fx::ZERO, Fx::ZERO, self.half.z));
+        let at = pose.place.at;
+        Location::new(at.x + up.x, at.y + up.y, at.z + up.z)
     }
 
     pub fn can_be_built(&self, scratch: &mut PhysicsWorld, entity: Entity) -> bool {
@@ -117,11 +151,7 @@ impl LoosePlan {
     }
 
     fn volume(&self, pose: &Pose) -> Volume {
-        let axes = pose.place.turn.axes();
-        let up = axes.turn(Location::new(Fx::ZERO, Fx::ZERO, self.half.z));
-        let at = pose.place.at;
-        let middle = Location::new(at.x + up.x, at.y + up.y, at.z + up.z);
-        Volume::around(middle, axes, self.half)
+        Volume::around(self.middle(pose), pose.place.turn.axes(), self.half)
     }
 
     fn put_down(&self, entity: Entity, physics: &mut PhysicsWorld) -> Result<(), PhysicsError> {

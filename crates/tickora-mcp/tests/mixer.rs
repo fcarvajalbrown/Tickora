@@ -32,6 +32,12 @@ fn listen_hears_the_mix_of_the_sliders_and_leaves_the_game_alone() {
     assert!((dropped - 12.04).abs() < 0.1, "{dropped}");
     let silent = listen(json!({ "levels": { "effects": 0 }, "describe": false }));
     assert_eq!(silent["left"]["rms_dbfs"], Value::Null);
+    let with_headphones = json!({ "headphones": true, "describe": false });
+    let worn = listen(with_headphones.clone());
+    assert_ne!(worn["hash"], full["hash"]);
+    assert_eq!(worn["hash"], listen(with_headphones)["hash"]);
+    assert_eq!(worn["clipped"], 0, "{worn}");
+    assert_eq!(listen(json!({ "headphones": false }))["hash"], full["hash"]);
     let refused = call(
         &mut client,
         "tickora_listen",

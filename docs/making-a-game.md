@@ -248,7 +248,17 @@ Play the example first: `cargo run --release -- --start workshop`. Hold the left
 
 **A drawer** is the kind `drawer`. It slides out along its arrow by `opens_to`. The cabinet around it is an ordinary mesh. A loose thing placed inside the drawer moves along with it. **A lid** is the kind `lid`: its place is the edge with the hinge, and it falls shut when it is let go too early. **A door** follows the hand when `opens_by` is `drag`; it needs one leaf, so `leaves` is `left` or `right`.
 
-Under *When Something Happens* these can start something: `grabbed`, `let_go`, `thrown`, `hit_hard`, `opened`, `shut`.
+**A thing that breaks** is a loose thing with `breaks` ticked. Try `--start breaking_room`: throw the bottle, the stone at the boards, and a crate, for one has a flask of oil in it.
+
+1. `breaks_at` is the blow it stands: its weight times its speed in metres a second. 10 suits a bottle, 35 a crate; what is thrown by hand flies at up to 12 metres a second. Drop it from a table to see whether it holds.
+2. Choose a `break_sound`. `break_loudness` says how far off a creature hears it.
+3. Set `leaves` to `pieces` and choose a `piece_model`, or to `broken` with a `broken_model`. Nobody trips over what is left.
+4. `contains` is an item that lies on the floor afterwards.
+5. **A board across a doorway:** tick `fixed` as well. With `creature_breaks` a creature that wants through beats it down in `holds_for` seconds.
+
+A step can do it too: the action `smash` breaks a thing, and `broken` starts what follows.
+
+Under *When Something Happens* these can start something: `grabbed`, `let_go`, `thrown`, `hit_hard`, `broken`, `opened`, `shut`.
 
 Leave room: a crate in a doorway keeps the player and the creature out, and nothing the player needs should lie where he can shut himself in.
 
@@ -342,7 +352,7 @@ Nothing is drawn on the screen for it, as in Amnesia. `"on_screen": "when_it_mov
 
 Select a placed sound and write what is said into *Subtitle*. For a sound that nobody speaks, such as water, turn *Speech* off: its text is then shown only to players who choose *Speech and sounds* in the settings. [fonts.md](design/fonts.md) has the rest.
 
-The player's settings have *Volume* over everything and three sliders under it. *Voices* turns the placed sounds that have *Speech* on and words in *Subtitle*, *Music* turns the music of the level, and *Effects* turns every other sound.
+The player's settings have *Volume* over everything and three sliders under it. *Voices* turns the placed sounds that have *Speech* on and words in *Subtitle*, *Music* turns the music of the level, and *Effects* turns every other sound. *Headphones* lets a placed sound be heard in front, behind, above and below; it is off until he turns it on ([headphones.md](design/headphones.md)).
 
 To begin in a level without the editor, name it:
 

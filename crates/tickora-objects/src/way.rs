@@ -247,15 +247,19 @@ impl Around<'_> {
         body.fits(self.physics, feet, Size::Standing, &characters)
     }
 
+    pub(crate) fn bodies_met_at(&self, feet: Location) -> Vec<Entity> {
+        let characters = on(Channel::Characters);
+        let body = self.person.body;
+        let touched = body.touches(self.physics, feet, Size::Standing, &characters);
+        bodies(touched.unwrap_or_default())
+    }
+
     pub(crate) fn bodies_it_stands_in(
         &self,
         feet: Location,
         is_door: impl Fn(Entity) -> bool,
     ) -> Vec<Entity> {
-        let characters = on(Channel::Characters);
-        let body = self.person.body;
-        let touched = body.touches(self.physics, feet, Size::Standing, &characters);
-        let mut stands_in = bodies(touched.unwrap_or_default());
+        let mut stands_in = self.bodies_met_at(feet);
         stands_in.retain(|entity| {
             let setup = self.physics.setup(*entity);
             let is_loose = setup.is_some_and(|it| it.mobility == Mobility::Dynamic);

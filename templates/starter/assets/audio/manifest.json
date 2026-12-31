@@ -175,6 +175,22 @@
   "peak_dbfs": -7.54,
   "sha256": "0c3d310f429470a208bc3121c03b16879c373f1309f6262702cbcaef3e21f852"
  },
+ "glass_break": {
+  "file": "glass_break.wav",
+  "source": {
+   "synth": "art/synth_hits.json",
+   "id": "glass_break"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -3,
+  "seconds": 0.9,
+  "lufs_before": -18.28,
+  "gain_db": -2.72,
+  "lufs_after": -21.0,
+  "peak_dbfs": -3.72,
+  "sha256": "2a8980b69c61e12790205e1da9f56447ed04619a633e098b01123d14d401a5ef"
+ },
  "key": {
   "file": "key.wav",
   "source": {
@@ -398,6 +414,22 @@
   "lufs_after": -23.0,
   "peak_dbfs": -1.82,
   "sha256": "9b76aabbc76006b2a087ed4f58ae582914ff1dd34c3cbf693db0fd263861263e"
+ },
+ "wood_break": {
+  "file": "wood_break.wav",
+  "source": {
+   "synth": "art/synth_hits.json",
+   "id": "wood_break"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -2,
+  "seconds": 0.8,
+  "lufs_before": -18.53,
+  "gain_db": -1.47,
+  "lufs_after": -20.0,
+  "peak_dbfs": -2.47,
+  "sha256": "0f280c2e81c110f616a6d15d2e1b06ba916717e61999daf7d5b808191b86615e"
  },
  "wood_slide": {
   "file": "wood_slide.wav",

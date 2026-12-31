@@ -3,6 +3,7 @@
 mod airborne;
 mod animation;
 mod away;
+mod breaking;
 mod carry;
 mod changing;
 mod climb;
@@ -54,6 +55,7 @@ pub mod way;
 pub use airborne::Emitting;
 pub use animation::{AnimationLayer, AnimationState, ticks_of_seconds};
 pub use away::{Away, put_in_for_the_first_time};
+pub use breaking::{Broken, MOST_PIECES};
 pub use carry::{OnScreen, Words, words_of_a_note};
 pub use changing::{IS_NEW, Waits, taken_while_playing, waiting};
 pub use crank::CrankState;

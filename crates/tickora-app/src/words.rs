@@ -50,6 +50,7 @@ pub const SHOWN: &[&str] = &[
     "Go back further",
     "Half",
     "Head movement",
+    "Headphones",
     "Hold to crouch",
     "Invert Y",
     "JOURNAL",

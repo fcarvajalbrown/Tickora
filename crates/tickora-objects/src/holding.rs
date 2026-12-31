@@ -169,6 +169,13 @@ impl Objects {
         self.held().map(|held| held.id.as_str())
     }
 
+    pub(crate) fn lifted(&self) -> Option<Entity> {
+        match self.held().map(|it| &it.grip) {
+            Some(Grip::Loose(hold)) => Some(hold.entity),
+            _ => None,
+        }
+    }
+
     pub fn is_handling(&self) -> bool {
         matches!(
             self.held().map(|it| &it.grip),
@@ -541,6 +548,7 @@ impl Objects {
         } else {
             Vec::new()
         };
+        let blows = self.blows(world, physics);
         for row in &plan.rows {
             let (Body::Loose(loose), Some(entity)) = (&row.body, row.entity) else {
                 continue;
@@ -550,11 +558,15 @@ impl Objects {
                 state.leaves_the_hand &= touched.contains(&Struck::Body(entity));
             }
         }
-        for impact in physics.impacts() {
-            for struck in impact.between {
-                self.hear_impact(world, struck, &impact, physics);
+        for blow in blows {
+            for struck in blow.impact.between {
+                if !self.breaks_by_a_blow(world, struck, &blow) {
+                    self.hear_impact(world, struck, &blow.impact, physics);
+                }
             }
         }
+        self.follow_the_pieces(world, physics);
+        self.lay_the_broken(world, physics);
         Ok(())
     }
 

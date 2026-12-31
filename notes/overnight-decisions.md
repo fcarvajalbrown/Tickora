@@ -1793,3 +1793,25 @@ On `overnight/glass`, `docs/design/glass.md`. "Amnesia" is the public source of 
 | What glass mirrors | a. The soft light of the room (recommended until row 68, mirrors, is built). b. A cube picture named in `reflection`, which the file already keeps | a | b | `mirrored_start` |
 | The player's switch for bending, planned in `surfaces.md` | a. Not yet (recommended until a card is measured). b. On and off in the settings | a | On and off | Not built |
 | Glass in the debug views | a. Solid in Triangles and Culling, clear in the light view (recommended: a colour that means something must not mix). b. Clear in all | a | Not applicable | `shading.rs` |
+
+## How a sound is known in a recorded game (open, for Felipe)
+
+A sound has a number: its place in the alphabetical list of the game's recordings. Each sound that plays goes into the hash of its tick by that number. So a new recording moves the numbers of those after it, and every recorded game of a maker reports another hash, though the game goes and ends the same. Found when `glass_break` and `wood_break` came: five recorded games of the starter were pinned anew, their last state was the same. A stored save opens as before.
+
+| Question | Options | Taken, and why | Amnesia | Undo |
+| --- | --- | --- | --- | --- |
+| What a sound counts as in the hash | a. Its name, so a new recording changes nothing (recommended: every maker adds sounds). All hashes change once. b. Its number, as today. c. Nothing: a sound is only heard, never part of the game's state | b for now, because hashed state is his decision | No hashes | Nothing to undo |
+
+## 3D sound for headphones (open, for Felipe)
+
+On `overnight/headphones`, `docs/design/headphones.md`.
+
+| Question | Options | Taken, and why | Amnesia | Undo |
+| --- | --- | --- | --- | --- |
+| Whose ears | a. A model of a head in code, fitted to a measured dummy head (recommended for now: no data file, and front against behind follows the measurement within about 4 dB). b. The measured ears of MIT's KEMAR: truer, a file of about 200 KB and many times the work for each voice. c. A choice among several people's ears in the settings | a | Not found | `ears.rs` in `tickora-audio` |
+| On or off at first | a. Off (recommended: on loudspeakers it sounds worse, and the game cannot know what is plugged in). b. On. c. Asked at the first start | a | On consoles a list of speakers with *Headphones* in it; nothing on PC | `Levels::FULL` in `graph.rs` |
+| How strong front and behind differ | a. As measured (recommended: exaggerated, voices sound dull). b. Stronger than real, so that nobody misses the creature behind him | a | Not found | The filters `VEILS` in `ears.rs` |
+| Too many loud sounds at once | a. The mix is rounded from -1.2 dB (recommended: no crackle). b. Cut at full scale, as on speakers. c. Rounded on speakers too, which changes stored hashes of loud moments | a | Not found | `rounded` in `ears.rs` |
+| The echo of a room | a. The same for both settings (recommended: an echo comes from everywhere). b. Its first reflections get directions too | a | Not found | Not built |
+| The coal mine | a. Not yet: it has its own settings, and waits at its step 5 (recommended). b. Its settings get the switch now | a | As above | Not built |
+| A level only to try it | a. None: any level with placed sounds shows it (recommended). b. A dark starter room with a sound that walks round the player | a | Not applicable | Not built |

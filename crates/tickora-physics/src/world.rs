@@ -37,6 +37,7 @@ const GRAVITY_CM: i32 = 981;
 const TOP_SPEED: Real = Real::from_int(50);
 pub(crate) const QUERY_BIT: u64 = 1 << 63;
 const LOOSE_BIT: u64 = 1 << 62;
+const PIECES: i32 = -1;
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Entry {
@@ -163,6 +164,20 @@ impl PhysicsWorld {
         let meets = Filter {
             mask_bits: QUERY_BIT | LOOSE_BIT,
             ..filter(&setup.profile)
+        };
+        self.spawn_meeting(entity, setup, place, meets)
+    }
+
+    pub fn spawn_piece(
+        &mut self,
+        entity: Entity,
+        setup: BodySetup,
+        place: Placement,
+    ) -> Result<(), PhysicsError> {
+        let meets = Filter {
+            category_bits: Channel::Bodies.bit(),
+            mask_bits: Channel::Bodies.bit(),
+            group_index: PIECES,
         };
         self.spawn_meeting(entity, setup, place, meets)
     }
