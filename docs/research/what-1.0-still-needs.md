@@ -4,10 +4,10 @@ Every feature of [engine-1.0-answers.md](engine-1.0-answers.md), without the eig
 
 ## Summary
 
-- **109 features** once every line of the answers page is split. **72 work for a maker without Rust, none only in the mine or only from Rust, 6 work partly, 31 are not there.** Features differ much in size, so this is no measure of the work left.
+- **109 features** once every line of the answers page is split. **73 work for a maker without Rust, none only in the mine or only from Rust, 6 work partly, 30 are not there.** Features differ much in size, so this is no measure of the work left.
 - **How it was counted:** the third column of the 109 numbered rows below, one row for one feature.
 - The strong part is the one a maker touches first: the editor, placed objects with events and scripts, doors, drawers, notes, the pack and journal, several levels that remember, saving, grabbing and throwing, an agent working in the open editor.
-- The weak parts are whole areas with nothing in them: graphs (5 of 6 missing), 3D sound for headphones (row 76), text and accessibility (1 of 9 missing), water, ropes, carts, glass and mirrors.
+- The weak parts are whole areas with nothing in them: graphs (5 of 6 missing), 3D sound for headphones (row 76), text and accessibility (1 of 9 missing), water, ropes, carts and mirrors.
 - **No test was run on this computer for this page.** The states are read from the code and from the name and body of a test. On GitHub every job passed on `main` with fonts, machines, meters, the placed hunter and baked light (run 52749115433 on 791c2689), on Windows and Linux.
 - The rules that make a level playable are still in the template, not in the engine: `templates/starter/src/cellar.rs`, `level.rs` and `things.rs`, about 2,000 lines that every new game copies. So "without Rust" means today "without writing Rust": a maker still installs Rust and builds. The editor as a zip, mods and custom stories all wait for that to change.
 - Beside the engine, 1.0.0 needs a game worth 5 USD and a frame time measured on a real GTX 1080. Neither exists.
@@ -120,7 +120,7 @@ Climbing is row 23, levers and wheels rows 31 and 32, breakables row 36.
 | --- | --- | --- | --- |
 | 65 | Particles | Works | Dust, smoke, steam, sparks, drips and embers, placed in the editor: `starter/tests/dust_room.rs`: `dust_is_seen_in_the_beam_of_the_lamp`; `tickora-render/tests/particles.rs` |
 | 66 | Decals | Works | Placed from the editor's Add menu (`tickora-editor/tests/menus.rs`: `the_ground_menu_adds_every_kind_that_games_play_where_the_click_was`) and drawn (`tickora-level/tests/decals.rs`). No test plays a game with one |
-| 67 | Glass | None | The material file accepts the word and draws it solid, with the note "glass is not built yet" (`tickora-render/src/surface.rs`) |
+| 67 | Glass | Works | `tickora-render/tests/glass.rs`: `glass_shows_the_wall_behind_it_in_its_own_colour`, `two_panes_give_the_predicted_colour_from_both_sides`; `starter/tests/glass_room.rs`: `the_room_behind_the_glass_wall_is_seen_through_it`. The room it mirrors is only its soft light, and no graphics card has timed it ([glass.md](../design/glass.md)) |
 | 68 | Cut-out materials | Works | `tickora-render/tests/materials.rs`: `a_cut_out_shows_what_is_behind_its_holes_and_nothing_else`; reached through a material file (`tickora-editor/tests/outside.rs`) |
 | 69 | Glowing materials | Works | `tickora-render/tests/materials.rs`: `glow_shows_in_a_black_room_with_its_set_brightness` |
 | 70 | Baked light with bounces | Works | *Bake Light* in the editor (`tickora-editor/tests/light.rs`), the command `bake_light` (`tickora-level/tests/baking.rs`), and the starter draws the file (`starter/tests/light.rs`) |
@@ -197,7 +197,7 @@ One more came up while reading and Felipe has answered it: the rules of a level 
 
 A proposal. What others stand on comes first, then what a stranger making a small horror game would miss soonest; size breaks ties. Sizes are rough guesses in agent sessions of about 80 turns, made without building anything.
 
-**Built since this list was made, and taken out of the table:** items 2 to 12, 14, 15, 16, 18, 21, 23 to 26, 30 and 33. **Being built now, not in the list:** the look of the mine.
+**Built since this list was made, and taken out of the table:** items 2 to 12, 14, 15, 16, 18, 19, 21, 23 to 26, 30 and 33. **Being built now, not in the list:** the look of the mine.
 
 Lanes say who may work at the same time. Two items in the same lane touch the same files and go one after the other; items in different lanes can be built together.
 
@@ -218,8 +218,7 @@ Lanes say who may work at the same time. Two items in the same lane touch the sa
 | 1 | The rules of a level move from the template into the engine, and one program plays any project folder (54, 96) | O | none | 4 | A folder with only `tickora.json`, levels and assets is played by a ready-built program, and the hashes of the starter's scenarios do not change |
 | 13 | Breakables (36) | O, P | none | 2 | A thrown bottle breaks, is heard, and stays broken after a load |
 | 17 | 3D sound for headphones (76) | A | none | 3 | A sound behind the listener differs from the same sound in front |
-| 19 | Glass (67) | R | 18 | 2 | A material with `"drawn": "glass"` shows what is behind it |
-| 20 | Very basic mirrors and reflections (71) | R | 19 | 3 | A mirror on a wall shows the lamp opposite |
+| 20 | Very basic mirrors and reflections (71) | R | none | 3 | A mirror on a wall shows the lamp opposite |
 | 22 | Pack files inside packages, then encryption (91, 92) | S | packages | 2 | A packaged starter has no loose asset folder and still plays; with a key, the pack cannot be read without it |
 | 27 | Everything reloads while the game runs, also in its own window (18) | T, E | 1 | 3 | A material changed while a game plays in its window is seen without a restart |
 | 28 | OBJ, `.blend`, CSV tables, dropping files onto the window, the SketchUp step (6, 100, 101, 105) | I | none | 3 | Each kind dropped into the folder is listed and can be placed |

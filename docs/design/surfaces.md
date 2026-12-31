@@ -85,7 +85,7 @@ Only one step at a time changes `tickora-render`, as the ROADMAP says.
 | `bumps_picture`, `bumps` | picture, 0 to 4 | none, 1 | Normal map and its strength |
 | `glow`, `glow_strength`, `glow_picture` | colour, 0 to 100, picture | black, 1, none | Light it gives off to the eye. It lights nothing else unless the level's light is baked |
 | `cut_at` | 0 to 1 | 0.5 | `cut_out`: below this the picture is a hole |
-| `clear` | 0 to 1 | 0.7 | `glass`: how much is seen through it |
+| `clear` | 0 to 1 | 0.95 | `glass`: how much is seen through it |
 | `bend` | 0 to 1 | 0 | `glass`: how much it shifts what is behind |
 | `reflection` | picture of six sides | none | What it reflects. See question 2 |
 | `two_sided` | yes or no | no | Seen from behind, it is lit from behind. Without it both sides are drawn, as now, and the back is lit like the front |
@@ -236,7 +236,7 @@ Decided in [ADR 0016](../adr/0016-one-text-file-per-material.md): one small text
 | --- | --- | --- | --- |
 | `format`, `version` | `"tickora-material"`, `0` | The file is refused | Both are needed |
 | `drawn` | `"solid"`, `"cut_out"`, `"layers"`, `"glass"` | `"solid"` | `"mirror"` is read, drawn solid, and reported. `"layers"` is under "Layers and corner colours", glass in [glass.md](glass.md) |
-| `clear` | 0 to 1 | 0.7 | `glass`: how much is seen through each side of it |
+| `clear` | 0 to 1 | 0.95 | `glass`: how much is seen through each side of it |
 | `bend` | 0 to 1 | 0 | `glass`: how far its bumps and curves shift what is behind |
 | `layers` | names of three materials | the file is refused | `layers`: what red, green and blue corners show |
 | `smoothness` | 0 to 1 | 0.25 | `layers`: how wide the layers fade into each other. 0 is a hard edge |

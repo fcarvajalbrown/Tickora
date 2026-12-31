@@ -28,7 +28,7 @@ Nothing was ported as code: only the settings and the order of work, for our pas
 | Member | On glass |
 | --- | --- |
 | `color` | The tint of what is seen through it |
-| `clear` | How much is seen through **each side**, 0.7 when left out. A box or a bottle has two sides, so 0.9 leaves 0.81 |
+| `clear` | How much is seen through **each side**, 0.95 when left out. A box or a bottle has two sides, so 0.9 leaves 0.81. What is hidden is a haze that every lamp lights: clean glass wants 0.97 or more |
 | `color_picture` | Dirt or stained glass. Where its alpha is 0 the glass is clean; with `clear` 0 the alpha alone says how much is hidden |
 | `rough`, `shine` | The glints and the rim. `rough` is 0.1 when left out, not 0.8 |
 | `bumps_picture` | Bumps in the glints, and in what is behind when `bend` is above 0 |
