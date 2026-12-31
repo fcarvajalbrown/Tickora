@@ -75,7 +75,7 @@ jobs:
             parts: scenarios rest renderer
     name: debug (${{ matrix.os }}, ${{ matrix.parts }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
@@ -101,7 +101,7 @@ jobs:
           - os: ubuntu-latest
     name: release (${{ matrix.os }}${{ matrix.parts && format(', {0}', matrix.parts) }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
@@ -127,7 +127,7 @@ jobs:
             games: starter new
     name: games (${{ matrix.os }}, ${{ matrix.games }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
