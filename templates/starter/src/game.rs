@@ -34,12 +34,12 @@ use tickora_project::Saving;
 
 use crate::cellar::{Cellar, Wanted};
 use crate::command::Command;
-use crate::parts::{Outcome, Player};
+use crate::parts::{Gait, Outcome, Player};
 use crate::screens::{
     CAUGHT, ESCAPED, FOR_THE_MENU, FROM_BEFORE_A_CHANGE, LOADING, LOOK, SAVED, SAVING, SETTINGS,
     TO_START_AGAIN, VIEW_WIDTHS,
 };
-use crate::tuning::{TICKS_PER_SECOND, WALKER};
+use crate::tuning::{MAY_CROUCH, TICKS_PER_SECOND, WALKER};
 use crate::{assets, level, look};
 
 const BY_HAND_BEFORE: &str = "hand_before";
@@ -62,6 +62,8 @@ pub enum Key {
     Journal,
     Throw,
     Turn,
+    Jump,
+    Crouch,
 }
 
 impl Act for Key {
@@ -78,6 +80,8 @@ impl Act for Key {
         Key::Journal,
         Key::Throw,
         Key::Turn,
+        Key::Jump,
+        Key::Crouch,
     ];
     const KEYS: &'static [(Key, Press)] = &[
         (Key::Forward, Press::Key(KeyCode::KeyW)),
@@ -93,6 +97,8 @@ impl Act for Key {
         (Key::Use, Press::Mouse(MouseButton::Left)),
         (Key::Throw, Press::Mouse(MouseButton::Right)),
         (Key::Turn, Press::Key(KeyCode::KeyQ)),
+        (Key::Jump, Press::Key(KeyCode::Space)),
+        (Key::Crouch, Press::Key(KeyCode::ControlLeft)),
     ];
     const LAYOUTS: &'static [Layout<Key>] = &[
         (
@@ -105,6 +111,8 @@ impl Act for Key {
                 (Key::Journal, PadButton::North),
                 (Key::Throw, PadButton::RightTrigger),
                 (Key::Turn, PadButton::LeftShoulder),
+                (Key::Jump, PadButton::RightShoulder),
+                (Key::Crouch, PadButton::East),
             ],
         ),
         (
@@ -117,6 +125,8 @@ impl Act for Key {
                 (Key::Journal, PadButton::North),
                 (Key::Throw, PadButton::RightShoulder),
                 (Key::Turn, PadButton::West),
+                (Key::Jump, PadButton::South),
+                (Key::Crouch, PadButton::East),
             ],
         ),
     ];
@@ -135,6 +145,8 @@ impl Act for Key {
             Key::Journal => "journal",
             Key::Throw => "throw",
             Key::Turn => "turn",
+            Key::Jump => "jump",
+            Key::Crouch => "crouch",
         }
     }
 
@@ -152,6 +164,8 @@ impl Act for Key {
             Key::Journal => "Journal",
             Key::Throw => "Throw what you hold",
             Key::Turn => "Turn what you hold",
+            Key::Jump => "Jump",
+            Key::Crouch => "Crouch",
         }
     }
 }
@@ -212,6 +226,7 @@ pub struct Window {
     lean: [i8; 2],
     running: bool,
     sprinting: bool,
+    crouch_was_pressed: bool,
     pressed: Vec<Command>,
     before: [f64; 3],
     arrived: Option<u64>,
@@ -237,7 +252,7 @@ impl Game for Window {
     const FOLDER: &'static str = "Starter Game";
     const HAS_MENU: bool = true;
     const HAS_PROJECT: bool = true;
-    const HELP: &'static str = "\nKeys: WASD walk, Shift run, F lamp, E or left button use and hold, right button throw, Q turn what you hold, wheel nearer or farther, Tab pack, J journal, R start again, Esc pause.\nOr a controller. Esc, then Controls, changes them.";
+    const HELP: &'static str = "\nKeys: WASD walk, Shift run, Space jump, Left control crouch, F lamp, E or left button use and hold, right button throw, Q turn what you hold, wheel nearer or farther, Tab pack, J journal, R start again, Esc pause.\nOr a controller. Esc, then Controls, changes them.";
 
     fn sim(seed: u64) -> Cellar {
         Cellar::start(seed)
@@ -292,6 +307,7 @@ impl Game for Window {
             lean: [0, 0],
             running: false,
             sprinting: false,
+            crouch_was_pressed: false,
             pressed: Vec::new(),
             arrived: None,
             saves: options
@@ -571,10 +587,13 @@ impl Game for Window {
                 Command::Lean { forward, right }
             });
         }
+        let is_still = (walking, lean) == ((0, 0), [0, 0]);
+        let begins_to_run = running && !self.running && !is_still;
         if running != self.running {
             self.running = running;
             commands.push(Command::Run(running));
         }
+        commands.extend(self.crouches_or_stands_up(begins_to_run));
         if let Some((yaw, pitch)) = self.look.take() {
             let turns = self.controls.is_down(&self.held, Key::Turn);
             commands.push(if turns && self.stage.sim().holds().is_some() {
@@ -823,6 +842,19 @@ impl Window {
         &mut self.front
     }
 
+    fn crouches_or_stands_up(&mut self, begins_to_run: bool) -> Option<Command> {
+        let was_pressed = std::mem::take(&mut self.crouch_was_pressed);
+        let cellar = self.stage.sim();
+        let now = cellar.player::<Mover>().crouching;
+        let wanted = if self.front.settings.now().hold_to_crouch {
+            self.controls.is_down(&self.held, Key::Crouch)
+        } else {
+            (now && !begins_to_run) != was_pressed
+        };
+        let may = MAY_CROUCH && cellar.outcome() == Outcome::Playing;
+        (may && wanted != now).then_some(Command::Crouch(wanted))
+    }
+
     fn dead_zone(&self) -> f32 {
         self.controls.dead_zone as f32 / 100.0
     }
@@ -834,7 +866,9 @@ impl Window {
         };
         let has_ended = self.stage.sim().outcome() != Outcome::Playing;
         self.sprinting |= key == Key::Run && press == Press::Pad(PadButton::LeftStick);
+        self.crouch_was_pressed ^= key == Key::Crouch && !self.page_is_open();
         self.pressed.extend(match key {
+            Key::Jump => Some(Command::Jump),
             Key::Lamp => Some(Command::Lamp),
             Key::Use => Some(Command::Use),
             Key::Restart => Some(Command::Restart),
@@ -1063,6 +1097,7 @@ impl Window {
         self.head = Head::default();
         self.look.take();
         self.pressed.clear();
+        self.crouch_was_pressed = false;
         self.uses_unsaved.clear();
         let is_changed = matches!(loaded, Loaded::WithProgress { .. });
         let kept = || (PROGRESS_KEPT.to_string(), self.stage.ticks());
@@ -1292,16 +1327,12 @@ fn with_the_letter<T>(
 fn walked(cellar: &Cellar, before: [f64; 3]) -> Walked {
     let mover = cellar.player::<Mover>();
     let now = eyes(cellar);
-    let length = if mover.running {
-        WALKER.run_stride_cm
-    } else {
-        WALKER.walk_stride_cm
-    };
+    let gait = cellar.gait();
     Walked {
         is_moving: (now[0] - before[0]).hypot(now[1] - before[1]) > LEAST_STEP_CM,
-        is_running: mover.running,
+        is_running: gait == Gait::Running,
         stride: mover.stride.to_f64(),
-        length: length.into(),
+        length: gait.stride_cm().into(),
     }
 }
 

@@ -37,7 +37,7 @@ use crate::assets::ASSETS;
 use crate::command::Command;
 use crate::game::{Hints, words};
 use crate::level::{self, Levels, Plan};
-use crate::parts::{Lamp, Outcome, Player};
+use crate::parts::{Gait, Lamp, Outcome, Player};
 use crate::things::{self, Subtitle, Things};
 use crate::{look, sounds, tuning};
 
@@ -51,6 +51,7 @@ pub struct Cellar {
     player: Entity,
     sound_rng: Rng,
     takes: TakeHistory,
+    jumps: bool,
 }
 
 impl Cellar {
@@ -123,6 +124,7 @@ impl Cellar {
             player,
             sound_rng,
             takes: TakeHistory::new(),
+            jumps: false,
         };
         cellar.move_the_ears();
         cellar
@@ -288,6 +290,10 @@ impl Cellar {
         self.get(self.player)
     }
 
+    pub fn gait(&self) -> Gait {
+        Gait::of(self.player(), self.player())
+    }
+
     pub fn outcome(&self) -> Outcome {
         self.player::<Player>().outcome
     }
@@ -333,14 +339,19 @@ impl Cellar {
             .expect("the entity keeps its components")
     }
 
-    fn play(&mut self, sound: &str, at: Location) {
+    fn play_softly(&mut self, sound: &str, at: Location, volume: Fx) {
+        let sound = self.play(sound, at);
+        self.edit::<PlaySound>(sound).gain *= volume;
+    }
+
+    fn play(&mut self, sound: &str, at: Location) -> Entity {
         let id = self
             .plan
             .rules
             .bank
             .id(sound)
             .expect("the sound is in the table");
-        self.play_from_the_bank(id, at);
+        self.play_from_the_bank(id, at)
     }
 
     fn play_from_the_bank(&mut self, id: SoundId, at: Location) -> Entity {
@@ -422,7 +433,11 @@ impl Cellar {
         if self.outcome() != Outcome::Playing {
             return;
         }
-        if self.is_reading() && matches!(command, Command::Look { .. } | Command::Lamp) {
+        let needs_his_eyes = matches!(
+            command,
+            Command::Look { .. } | Command::Lamp | Command::Jump
+        );
+        if self.is_reading() && needs_his_eyes {
             return;
         }
         if self.is_leaving() && command == Command::Use {
@@ -443,6 +458,8 @@ impl Cellar {
                 (mover.forward, mover.right, mover.lean) = (0, 0, [forward, right]);
             }
             Command::Run(on) => mover.running = on,
+            Command::Crouch(on) => mover.crouching = on && tuning::MAY_CROUCH,
+            Command::Jump => self.jumps = tuning::MAY_JUMP,
             Command::Look { yaw, pitch } => mover.turn(&tuning::WALKER, yaw, pitch),
             Command::Lamp => {
                 let lamp = self.edit::<Lamp>(self.player);
@@ -524,6 +541,9 @@ impl Cellar {
         let things = &mut self.things;
         let begins = things.climb(world, physics, player, &body, &mut movement);
         *self.edit(self.player) = movement;
+        if self.things.objects().is_climbing() {
+            self.edit::<Mover>(self.player).crouching = false;
+        }
         begins
     }
 
@@ -568,12 +588,22 @@ impl Cellar {
             ..mover
         };
         *self.edit(self.player) = stride.to;
-        if stride.footfall && mover.running {
-            self.play("step_run", stride.to);
-            self.make_noise(tuning::RUN_LOUDNESS);
-        } else if stride.footfall {
-            self.play("step_walk", stride.to);
-            self.make_noise(tuning::WALK_LOUDNESS);
+        if !stride.footfall {
+            return;
+        }
+        match self.gait() {
+            Gait::Crouching => {
+                self.play_softly("step_walk", stride.to, tuning::CROUCHED_STEP_VOLUME);
+                self.make_noise(tuning::CROUCHED_LOUDNESS);
+            }
+            Gait::Walking => {
+                self.play("step_walk", stride.to);
+                self.make_noise(tuning::WALK_LOUDNESS);
+            }
+            Gait::Running => {
+                self.play("step_run", stride.to);
+                self.make_noise(tuning::RUN_LOUDNESS);
+            }
         }
     }
 
@@ -584,22 +614,20 @@ impl Cellar {
         let mut movement: CharacterMovement = *self.player();
         let mut feet: Location = *self.player();
         let body = self.body();
+        let stands_up_to_jump = self.jumps && movement.on_ground();
         let input = CharacterInput {
             forward: mover.forward,
             right: mover.right,
             lean: leaning(mover.lean),
             yaw: Fx::from_ratio(mover.yaw.into(), 100),
             running: mover.running,
-            ..CharacterInput::default()
+            crouching: mover.crouching && !stands_up_to_jump,
+            jumping: self.jumps,
         };
         let view = self.looks().view;
         let physics = &mut self.physics;
         let objects = self.things.objects_mut();
-        let speed = if input.running {
-            body.run_speed
-        } else {
-            body.walk_speed
-        };
+        let speed = body.speed(movement.size, input.running);
         let way = input.direction();
         let [ahead, aside] = input.lean.unwrap_or([
             Fx::from_int(input.forward.into()),
@@ -623,6 +651,7 @@ impl Cellar {
         physics.step();
         let him = (&mut movement, &mut feet);
         let step = objects.move_the_player(&self.world, physics, &body, him, &input);
+        mover.crouching &= !step.jumped;
         objects
             .after_physics(&mut self.world, physics, &body, feet)
             .expect("a loose thing was put down before");
@@ -636,18 +665,14 @@ impl Cellar {
             Fx::ZERO
         };
         *self.edit(self.player) = movement;
-        if step
-            .landed_at
-            .is_some_and(|speed| speed >= tuning::HARD_LANDING)
-        {
-            self.play("step_run", feet);
-            self.make_noise(tuning::RUN_LOUDNESS);
+        let landed_at = step.landed_at.filter(|at| *at >= tuning::HEARD_LANDING);
+        if let Some(speed) = landed_at {
+            let loudness = tuning::landing_loudness(speed);
+            let volume = loudness.clamp(tuning::LEAST_LANDING_VOLUME, Fx::ONE);
+            self.play_softly("step_run", feet, volume);
+            self.make_noise(loudness);
         }
-        let length = if mover.running {
-            tuning::WALKER.run_stride_cm
-        } else {
-            tuning::WALKER.walk_stride_cm
-        };
+        let length = Gait::of(mover, &movement).stride_cm();
         Stride {
             to: feet,
             footfall: footfall(&mut mover.stride, walked, length),
@@ -747,6 +772,7 @@ impl Cellar {
             right: mover.right,
             lean: mover.lean,
             running: mover.running,
+            crouching: mover.crouching,
             ..Mover::default()
         };
         mover.turn(&tuning::WALKER, yaw, 0);
@@ -843,7 +869,7 @@ impl Cellar {
         if goes_on {
             self.things
                 .hunt(&mut self.world, &self.physics, &player, lamp_shines);
-            let is_running = self.player::<Mover>().running;
+            let is_running = self.gait() == Gait::Running;
             self.things.move_meters(
                 &mut self.world,
                 &self.physics,
@@ -876,6 +902,7 @@ impl Sim for Cellar {
         audio::clear(&mut self.world);
         noise::clear(&mut self.world);
         self.things.begin_tick(tick);
+        self.jumps = false;
         let leaves = self.is_leaving();
         for event in inputs {
             self.apply(event.input);

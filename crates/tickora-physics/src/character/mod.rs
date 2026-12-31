@@ -162,7 +162,7 @@ impl CharacterTuning {
         }
     }
 
-    fn speed(&self, size: Size, running: bool) -> Fx {
+    pub fn speed(&self, size: Size, running: bool) -> Fx {
         match (size, running) {
             (Size::Crouching, _) => self.crouched_speed,
             (Size::Standing, true) => self.run_speed,

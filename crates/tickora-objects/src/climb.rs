@@ -152,11 +152,7 @@ impl Objects {
             return CharacterStep::default();
         }
         let wanted = input.direction();
-        let speed = if input.running {
-            body.run_speed
-        } else {
-            body.walk_speed
-        };
+        let speed = body.speed(movement.size, input.running);
         let wanted = Location::new(wanted.x * speed, wanted.y * speed, Fx::ZERO);
         let slowed = self.slowed(physics, *body, wanted);
         let passes = self.not_in_his_way(world);

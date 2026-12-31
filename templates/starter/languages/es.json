@@ -80,6 +80,8 @@
     "Journal": "Diario",
     "Throw what you hold": "Lanzar lo que sostienes",
     "Turn what you hold": "Girar lo que sostienes",
+    "Jump": "Saltar",
+    "Crouch": "Agacharse",
 
     "PACK": "MOCHILA",
     "Nothing.": "Nada.",
@@ -105,6 +107,8 @@
 
     "Get out through the hatch.": "Sal por la trampilla.",
     "It can hear you.": "Puede oírte.",
+    "Jump over the gap.": "Salta sobre el hueco.",
+    "Crouch to get through.": "Agáchate para pasar.",
     "You are out.": "Estás fuera.",
     "It found you.": "Te encontró.",
 

@@ -1,5 +1,9 @@
 use tickora_core::ecs::{Component, FieldValue, Fields};
 use tickora_core::hash::StateHasher;
+use tickora_physics::{CharacterMovement, Size};
+use tickora_play::Mover;
+
+use crate::tuning::{CROUCHED_STRIDE_CM, WALKER};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Outcome {
@@ -7,6 +11,31 @@ pub enum Outcome {
     Playing,
     Escaped,
     Caught,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Gait {
+    Crouching,
+    Walking,
+    Running,
+}
+
+impl Gait {
+    pub fn of(mover: &Mover, movement: &CharacterMovement) -> Gait {
+        match (movement.size, mover.running) {
+            (Size::Crouching, _) => Gait::Crouching,
+            (Size::Standing, true) => Gait::Running,
+            (Size::Standing, false) => Gait::Walking,
+        }
+    }
+
+    pub fn stride_cm(self) -> i32 {
+        match self {
+            Gait::Crouching => CROUCHED_STRIDE_CM,
+            Gait::Walking => WALKER.walk_stride_cm,
+            Gait::Running => WALKER.run_stride_cm,
+        }
+    }
 }
 
 impl Outcome {

@@ -484,20 +484,22 @@ impl Objects {
             return body;
         };
         let tuning = GrabTuning::default();
-        let (walk_speed, run_speed) = match hold.way {
+        let speeds = [body.walk_speed, body.run_speed, body.crouched_speed];
+        let [walk_speed, run_speed, crouched_speed] = match hold.way {
             Way::Lift => {
                 let mass = physics.setup(hold.entity).map_or(Fx::ZERO, |it| it.mass);
                 let share = tuning.walks_at(mass);
-                (body.walk_speed * share, body.run_speed * share)
+                speeds.map(|speed| speed * share)
             }
             Way::Drag => {
                 let most = physics.dragged_at(hold, wanted);
-                (body.walk_speed.min(most), body.run_speed.min(most))
+                speeds.map(|speed| speed.min(most))
             }
         };
         CharacterTuning {
             walk_speed,
             run_speed,
+            crouched_speed,
             ..body
         }
     }

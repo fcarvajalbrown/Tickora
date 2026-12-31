@@ -31,6 +31,8 @@ pub struct Mover {
     pub stride: Fx,
     #[serde(default)]
     pub lean: [i8; 2],
+    #[serde(default)]
+    pub crouching: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -98,6 +100,9 @@ impl Component for Mover {
         if self.lean != [0, 0] {
             hasher.write_bytes(&self.lean.map(|part| part.to_le_bytes()[0]));
         }
+        if self.crouching {
+            hasher.write_bool(true);
+        }
     }
 
     fn fields(&self) -> Fields {
@@ -112,6 +117,9 @@ impl Component for Mover {
         if self.lean != [0, 0] {
             fields.push(("lean_forward", FieldValue::Int(self.lean[0].into())));
             fields.push(("lean_right", FieldValue::Int(self.lean[1].into())));
+        }
+        if self.crouching {
+            fields.push(("crouching", FieldValue::Bool(true)));
         }
         fields
     }
@@ -383,6 +391,22 @@ mod tests {
             ..mover
         };
         assert_ne!(hash(&leaning), hash(&mover));
+    }
+
+    #[test]
+    fn a_mover_that_wants_to_crouch_hashes_apart_and_one_that_never_did_as_before() {
+        let hash = |mover: &Mover| {
+            let mut hasher = StateHasher::new();
+            mover.hash_into(&mut hasher);
+            hasher.finish()
+        };
+        let crouching = Mover {
+            crouching: true,
+            ..Mover::default()
+        };
+        assert_ne!(hash(&crouching), hash(&Mover::default()));
+        assert!(!Mover::default().fields().iter().any(|it| it.0 == "crouching"));
+        assert!(crouching.fields().iter().any(|it| it.0 == "crouching"));
     }
 
     #[test]

@@ -21,6 +21,7 @@ pub const SETTINGS: &[Field] = &[
     Field::FrameLimit,
     Field::Sensitivity,
     Field::InvertY,
+    Field::HoldToCrouch,
     Field::HeadMovement,
     Field::ColourBlind,
     Field::Subtitles,

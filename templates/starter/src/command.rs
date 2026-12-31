@@ -27,6 +27,8 @@ pub enum Command {
     Throw,
     Turn { yaw: i32, pitch: i32 },
     Farther { notches: i32 },
+    Jump,
+    Crouch(bool),
 }
 
 const fn whole(name: &'static str, limit: i32) -> Field {
@@ -67,6 +69,8 @@ impl Words for Command {
             &[whole("yaw", MOST_LOOK), whole("pitch", MOST_LOOK)],
         ),
         form("farther", &[whole("notches", MOST_NOTCHES)]),
+        form("jump", &[]),
+        form("crouch", &[Field::Flag("on")]),
     ];
 
     fn say(&self) -> (&'static str, Vec<i32>) {
@@ -90,6 +94,8 @@ impl Words for Command {
             Command::Throw => ("throw", vec![]),
             Command::Turn { yaw, pitch } => ("turn", vec![yaw, pitch]),
             Command::Farther { notches } => ("farther", vec![notches]),
+            Command::Jump => ("jump", vec![]),
+            Command::Crouch(on) => ("crouch", vec![on.into()]),
         }
     }
 
@@ -125,6 +131,8 @@ impl Words for Command {
             ("throw", []) => Command::Throw,
             ("turn", &[yaw, pitch]) => Command::Turn { yaw, pitch },
             ("farther", &[notches]) => Command::Farther { notches },
+            ("jump", []) => Command::Jump,
+            ("crouch", &[on]) => Command::Crouch(on != 0),
             _ => return None,
         })
     }
