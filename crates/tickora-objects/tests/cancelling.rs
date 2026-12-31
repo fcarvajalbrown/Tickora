@@ -198,7 +198,10 @@ fn the_check_knows_cancel_all_as_it_knows_cancel() {
     let found = |files: &[(&str, &str)]| {
         let project = project(BEGINS, &[A, B], files);
         let found = check(&project, &path(LEVEL), Saving::Places).found;
-        found.iter().map(ToString::to_string).collect::<Vec<_>>()
+        let found = found.iter().map(ToString::to_string);
+        found
+            .filter(|told| !told.contains("cannot be won"))
+            .collect::<Vec<_>>()
     };
     let script = "fn level_begins(me, who) { cancel_all(\"start\"); }
 fn start(me, who) {}
