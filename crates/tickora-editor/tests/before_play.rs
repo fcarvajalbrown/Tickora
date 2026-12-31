@@ -18,6 +18,7 @@ use walker::Walker;
 fn what_is_not_saved_is_on_the_disk_before_the_game_runs_its_first_tick() {
     let folder = Folder::new("before-play");
     cellar::write(folder.path()).unwrap();
+    assert!(folder.file(cellar::LEVEL).is_file());
     let graphics = GraphicsDevice::new(AdapterChoice::from_env().unwrap()).unwrap();
     let project = OpenProject::open(folder.path()).unwrap();
     let game = LinkedGame::new::<Walker>(folder.path());
