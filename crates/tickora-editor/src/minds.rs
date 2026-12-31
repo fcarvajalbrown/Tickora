@@ -79,8 +79,10 @@ impl MindsPanel {
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 for (what, words) in watcher.tells(mind) {
-                    ui.weak(what);
-                    ui.label(words);
+                    ui.horizontal_wrapped(|ui| {
+                        ui.weak(what);
+                        ui.label(words);
+                    });
                 }
                 ui.separator();
                 ui.weak("Noises of the last second");
