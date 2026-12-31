@@ -47,6 +47,10 @@ For two hours with the mouse moving every tick, 9.3 MB, on a busy machine: handi
 
 The checkpoints passed are part of the state and of its hash once there is one. Level files without checkpoints keep their hashes.
 
+## When the graphics stop
+
+The game window asks the game to keep the player's progress (`Game::keep_progress`) before it closes. The starter saves only where the player could have pressed Save: `saving` is `menu`, the player is playing, and it is not the title screen. It writes `hand.tksave` and moves the older one to `hand_before.tksave`, which no menu shows. Otherwise it writes nothing and says that the earlier saves are kept. The window does not make the graphics again.
+
 ## For an agent
 
 `tickora_save_game` and `tickora_load_game`, with a path that ends in `.tksave` inside the server's folder. After a load the sound begins at that tick; what came before cannot be listened to.
