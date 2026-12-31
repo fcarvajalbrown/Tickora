@@ -7,6 +7,13 @@ const HEADER_LEN: usize = MAGIC.len() + 1 + 8;
 pub trait InputCodec: Sized {
     fn encode(&self, out: &mut Vec<u8>);
     fn decode(bytes: &[u8]) -> Option<Self>;
+
+    fn refusal(&self) -> Option<String> {
+        let mut bytes = Vec::new();
+        self.encode(&mut bytes);
+        let is_read_back = Self::decode(&bytes).is_some();
+        (!is_read_back).then(|| "a save could not read it back".to_string())
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -138,4 +138,8 @@ impl InputCodec for Command {
     fn decode(bytes: &[u8]) -> Option<Self> {
         game::decode(bytes)
     }
+
+    fn refusal(&self) -> Option<String> {
+        game::refusal(self)
+    }
 }

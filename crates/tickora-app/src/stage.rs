@@ -14,6 +14,7 @@ use crate::pacing::Pacer;
 use crate::pad::{Device, Sticks};
 use crate::readout::{FrameTimes, Readout};
 use crate::recorder::Recorder;
+use crate::report::tell;
 use crate::session::{self, Summary};
 
 pub const SAVE_EVERY: Duration = Duration::from_secs(10);
@@ -25,6 +26,7 @@ pub struct Stage<S: Sim<Input: InputCodec>> {
     level: Option<u64>,
     runner: Runner<S>,
     broke: Option<String>,
+    refused: Option<String>,
     changed: Option<u64>,
     log: InputLog<S::Input>,
     encoded: Vec<u8>,
@@ -54,6 +56,7 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
             level: None,
             runner: Runner::new(sim, seed),
             broke: None,
+            refused: None,
             changed: None,
             log: InputLog::new(),
             encoded: Vec::new(),
@@ -195,7 +198,10 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
         if self.recorded_ticks.is_none() {
             let first = self.log.len();
             for command in commands {
-                self.log.push(self.runner.tick(), command);
+                match command.refusal() {
+                    None => self.log.push(self.runner.tick(), command),
+                    Some(reason) => self.refuse(reason),
+                }
             }
             self.log.encode_from(first, &mut self.encoded);
         }
@@ -203,6 +209,20 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
         if let Err(panic) = stepped {
             self.broke = Some(session::reason(&*panic));
             resume_unwind(panic);
+        }
+    }
+
+    pub fn refused(&self) -> Option<&str> {
+        self.refused.as_deref()
+    }
+
+    fn refuse(&mut self, reason: String) {
+        if self.refused.as_ref() != Some(&reason) {
+            tell(format!(
+                "a command was refused at tick {}: {reason}",
+                self.runner.tick()
+            ));
+            self.refused = Some(reason);
         }
     }
 

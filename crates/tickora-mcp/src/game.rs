@@ -55,12 +55,16 @@ impl Field {
         };
         found
             .filter(|value| self.allows(*value))
-            .ok_or_else(|| match self {
-                Field::Whole { name, limit } => {
-                    format!("\"{name}\" must be an integer from {} to {limit}", -limit)
-                }
-                Field::Flag(name) => format!("\"{name}\" must be true or false"),
-            })
+            .ok_or_else(|| self.rule())
+    }
+
+    fn rule(self) -> String {
+        match self {
+            Field::Whole { name, limit } => {
+                format!("\"{name}\" must be an integer from {} to {limit}", -limit)
+            }
+            Field::Flag(name) => format!("\"{name}\" must be true or false"),
+        }
     }
 }
 
@@ -87,6 +91,16 @@ fn spoken<W: Words>(word: &W) -> (u8, &'static Form, Vec<i32>) {
     let (tag, form) = form::<W>(name).expect("say names one of the forms");
     assert_eq!(values.len(), form.fields.len(), "{name} says every field");
     (tag, form, values)
+}
+
+pub fn refusal<W: Words>(word: &W) -> Option<String> {
+    let (_, form, values) = spoken(word);
+    let mut said = form.fields.iter().zip(&values);
+    if let Some((field, value)) = said.find(|(field, value)| !field.allows(**value)) {
+        return Some(format!("{}, and {} had {value}", field.rule(), form.name));
+    }
+    let is_heard = W::hear(form.name, &values).is_some();
+    (!is_heard).then(|| format!("{} input is not understood", form.name))
 }
 
 pub fn encode<W: Words>(word: &W, out: &mut Vec<u8>) {
@@ -469,6 +483,19 @@ mod tests {
             let error = from_json::<Order>(&value).unwrap_err();
             assert!(error.contains(word), "{error}");
         }
+    }
+
+    #[test]
+    fn a_word_over_its_limit_is_refused_in_the_words_of_a_wrong_order() {
+        let over = Order::Go {
+            forward: 2,
+            right: 0,
+        };
+        assert_eq!(
+            refusal(&over).as_deref(),
+            Some("\"forward\" must be an integer from -1 to 1, and go had 2")
+        );
+        assert!(ORDERS.iter().all(|order| refusal(order).is_none()));
     }
 
     #[test]
