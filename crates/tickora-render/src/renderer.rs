@@ -28,6 +28,7 @@ mod inspect;
 mod layers;
 mod packed;
 mod pages;
+mod particles;
 mod post;
 mod ready;
 mod scratch;
@@ -917,6 +918,7 @@ pub struct Renderer {
     bloom: post::BloomPipelines,
     ground: ground::GroundPipeline,
     stains: stains::Stains,
+    particles: particles::Particles,
     scratch: scratch::Scratch,
     retained: Mutex<Retained>,
 }
@@ -940,6 +942,7 @@ impl Renderer {
             bloom: post::bloom_pipelines(&device),
             ground: Default::default(),
             stains: stains::Stains::default(),
+            particles: particles::Particles::default(),
             mesh,
             scratch: scratch::Scratch::default(),
             retained: Mutex::new(Retained::default()),
@@ -1180,6 +1183,12 @@ impl Renderer {
         } else {
             None
         };
+        let sprites = if lit {
+            crate::particles::sprites(&scene.emitters, camera, (width, height), display.particles)
+        } else {
+            Vec::new()
+        };
+        cost.particles = sprites.len() as u32;
         let elsewhere = cost.textures_ms + cost.pipelines_ms - elsewhere_before;
         cost.geometry_ms = cost::milliseconds(start) - elsewhere;
         let start = Instant::now();
@@ -1276,7 +1285,7 @@ impl Renderer {
                 },
             ],
         });
-        let depth_store = if aired_view.is_some() || ground.is_some() {
+        let depth_store = if aired_view.is_some() || ground.is_some() || !sprites.is_empty() {
             wgpu::StoreOp::Store
         } else {
             wgpu::StoreOp::Discard
@@ -1440,19 +1449,21 @@ impl Renderer {
             }
         }
         timer.end(encoder, timed);
-        if let Some(aired) = &aired_view {
-            let timed = timer.begin(encoder, Effect::Fog);
-            let air_buffer = kept_uniforms.buffer(
+        let air_buffer = (aired_view.is_some() || !sprites.is_empty()).then(|| {
+            kept_uniforms.buffer(
                 &self.device,
                 &self.queue,
                 Uniform::Air,
                 &air::uniforms(scene, camera, width, height),
                 cost,
-            );
+            )
+        });
+        if let (Some(aired), Some(air_buffer)) = (&aired_view, &air_buffer) {
+            let timed = timer.begin(encoder, Effect::Fog);
             self.air.record(
                 &self.device,
                 &self.scratch,
-                &air_buffer,
+                air_buffer,
                 encoder,
                 air::AirPass {
                     scene,
@@ -1462,6 +1473,23 @@ impl Renderer {
                     depth: &depth_view,
                     output: aired,
                 },
+            );
+            timer.end(encoder, timed);
+        }
+        if let Some(air_buffer) = air_buffer.as_ref().filter(|_| !sprites.is_empty()) {
+            let timed = timer.begin(encoder, Effect::Particles);
+            self.particles.record(
+                (&self.device, &self.queue),
+                &self.mesh.frame_layout,
+                encoder,
+                &particles::ParticlePass {
+                    sprites: &sprites,
+                    frame_group: &frame_group,
+                    air: air_buffer,
+                    depth: &depth_view,
+                    output: shown_view,
+                },
+                cost,
             );
             timer.end(encoder, timed);
         }
@@ -2216,7 +2244,7 @@ fn mesh_pipelines(device: &wgpu::Device) -> MeshPipelines {
         entries: &[
             wgpu::BindGroupLayoutEntry {
                 binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
+                visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
                 ty: wgpu::BindingType::Buffer {
                     ty: wgpu::BufferBindingType::Uniform,
                     has_dynamic_offset: false,
@@ -2226,7 +2254,7 @@ fn mesh_pipelines(device: &wgpu::Device) -> MeshPipelines {
             },
             wgpu::BindGroupLayoutEntry {
                 binding: 1,
-                visibility: wgpu::ShaderStages::FRAGMENT,
+                visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
                 ty: wgpu::BindingType::Texture {
                     sample_type: wgpu::TextureSampleType::Float { filterable: false },
                     view_dimension: wgpu::TextureViewDimension::D2Array,
@@ -2236,7 +2264,7 @@ fn mesh_pipelines(device: &wgpu::Device) -> MeshPipelines {
             },
             wgpu::BindGroupLayoutEntry {
                 binding: 2,
-                visibility: wgpu::ShaderStages::FRAGMENT,
+                visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
                 ty: wgpu::BindingType::Texture {
                     sample_type: wgpu::TextureSampleType::Depth,
                     view_dimension: wgpu::TextureViewDimension::D2Array,
@@ -2244,10 +2272,13 @@ fn mesh_pipelines(device: &wgpu::Device) -> MeshPipelines {
                 },
                 count: None,
             },
-            uniform_entry(3, AMBIENT_BYTES_SIZE as u64),
+            wgpu::BindGroupLayoutEntry {
+                visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
+                ..uniform_entry(3, AMBIENT_BYTES_SIZE as u64)
+            },
             wgpu::BindGroupLayoutEntry {
                 binding: 4,
-                visibility: wgpu::ShaderStages::FRAGMENT,
+                visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
                 ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
                 count: None,
             },

@@ -41,6 +41,7 @@ fn scene(texture: Arc<Image>) -> Scene3 {
         sampling: Default::default(),
         fog: Default::default(),
         fog_areas: Vec::new(),
+        emitters: Vec::new(),
         indirect: Default::default(),
         ssao: Default::default(),
         post: Default::default(),

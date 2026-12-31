@@ -10,6 +10,7 @@ use crate::light::{self, GoboAnim, RasterBias, ShadowQuality, ShadowResolution, 
 use crate::math::{Mat4, Vec3};
 use crate::mesh::Mesh;
 use crate::occlusion::Ssao;
+use crate::particles::Emitter;
 use crate::scene::Color;
 pub use crate::surface::{MATERIAL_BYTES_SIZE, Material};
 use crate::texture::Sampling;
@@ -346,6 +347,7 @@ pub struct Scene3 {
     pub sampling: Sampling,
     pub fog: Fog,
     pub fog_areas: Vec<FogArea>,
+    pub emitters: Vec<Emitter>,
     pub indirect: Indirect,
     pub ssao: Ssao,
     pub post: Post,
@@ -440,6 +442,7 @@ impl Scene3 {
             sampling: Sampling::default(),
             fog: Fog::default(),
             fog_areas: Vec::new(),
+            emitters: Vec::new(),
             indirect: Indirect::default(),
             ssao: Default::default(),
             post: Post::default(),
@@ -552,6 +555,7 @@ impl Scene3 {
         self.sampling.check()?;
         self.fog.check()?;
         check_fog_areas(&self.fog_areas)?;
+        self.emitters.iter().try_for_each(Emitter::check)?;
         self.indirect.check()?;
         self.ssao.check()?;
         self.post.check()
@@ -864,6 +868,7 @@ mod tests {
             sampling: Sampling::default(),
             fog: Default::default(),
             fog_areas: Vec::new(),
+            emitters: Vec::new(),
             indirect: Default::default(),
             ssao: Default::default(),
             post: Default::default(),

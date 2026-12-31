@@ -6,10 +6,10 @@ use crate::light::CM_PER_M;
 use crate::scene3::{MAX_SPOTS, Scene3};
 
 const FOG_AREA_FLOATS: usize = 16;
-const UNIFORM_SIZE: u64 =
+pub(super) const UNIFORM_SIZE: u64 =
     7 * 16 + MAX_SPOTS as u64 * 4 + (MAX_FOG_AREAS * FOG_AREA_FLOATS * 4) as u64;
 
-const AIR_SHADER: &str = "
+pub(super) const AIR_SHADER: &str = "
 struct FogArea {
     min_start: vec4<f32>,
     max_end: vec4<f32>,

@@ -17,6 +17,7 @@ pub mod material_members;
 pub mod math;
 pub mod mesh;
 pub mod occlusion;
+pub mod particles;
 mod portable;
 pub mod probes;
 pub mod renderer;
@@ -40,6 +41,7 @@ pub use import::{CollisionKind, CollisionPiece, Imported, import};
 pub use light::{GoboAnim, ShadowQuality, ShadowResolution, SpotShape};
 pub use mesh::{Mesh, NormalMap, Primitive};
 pub use occlusion::Ssao;
+pub use particles::{Emitter, ParticleCount, ParticleLook, Timing};
 pub use probes::{ProbeField, ProbeSet};
 pub use renderer::{
     AdapterChoice, AdapterInfo, CULLS, Effect, EffectCost, FrameCost, GraphicsDevice, Ground,

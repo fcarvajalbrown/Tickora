@@ -111,6 +111,7 @@ fn scene(plates: &[Plate], spots: Vec<SpotLight>, camera: PerspectiveCamera) -> 
         sampling: Default::default(),
         fog: Default::default(),
         fog_areas: Vec::new(),
+        emitters: Vec::new(),
         indirect: Default::default(),
         ssao: Default::default(),
         post: Default::default(),

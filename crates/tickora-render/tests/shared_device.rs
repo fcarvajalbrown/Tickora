@@ -72,6 +72,7 @@ fn scene(which: usize, frame: u32) -> Scene3 {
         sampling: Default::default(),
         fog: Fog::default(),
         fog_areas: Vec::new(),
+        emitters: Vec::new(),
         indirect: Default::default(),
         post: Default::default(),
         tick: u64::from(frame),

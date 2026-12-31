@@ -98,6 +98,7 @@ fn effect_name(effect: Effect) -> &'static str {
         Effect::ContactShadows => "Contact shadows",
         Effect::Surfaces => "Surfaces",
         Effect::Fog => "Fog",
+        Effect::Particles => "Particles",
         Effect::Bloom => "Bloom",
         Effect::Grade => "Grading",
         Effect::SmoothEdges => "Smooth edges",

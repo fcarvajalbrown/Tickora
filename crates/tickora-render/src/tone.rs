@@ -1,5 +1,6 @@
 use crate::colours::ColourBlind;
 use crate::light::ShadowQuality;
+use crate::particles::ParticleCount;
 
 pub const CONTENT_GAMMA: f64 = 2.2;
 pub const DEFAULT_GAMMA: f64 = 2.2;
@@ -11,6 +12,7 @@ pub struct Display {
     pub gamma: f32,
     pub shadow_quality: ShadowQuality,
     pub colour_blind: ColourBlind,
+    pub particles: ParticleCount,
 }
 
 impl Default for Display {
@@ -19,6 +21,7 @@ impl Default for Display {
             gamma: DEFAULT_GAMMA as f32,
             shadow_quality: ShadowQuality::default(),
             colour_blind: ColourBlind::default(),
+            particles: ParticleCount::default(),
         }
     }
 }

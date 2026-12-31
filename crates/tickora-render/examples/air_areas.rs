@@ -159,6 +159,7 @@ fn scene(stand: &Stand) -> Result<Scene3, String> {
         sampling: Sampling::Trilinear { anisotropy: 4 },
         fog: Fog::default(),
         fog_areas: Vec::new(),
+        emitters: Vec::new(),
         indirect: Default::default(),
         ssao: Default::default(),
         post: Post::default(),
