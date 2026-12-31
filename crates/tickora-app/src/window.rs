@@ -18,7 +18,7 @@ use crate::measure;
 use crate::options::Options;
 use crate::pacing::Limiter;
 use crate::refusals::{Answer, Refusals};
-use crate::report::{no_graphics, note, tell};
+use crate::report::{graphics_stopped, no_graphics, note, tell};
 use crate::running::Running;
 
 const MEASURE_PATIENCE: f64 = 30.0;
@@ -143,6 +143,11 @@ impl<G: Game> App<G> {
         event_loop.exit();
     }
 
+    fn lose_the_graphics(&mut self, event_loop: &ActiveEventLoop, error: String) {
+        let kept = self.running.game_mut().keep_progress();
+        self.fail(event_loop, graphics_stopped(&kept, error));
+    }
+
     fn grab(&mut self) {
         let Some(graphics) = &self.graphics else {
             return;
@@ -249,7 +254,7 @@ impl<G: Game> App<G> {
         match graphics.renderer.acquire(&mut graphics.surface) {
             Ok(_) => true,
             Err(error) => {
-                self.fail(event_loop, error);
+                self.lose_the_graphics(event_loop, error);
                 false
             }
         }
@@ -309,7 +314,7 @@ impl<G: Game> App<G> {
             Answer::Note => note(format!("a picture was refused {place}")),
             Answer::Wait => {}
             Answer::GiveUp => {
-                self.fail(event_loop, format!("The pictures were refused {place}"));
+                self.lose_the_graphics(event_loop, format!("The pictures were refused {place}"));
                 return;
             }
         }

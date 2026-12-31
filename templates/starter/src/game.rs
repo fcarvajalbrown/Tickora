@@ -40,6 +40,7 @@ use crate::screens::{
 use crate::tuning::{TICKS_PER_SECOND, WALKER};
 use crate::{assets, level, look};
 
+const BY_HAND_BEFORE: &str = "hand_before";
 const NOTICE_TICKS: u64 = 3 * TICKS_PER_SECOND as u64;
 const LIGHT_AGAIN_TICKS: u64 = TICKS_PER_SECOND as u64 / 2;
 const MOST_SUBTITLES: usize = 3;
@@ -624,6 +625,18 @@ impl Game for Window {
         }
     }
 
+    fn keep_progress(&mut self) -> String {
+        if !self.may_be_saved_now() {
+            return self.what_is_kept();
+        }
+        match self.save_over_the_hand_save() {
+            Ok(()) => "Your game was saved just now, as a save made by you. Start the game again \
+                       and load it."
+                .to_string(),
+            Err(reason) => format!("Saving your game failed: {reason}. {}", self.what_is_kept()),
+        }
+    }
+
     fn sound() -> Option<Sound<Cellar>> {
         Some(Sound {
             mixer: Cellar::mixer(),
@@ -889,6 +902,45 @@ impl Window {
             Pick::Load | Pick::Settings | Pick::Back | Pick::No | Pick::Yes => {}
         }
         Action::Stay
+    }
+
+    fn may_be_saved_now(&self) -> bool {
+        let situation = self.situation();
+        self.saves.is_some()
+            && situation.save_is_offered
+            && situation.is_playing
+            && !self.front.is_title()
+            && self.stage.ticks() > 0
+    }
+
+    fn save_over_the_hand_save(&mut self) -> Result<(), String> {
+        let save = self.stage.to_save(Self::NAME);
+        let save = save.map_err(|error| error.to_string())?;
+        let saves = self
+            .saves
+            .as_mut()
+            .ok_or("There is no folder to save in.")?;
+        saves.write_behind_over(BY_HAND, save, Older::KeptAs(BY_HAND_BEFORE));
+        let written = saves.wait().into_iter().rev();
+        let mut by_hand = written.filter(|one| one.name == BY_HAND);
+        by_hand
+            .next()
+            .map_or(Err("The save was not written.".to_string()), |one| {
+                one.result
+            })
+    }
+
+    fn what_is_kept(&mut self) -> String {
+        let written = self.saves.as_mut().map(Saves::wait);
+        for one in written.unwrap_or_default() {
+            self.settle(one);
+        }
+        let is_there = self.kept().iter().any(|kept| kept.ticks.is_ok());
+        if is_there {
+            "Nothing new was saved. The games saved before are kept.".to_string()
+        } else {
+            "Nothing new was saved, and there is no saved game to go back to.".to_string()
+        }
     }
 
     fn count_a_quick_death(&mut self) {

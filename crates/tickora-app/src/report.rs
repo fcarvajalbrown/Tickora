@@ -54,6 +54,15 @@ pub fn no_graphics(error: impl Display) -> String {
     )
 }
 
+pub fn graphics_stopped(kept: &str, error: impl Display) -> String {
+    format!(
+        "The graphics stopped working, so the game has to close. This can happen when the graphics \
+         driver restarts or is updated.\n\
+         {kept}\n\
+         Details: {error}"
+    )
+}
+
 pub fn no_desktop(error: impl Display) -> String {
     format!(
         "The game cannot open a window. Start it from a desktop, not from a remote or text-only \
@@ -204,6 +213,14 @@ pub(crate) mod tests {
         assert!(after.contains("Details: no adapter\n"));
         close();
         fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn a_game_that_loses_its_graphics_says_what_happened_and_what_was_kept() {
+        let said = graphics_stopped("Your game was saved.", "the surface is gone");
+        assert!(said.starts_with("The graphics stopped working"), "{said}");
+        assert!(said.contains("\nYour game was saved.\n"), "{said}");
+        assert!(said.ends_with("Details: the surface is gone"), "{said}");
     }
 
     #[test]
