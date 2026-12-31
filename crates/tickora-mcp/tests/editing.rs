@@ -849,6 +849,48 @@ fn an_agent_makes_a_material_and_puts_it_on_a_wall() {
 }
 
 #[test]
+fn an_agent_writes_a_table_reads_it_by_name_and_takes_it_back() {
+    let folder = Folder::new("tables");
+    let mut editor = Editor::start(&folder.path());
+    editor.done("tickora_open_project", json!({ "create": "Cellar" }));
+    assert_eq!(
+        editor.done("tickora_read_table", json!({}))["tables"],
+        json!([])
+    );
+    let text = "name,cost,sold\nlamp,12.5,true\nrope,3\nrope,4\n";
+    let made = editor.done(
+        "tickora_write_table",
+        json!({ "name": "prices", "text": text }),
+    );
+    assert_eq!(made["step"], "New table prices");
+    assert!(made["warnings"].to_string().contains("line 4"), "{made}");
+    let read = editor.done("tickora_read_table", json!({ "name": "prices" }));
+    assert_eq!(read["columns"], json!(["name", "cost", "sold"]));
+    assert_eq!(
+        read["rows"],
+        json!([
+            { "name": "lamp", "cost": 12.5, "sold": true },
+            { "name": "rope", "cost": 3, "sold": "" },
+        ])
+    );
+    let bad = json!({ "name": "prices", "text": "name\n\"lamp\n" });
+    assert!(
+        editor
+            .refused("tickora_write_table", bad)
+            .contains("line 2")
+    );
+    let gone = editor.refused("tickora_read_table", json!({ "name": "price" }));
+    assert!(gone.contains("there is prices"), "{gone}");
+    editor.done("tickora_save_project", json!({}));
+    assert_eq!(
+        fs::read_to_string(folder.path().join("tables/prices.csv")).unwrap(),
+        text
+    );
+    let undone = editor.done("tickora_undo", json!({}));
+    assert_eq!(undone["tables"], json!(["tables/prices.csv"]));
+}
+
+#[test]
 fn an_agent_makes_an_item_and_a_meter_and_takes_them_back() {
     let folder = Folder::new("carried");
     let mut editor = Editor::start(&folder.path());
