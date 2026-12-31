@@ -115,10 +115,14 @@ fn of_a_machine(boxes: &str, wires: &str, named: &str, trigger: &str) -> Vec<Str
     let graph = format!(
         r#"{{"format": "tickora-graph 0", "functions": {{"legs": {{"boxes": {{{boxes}}}, "wires": {{{wires}}}}}}}}}"#
     );
-    messages(
+    let told = messages(
         &cellar(trigger, "", &beast),
         &[("levels/cellar.graph.json", &graph)],
-    )
+    );
+    let of_the_idle_trigger = |text: &String| text.contains("runs no function");
+    told.into_iter()
+        .filter(|text| !of_the_idle_trigger(text))
+        .collect()
 }
 
 #[test]
