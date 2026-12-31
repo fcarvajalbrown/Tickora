@@ -162,38 +162,49 @@ impl Renderer {
             Box::new(move || target.clone().into());
         let surface = create_surface(&instance, target())?;
         let adapter = choose_adapter(&instance, choice, Some(&surface))?;
-        let renderer = Renderer::on_device(&GraphicsDevice::on_adapter(
-            instance.clone(),
-            adapter.clone(),
-        )?);
-        let size = surface_size(width, height);
-        let (first_width, first_height) = size.unwrap_or((MIN_SIZE, MIN_SIZE));
-        let capabilities = surface.get_capabilities(&adapter);
-        let format = [
-            wgpu::TextureFormat::Bgra8Unorm,
-            wgpu::TextureFormat::Rgba8Unorm,
-        ]
-        .into_iter()
-        .find(|format| capabilities.formats.contains(format))
-        .ok_or("the window surface offers no 8-bit non-sRGB format")?;
-        let mut config = surface
-            .get_default_config(&adapter, first_width, first_height)
-            .ok_or("the adapter cannot present to this window")?;
-        config.format = format;
-        config.desired_maximum_frame_latency = 1;
-        config.present_mode = present_mode(vsync);
-        surface.configure(&renderer.device, &config);
-        let window = WindowSurface {
-            acquired: None,
-            acquire_ms: 0.0,
-            painter: renderer.painter(format),
-            instance,
-            target,
-            surface,
-            config,
-            size,
-        };
-        Ok((renderer, window))
+        let graphics = GraphicsDevice::on_adapter(instance.clone(), adapter.clone())?;
+        graphics.unless_lost(|| {
+            let renderer = Renderer::on_device(&graphics);
+            let size = surface_size(width, height);
+            let (first_width, first_height) = size.unwrap_or((MIN_SIZE, MIN_SIZE));
+            let capabilities = surface.get_capabilities(&adapter);
+            let format = [
+                wgpu::TextureFormat::Bgra8Unorm,
+                wgpu::TextureFormat::Rgba8Unorm,
+            ]
+            .into_iter()
+            .find(|format| capabilities.formats.contains(format))
+            .ok_or("the window surface offers no 8-bit non-sRGB format")?;
+            let mut config = surface
+                .get_default_config(&adapter, first_width, first_height)
+                .ok_or("the adapter cannot present to this window")?;
+            config.format = format;
+            config.desired_maximum_frame_latency = 1;
+            config.present_mode = present_mode(vsync);
+            renderer.configure(&surface, &config);
+            let window = WindowSurface {
+                acquired: None,
+                acquire_ms: 0.0,
+                painter: renderer.painter(format),
+                instance,
+                target,
+                surface,
+                config,
+                size,
+            };
+            Ok((renderer, window))
+        })
+    }
+
+    fn configure(&self, surface: &wgpu::Surface<'_>, config: &wgpu::SurfaceConfiguration) {
+        let _ = self.graphics.unless_lost(|| {
+            let scope = self.device.push_error_scope(wgpu::ErrorFilter::Validation);
+            surface.configure(&self.device, config);
+            match pollster::block_on(scope.pop()) {
+                Some(error) => panic!("the window surface was refused: {error}"),
+                None => Ok(()),
+            }
+        });
     }
 
     pub fn set_vsync(&self, window: &mut WindowSurface, vsync: bool) {
@@ -204,7 +215,7 @@ impl Renderer {
         window.acquired = None;
         window.config.present_mode = mode;
         if window.size.is_some() {
-            window.surface.configure(&self.device, &window.config);
+            self.configure(&window.surface, &window.config);
         }
     }
 
@@ -214,7 +225,7 @@ impl Renderer {
         if let Some((width, height)) = window.size {
             window.config.width = width;
             window.config.height = height;
-            window.surface.configure(&self.device, &window.config);
+            self.configure(&window.surface, &window.config);
         }
     }
 
@@ -235,20 +246,27 @@ impl Renderer {
         let (texture, stale) = match window.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(texture) => (texture, false),
             wgpu::CurrentSurfaceTexture::Suboptimal(texture) => (texture, true),
-            wgpu::CurrentSurfaceTexture::Timeout | wgpu::CurrentSurfaceTexture::Occluded => {
-                return Ok(false);
+            wgpu::CurrentSurfaceTexture::Occluded => return Ok(false),
+            wgpu::CurrentSurfaceTexture::Timeout => {
+                return match self.graphics.find_loss() {
+                    Some(loss) => Err(loss.reason.clone()),
+                    None => Ok(false),
+                };
             }
             wgpu::CurrentSurfaceTexture::Outdated => {
-                window.surface.configure(&self.device, &window.config);
+                self.configure(&window.surface, &window.config);
                 return Ok(false);
             }
             wgpu::CurrentSurfaceTexture::Lost => {
                 window.surface = create_surface(&window.instance, (window.target)())?;
-                window.surface.configure(&self.device, &window.config);
+                self.configure(&window.surface, &window.config);
                 return Ok(false);
             }
             wgpu::CurrentSurfaceTexture::Validation => {
-                return Err("the window surface failed validation".to_string());
+                return Err(match self.graphics.find_loss() {
+                    Some(loss) => loss.reason.clone(),
+                    None => "the window surface failed validation".to_string(),
+                });
             }
         };
         window.acquired = Some(Acquired { texture, stale });
@@ -273,7 +291,7 @@ impl Renderer {
         let Some(Acquired { texture, stale }) = window.acquired.take() else {
             return Ok(Presented::Skipped);
         };
-        let _frame = self.graphics.lock_frame();
+        let frame = self.graphics.lock_frame();
         let view = texture
             .texture
             .create_view(&wgpu::TextureViewDescriptor::default());
@@ -292,8 +310,9 @@ impl Renderer {
         )?;
         let start = Instant::now();
         self.queue.present(texture);
+        drop(frame);
         if stale {
-            window.surface.configure(&self.device, &window.config);
+            self.configure(&window.surface, &window.config);
         }
         window.painter.cost.present_ms = cost::milliseconds(start);
         window.painter.cost.acquire_ms = std::mem::take(&mut window.acquire_ms);

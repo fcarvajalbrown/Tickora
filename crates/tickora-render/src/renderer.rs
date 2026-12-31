@@ -46,7 +46,7 @@ use uniforms::{Uniform, Uniforms};
 mod window;
 
 pub use cost::FrameCost;
-pub use device::GraphicsDevice;
+pub use device::{GraphicsDevice, Loss};
 pub use ground::Ground;
 pub use inspect::{Inspector, Lines, layer_color};
 pub use skipped::{CULLS, skipped};
@@ -953,6 +953,10 @@ impl Renderer {
 
     pub fn info(&self) -> &AdapterInfo {
         self.graphics.info()
+    }
+
+    pub fn loss(&self) -> Option<&Loss> {
+        self.graphics.loss()
     }
 
     pub fn render(
