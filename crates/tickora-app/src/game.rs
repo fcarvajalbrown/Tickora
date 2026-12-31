@@ -6,6 +6,7 @@ use tickora_assets::AssetSet;
 use tickora_audio::Levels;
 use tickora_core::input::InputCodec;
 use tickora_core::sim::Sim;
+use tickora_play::minds::{CreatureMind, Glance};
 use tickora_render::{Display, PixelRect, Scene3, ViewMode};
 use winit::event::{MouseButton, MouseScrollDelta};
 use winit::keyboard::KeyCode;
@@ -144,6 +145,14 @@ pub trait Game: Sized {
 
     fn boxes_run(&mut self) -> BoxesRun {
         BoxesRun::default()
+    }
+
+    fn glance(_sim: &Self::Sim) -> Option<Glance> {
+        None
+    }
+
+    fn minds(_sim: &Self::Sim) -> Option<Vec<CreatureMind>> {
+        None
     }
 
     fn stage(&self) -> &Stage<Self::Sim>;

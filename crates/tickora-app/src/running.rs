@@ -210,6 +210,10 @@ impl<G: Game> Running<G> {
     }
 
     pub fn frame(&mut self, elapsed: Duration) -> Action {
+        self.frame_seen_by(elapsed, |_| {})
+    }
+
+    pub fn frame_seen_by(&mut self, elapsed: Duration, mut sees: impl FnMut(&G::Sim)) -> Action {
         if self.is_dark() {
             return Action::Stay;
         }
@@ -219,6 +223,7 @@ impl<G: Game> Running<G> {
         let audio = &mut self.audio;
         advance(&mut self.game, elapsed, |sim, restarted| {
             audio.tick(sim, restarted);
+            sees(sim);
         });
         self.game.stage_mut().save_if_due(Instant::now());
         if had_a_screen && self.game.running() && self.game.wants_mouse() {
