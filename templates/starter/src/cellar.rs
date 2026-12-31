@@ -153,6 +153,23 @@ impl Cellar {
         &self.plan
     }
 
+    pub fn boxes_run(&mut self) -> tickora_app::BoxesRun {
+        let Some(things) = self.things.as_mut() else {
+            return tickora_app::BoxesRun::default();
+        };
+        let objects = things.objects_mut();
+        let ran = objects.take_boxes_run();
+        let waits = objects.waiting().iter();
+        let waits = waits.filter_map(|call| {
+            let at = call.at.clone()?;
+            Some((call.function.clone(), at, call.ticks_left))
+        });
+        tickora_app::BoxesRun {
+            ran,
+            waits: waits.collect(),
+        }
+    }
+
     pub fn wanted_saves(&self) -> &[Wanted] {
         self.things.wanted_saves()
     }

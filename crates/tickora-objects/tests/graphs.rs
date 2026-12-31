@@ -410,3 +410,38 @@ fn graphs_give_one_hash_everywhere_and_a_load_on_every_tick_changes_nothing() {
     assert_eq!(play(1_500, true), play(1_500, false));
     assert_eq!(play(10_000, false), SAME_GRAPHS);
 }
+
+#[test]
+fn the_boxes_that_ran_are_told_once_and_taking_them_changes_no_hash() {
+    let pair = |id: &str| ("lights_out".to_string(), id.to_string());
+    let play = |every: u64| {
+        let mut game = game("", &[TRIGGER, LAMP, DOOR], &[(GRAPH, SCARE_AS_A_GRAPH)]);
+        let (mut hashes, mut told, mut left) = (Vec::new(), Vec::new(), Vec::new());
+        for tick in 0..300 {
+            let feet = if tick < 100 { away() } else { there() };
+            game.step(feet, None);
+            hashes.push(game.hash());
+            if tick % every != every - 1 {
+                continue;
+            }
+            let ran = game.objects.take_boxes_run();
+            if !ran.is_empty() {
+                let waits = game.objects.waiting().iter();
+                let of_the_box = waits.filter(|call| call.at.as_deref() == Some("wait-h6xs"));
+                left.extend(of_the_box.map(|call| call.ticks_left));
+                told.push(ran);
+            }
+        }
+        assert_eq!(game.mistakes(), [""; 0]);
+        (hashes, told, left)
+    };
+    let (taken, told, left) = play(5);
+    let first = vec![pair("do-k3f9"), pair("wait-h6xs")];
+    let second = vec![pair("do-m2pq"), pair("set-c8rt")];
+    assert_eq!(told, [first.clone(), second.clone()]);
+    assert_eq!(left.len(), 1);
+    assert!((85..=90).contains(&left[0]), "{left:?}");
+    let (kept, at_the_end, _) = play(300);
+    assert_eq!(at_the_end, [[first, second].concat()]);
+    assert_eq!(taken, kept);
+}

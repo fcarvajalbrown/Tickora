@@ -79,6 +79,12 @@ impl<'a> Place<'a> {
     }
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct BoxesRun {
+    pub ran: Vec<(String, String)>,
+    pub waits: Vec<(String, String, u32)>,
+}
+
 #[derive(Clone, Debug)]
 pub struct Picture {
     pub scene: Scene3,
@@ -134,6 +140,10 @@ pub trait Game: Sized {
 
     fn wear(_folder: &Path, _assets: &Arc<AssetSet>) -> bool {
         false
+    }
+
+    fn boxes_run(&mut self) -> BoxesRun {
+        BoxesRun::default()
     }
 
     fn stage(&self) -> &Stage<Self::Sim>;

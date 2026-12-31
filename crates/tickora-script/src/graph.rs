@@ -323,6 +323,9 @@ impl Tour<'_> {
                 self.fail(stop);
                 return Err(EvalAltResult::ErrorTerminated(Dynamic::UNIT, Position::NONE).into());
             }
+            if let Ok(hands) = self.hands() {
+                hands.borrow_mut().ran(self.function, &stop.id);
+            }
             if let Step::Run(name) = &stop.step {
                 self.run_another(stop, name)?;
             }
