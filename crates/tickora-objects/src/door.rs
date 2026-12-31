@@ -15,12 +15,13 @@ use tickora_script::Thing;
 use crate::events::{hash_thing, name_of};
 use crate::hand::Offer;
 use crate::hung::{self, HungPlan, HungState};
+use crate::key::KeyPlan;
 use crate::plan::{Body, Plan, Row};
 use crate::stages::Objects;
 use crate::volume::Volume;
 use crate::waiting::ticks;
 use crate::way::Person;
-use crate::{crank, item, key};
+use crate::{carry, crank, key};
 
 const THICKNESS_CM: i32 = 6;
 const WIDE_ENOUGH: Fx = Fx::from_raw(Fx::ONE.raw() / 20 * 17);
@@ -88,6 +89,11 @@ pub(crate) struct DoorPlan {
     holds_for: u32,
     pub hung: Option<Box<HungPlan>>,
     driven_by: Option<String>,
+}
+
+enum Unlocker<'a> {
+    Key(&'a Row, &'a KeyPlan),
+    CarriedItem,
 }
 
 struct Leaf {
@@ -452,16 +458,26 @@ fn state<'a>(world: &'a mut World, row: &Row) -> Option<&'a mut DoorState> {
     world.get_mut(row.entity?)
 }
 
+fn unlocker<'a>(world: &World, plan: &'a Plan, door: &DoorPlan) -> Option<Unlocker<'a>> {
+    let key = plan
+        .row(&door.key)
+        .filter(|key| key::is_carried(world, key));
+    if let Some(key) = key
+        && let Body::Key(key_plan) = &key.body
+    {
+        return Some(Unlocker::Key(key, key_plan));
+    }
+    let has_the_item =
+        carry::carried(world).is_some_and(|pack| pack.count_of(&door.opens_with) > 0);
+    has_the_item.then_some(Unlocker::CarriedItem)
+}
+
 pub(crate) fn offer(world: &World, plan: &Plan, row: &Row, door: &DoorPlan) -> Option<Offer> {
     let state = world.get::<DoorState>(row.entity?)?;
     if !door.by_hand || state.broken {
         return None;
     }
-    let has_the_key = || {
-        let key = plan.row(&door.key);
-        key.is_some_and(|key| key::is_carried(world, key))
-    };
-    let prompt = if state.is_locked_shut() && has_the_key() {
+    let prompt = if state.is_locked_shut() && unlocker(world, plan, door).is_some() {
         Prompt::offer("unlock the door")
     } else if state.is_locked_shut() {
         Prompt::notice("locked")
@@ -519,17 +535,6 @@ fn unlock(
     objects.sound(&door.unlock_sound, door.middle());
 }
 
-fn fits_what_he_carries(world: &mut World, door: &DoorPlan) -> bool {
-    let pack = item::pack(world).filter(|pack| pack.count_of(&door.opens_with) > 0);
-    let Some(pack) = pack else {
-        return false;
-    };
-    if door.takes_it {
-        pack.take_away(&door.opens_with, 1);
-    }
-    true
-}
-
 pub(crate) fn act_used(objects: &mut Objects, world: &mut World, row: &Row, door: &DoorPlan) {
     let Some(before) = state(world, row).map(|state| state.clone()) else {
         return;
@@ -545,23 +550,26 @@ pub(crate) fn act_used(objects: &mut Objects, world: &mut World, row: &Row, door
     let who = Some(Thing::Player);
     if before.is_locked_shut() {
         let plan = objects.plan();
-        let key = plan
-            .row(&door.key)
-            .filter(|key| key::is_carried(world, key));
-        if let Some(key) = key
-            && let Body::Key(key_plan) = &key.body
-        {
-            key::unlocked_a_door(objects, world, key, key_plan, who.clone());
-        } else if !fits_what_he_carries(world, door) {
-            objects.raise(row, "tried_locked", who);
-            objects.say(&door.locked_text);
-            if let Some(state) = state(world, row)
-                && state.ticks_until_locked_sound == 0
-            {
-                state.ticks_until_locked_sound = TICKS_BETWEEN_LOCKED_SOUNDS;
-                objects.sound(&door.locked_sound, door.middle());
+        match unlocker(world, &plan, door) {
+            Some(Unlocker::Key(key, key_plan)) => {
+                key::unlocked_a_door(objects, world, key, key_plan, who.clone());
             }
-            return;
+            Some(Unlocker::CarriedItem) => {
+                if door.takes_it {
+                    objects.take_away_carried(world, &door.opens_with, 1);
+                }
+            }
+            None => {
+                objects.raise(row, "tried_locked", who);
+                objects.say(&door.locked_text);
+                if let Some(state) = state(world, row)
+                    && state.ticks_until_locked_sound == 0
+                {
+                    state.ticks_until_locked_sound = TICKS_BETWEEN_LOCKED_SOUNDS;
+                    objects.sound(&door.locked_sound, door.middle());
+                }
+                return;
+            }
         }
     }
     let Some(state) = state(world, row) else {

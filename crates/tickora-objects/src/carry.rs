@@ -60,7 +60,7 @@ pub fn words_of_a_note(level: &Level, kinds: &Kinds, note: &str) -> Option<Words
     Some(Words { title, text })
 }
 
-fn carried(world: &World) -> Option<&Pack> {
+pub(crate) fn carried(world: &World) -> Option<&Pack> {
     let packs = world.query::<Pack>().into_iter();
     packs.map(|(_, pack)| pack).next()
 }
