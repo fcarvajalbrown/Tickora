@@ -617,6 +617,25 @@ A crate, a brick, a bottle. It falls, tumbles and comes to rest, and the player 
 | `hit_sound` | sound file | none | When it strikes something, louder the harder it does |
 | `hard_hit_sound` | sound file | none | In its place for a hard blow |
 | `loudness` | percent, 0 to 100 | 100 | To the creature, beside what weight, speed and material give |
+| `fixed` | yes or no | no | It stays where it is until it breaks, like a board across a doorway |
+| `breaks` | yes or no | no | Whether it can break. Without it nothing below counts |
+| `breaks_at` | 0 to 10,000 | 10 | A harder blow breaks it: kilograms times metres a second. 0 is never by a blow |
+| `break_sound` | sound file | none | |
+| `break_loudness` | percent, 0 to 100 | 100 | How far the breaking is heard, as a share of how far a creature hears |
+| `creature_breaks` | yes or no | no | Whether a creature breaks it when it stands in its way |
+| `holds_for` | seconds, 0.5 to 600 | 8 | How long it stands against that creature |
+| `leaves` | `nothing`, `broken`, `pieces` | `nothing` | |
+| `broken_model` | model file | none | For `broken`; its origin as in the whole model |
+| `piece_model` | model file | none | For `pieces`; its origin in the middle of its underside |
+| `piece_model_2` | model file | none | A second look |
+| `piece_model_3` | model file | none | A third |
+| `pieces` | 1 to 12 | 6 | A level keeps 64; the oldest go first |
+| `piece_size` | three lengths, cm, 1 to 200 | 8, 8, 3 | |
+| `pieces_fly` | cm a second, 0 to 2,000 | 300 | How fast they fly apart |
+| `moves_for` | seconds, 0.5 to 60 | 6 | After this what is left lies still for good |
+| `contains` | name of an item | empty | Lies on the floor when it breaks |
+
+`docs/design/breaking.md` has the rules of breaking and where its numbers come from.
 
 ### Drawer
 
@@ -920,7 +939,7 @@ This is one table in `Kinds`. The editor's lists, the script's words, the boxes 
 | `point_light`, `spot_light` | `lit`, `put_out` | `light`, `put_out`, `toggle` | `is_lit` |
 | `creature` | `noticed`, `lost`, `caught`, `woke` | `wake`, `sleep` | `is_awake`, `is_hunting` |
 | `lamp_oil` | `taken` | none | `is_taken` |
-| `loose_thing` | `grabbed`, `let_go`, `thrown`, `hit_hard` | none | `is_held` |
+| `loose_thing` | `grabbed`, `let_go`, `thrown`, `hit_hard`, `broken` | `smash` | `is_held`, `is_broken` |
 | `drawer`, `lid` | `grabbed`, `let_go`, `thrown`, `opened`, `shut` | `open`, `shut` | `is_held`, `is_open` |
 | `ladder`, `ledge` | `taken`, `let_go`, `reached_top` | none | `is_climbed` |
 | `lift` | `sent`, `arrived`, `blocked` | `go_up`, `go_down`, `toggle` | `is_up`, `is_moving`, `is_blocked` |

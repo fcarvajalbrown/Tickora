@@ -3,6 +3,7 @@
 pub mod animated_kind;
 pub mod backup;
 mod both;
+mod breaking_kind;
 pub mod command;
 mod copies;
 mod deletion;
