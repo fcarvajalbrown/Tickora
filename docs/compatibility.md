@@ -38,7 +38,7 @@ The tools that edit levels (`tickora_open_project`, `tickora_level_picture` and 
 ### Saved games
 
 - A `.tksave` file starts with `TKSV` and a format version, today 1. A file of a newer format, a damaged one and one from another game are refused with the reason, and stay on disk.
-- Nothing more is proposed yet. Whether a game saved before an update must load after it is for Felipe to decide; today it loads if the parts still fit. `docs/design/saving.md` has the rules.
+- A game saved before an update keeps the player's progress after it: [0029](adr/0029-a-save-lives-through-an-update.md). It is not built yet; today a save loads only if the parts still fit. `docs/design/saving.md` has the rules.
 
 ### Public Rust API
 

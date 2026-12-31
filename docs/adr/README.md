@@ -29,3 +29,4 @@
 | [0026](0026-captions-only-when-a-player-asks.md) | Text for sounds appears only when a player asks for it | Accepted |
 | [0027](0027-four-room-shapes.md) | Rooms can be made from four simple shapes, and a shape can be a hole | Accepted |
 | [0028](0028-the-mine-s-pieces-live-in-the-project.md) | The new pieces of the mine go into the project once | Accepted |
+| [0029](0029-a-save-lives-through-an-update.md) | A saved game keeps the player's progress after an update | Accepted |
