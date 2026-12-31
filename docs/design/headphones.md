@@ -33,15 +33,15 @@ With headphones on, the mix is not cut at full scale but rounded from 7/8 of it 
 
 ## What it costs
 
-64 voices at once, the most the mixer has, on GitHub's Linux machine:
+64 voices at once, the most the mixer has, on GitHub's machines:
 
-| | A tick | More than speakers |
+| A tick | Linux, two runs | Windows |
 | --- | --- | --- |
-| Speakers | 0.70 ms | |
-| Headphones, head still | 1.97 ms | 1.28 ms, 3.9 % of 33 ms |
-| Headphones, head turning | 2.11 ms | 1.41 ms, 4.3 % |
+| Speakers | 0.70, 0.48 ms | 0.66 ms |
+| Headphones, head still | 1.97, 1.33 ms | 1.85 ms |
+| Headphones, head turning | 2.11, 1.40 ms | 1.96 ms |
 
-That is about 0.02 ms for each voice. A game at 30 frames a second computes two ticks for each picture, so twice that. No cap was added. An older processor was not measured.
+At most 1.4 ms more, 4.3 % of 33 ms. That is about 0.02 ms for each voice. A game at 30 frames a second computes two ticks for each picture, so twice that. No cap was added. An older processor was not measured.
 
 ## What was compared
 
