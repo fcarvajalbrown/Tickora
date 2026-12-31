@@ -49,7 +49,7 @@ fn draw(renderer: &Renderer, surface: &mut OffscreenSurface) -> String {
 }
 
 #[test]
-fn what_drawing_says_after_the_device_is_lost() {
+fn drawing_on_a_lost_device_says_nothing_and_does_not_panic() {
     let graphics = GraphicsDevice::new(AdapterChoice::from_env().unwrap()).unwrap();
     let renderer = Renderer::on_device(&graphics);
     let mut used = renderer.offscreen(64, 64).unwrap();
@@ -66,6 +66,6 @@ fn what_drawing_says_after_the_device_is_lost() {
     renderer.resize_offscreen(&mut fresh, 96, 80).unwrap();
     let new_size = draw(&renderer, &mut fresh);
     let told: Vec<String> = heard.try_iter().collect();
-    println!("same size: {same_size}\nnew size: {new_size}\ncallback: {told:?}");
-    assert_eq!(same_size, "Ok(())");
+    assert_eq!([same_size, new_size], ["Ok(())", "Ok(())"]);
+    assert_eq!(told, ["Destroyed"]);
 }
