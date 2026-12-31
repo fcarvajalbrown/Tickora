@@ -204,6 +204,10 @@ pub trait Game: Sized {
         None
     }
 
+    fn keep_progress(&mut self) -> String {
+        "Nothing more was saved.".to_string()
+    }
+
     fn is_loading(&self) -> bool {
         false
     }
