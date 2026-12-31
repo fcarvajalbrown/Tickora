@@ -1,4 +1,4 @@
-use std::collections::{BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::rc::Rc;
 
 use serde::{Deserialize, Serialize};
@@ -13,6 +13,7 @@ use tickora_project::{Hundredths, Items, Kinds, Level, ObjectId, Saving, Warning
 use tickora_script::{Hands, Kept, Thing};
 
 use crate::animation::AnimationState;
+use crate::breaking::{BROKEN, Broken, STRUCK};
 use crate::carry::OnScreen;
 use crate::climb::Climbed;
 use crate::crank::CrankState;
@@ -149,6 +150,8 @@ struct State {
     climbed: Option<Climbed>,
     hidden: Option<Hidden>,
     sounds_going_on: Vec<u32>,
+    broken: Vec<Broken>,
+    struck: BTreeMap<String, u32>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -343,6 +346,7 @@ impl Objects {
         if self.stands_still() {
             return Ok(());
         }
+        self.lay_the_broken(world, physics);
         let plan = Rc::clone(&self.plan);
         let mut standing = standing.to_vec();
         if let Some(person) = &self.points.person {
@@ -385,6 +389,11 @@ impl Objects {
             match &row.body {
                 Body::Door(plan) => door::stand(world, row, plan, physics)?,
                 Body::Hung(plan) => plan.stand(row, physics)?,
+                Body::Loose(_) if self.is_gone_to_pieces(&row.id) => {
+                    if let Some(entity) = row.entity {
+                        physics.remove_body(entity);
+                    }
+                }
                 Body::Loose(plan) => plan.stand(row, physics)?,
                 Body::Lift(plan) => plan.stand(row, physics)?,
                 _ => {}
@@ -522,7 +531,11 @@ impl Objects {
             _ => None,
         });
         let things = drawn::all(world, &self.plan.rows, self.tick);
-        things.chain(self.drawn_dropped()).chain(creatures)
+        let pieces = self.drawn_pieces();
+        things
+            .chain(pieces)
+            .chain(self.drawn_dropped())
+            .chain(creatures)
     }
 
     pub fn playing<'a>(&'a self, world: &'a World) -> impl Iterator<Item = Playing<'a>> {
@@ -644,6 +657,7 @@ impl Objects {
                 hasher.write_u32(*left);
             }
         }
+        self.hash_what_broke(hasher);
     }
 
     pub fn save(&self, parts: &mut Parts) -> Result<(), SaveError> {
@@ -680,6 +694,12 @@ impl Objects {
         if !state.sounds_going_on.is_empty() {
             parts.put(SOUNDS_GOING_ON, &state.sounds_going_on)?;
         }
+        if !state.broken.is_empty() {
+            parts.put(BROKEN, &state.broken)?;
+        }
+        if !state.struck.is_empty() {
+            parts.put(STRUCK, &state.struck)?;
+        }
         parts.put("noises", &self.noises_held_back())
     }
 
@@ -707,7 +727,14 @@ impl Objects {
             climbed: parts.take_if_there(CLIMBS)?,
             hidden: parts.take_if_there(HIDES)?,
             sounds_going_on: parts.take_if_there(SOUNDS_GOING_ON)?.unwrap_or_default(),
+            broken: parts.take_if_there(BROKEN)?.unwrap_or_default(),
+            struck: parts.take_if_there(STRUCK)?.unwrap_or_default(),
         };
+        let mut broken = self.state.broken.iter();
+        if let Some(gone) = broken.find(|it| !it.is_a_loose_thing(&self.plan)) {
+            let reason = format!("{} is no loose thing of this level", gone.id());
+            return Err(SaveError::misfit(BROKEN, reason));
+        }
         for one in &self.state.dropped {
             self.known_item(&one.item)
                 .map_err(|reason| SaveError::misfit(DROPPED, reason))?;
@@ -740,6 +767,8 @@ impl Objects {
         progress.table.clone_from(&state.table);
         progress.used_once.clone_from(&state.used_once);
         progress.dropped.clone_from(&state.dropped);
+        progress.broken = state.broken.iter().map(Broken::lying_still).collect();
+        progress.struck.clone_from(&state.struck);
         progress.ending.clone_from(&state.ending);
         progress.open_note.clone_from(&state.open_note);
     }
@@ -753,12 +782,17 @@ impl Objects {
         let events = progress.events.iter();
         let events = events.filter(|event| is_known(&event.object));
         let late = progress.late.iter().filter(|call| is_known(&call.me));
+        let broken = progress.broken.iter().filter(|it| it.fits(&plan));
+        let struck = progress.struck.iter();
+        let struck = struck.filter(|(id, _)| plan.row(id).is_some());
         self.state = State {
             events: events.cloned().collect(),
             late: late.cloned().collect(),
             table: progress.table.clone(),
             used_once: progress.used_once.clone(),
             ending: progress.ending.clone().filter(|_| is_here),
+            broken: broken.cloned().collect(),
+            struck: struck.map(|(id, ticks)| (id.clone(), *ticks)).collect(),
             ..State::default()
         };
         let open_note = progress.open_note.as_deref();
@@ -854,6 +888,22 @@ impl Objects {
 
     pub(crate) fn sounds_going_on(&mut self) -> &mut Vec<u32> {
         &mut self.state.sounds_going_on
+    }
+
+    pub(crate) fn broken(&self) -> &[Broken] {
+        &self.state.broken
+    }
+
+    pub(crate) fn broken_mut(&mut self) -> &mut Vec<Broken> {
+        &mut self.state.broken
+    }
+
+    pub(crate) fn struck(&self) -> &BTreeMap<String, u32> {
+        &self.state.struck
+    }
+
+    pub(crate) fn struck_mut(&mut self) -> &mut BTreeMap<String, u32> {
+        &mut self.state.struck
     }
 
     pub(crate) fn dropped_mut(&mut self) -> &mut Vec<Dropped> {
@@ -1166,10 +1216,16 @@ impl Objects {
                 let changed = hiding::act(self, row);
                 self.note_action(row, action, changed);
             }
+            Body::Loose(_) => match self.break_thing(world, row, who) {
+                Ok(changed) => self.note_action(row, action, changed),
+                Err(why) => {
+                    let what = format!("{action}: nothing happens, {why}");
+                    self.note(row, None, &what);
+                }
+            },
             Body::Trigger(_)
             | Body::Oil(_)
             | Body::SavePlace(_)
-            | Body::Loose(_)
             | Body::Climb(_)
             | Body::NoGo(_)
             | Body::Node(_)
@@ -1216,6 +1272,7 @@ impl Objects {
             ("is_held", _) => Some(self.in_his_hand() == Some(row.id.as_str())),
             ("is_climbed", _) => Some(self.climbs() == Some(row.id.as_str())),
             (_, Body::Lift(_)) => lift::answer(world, row, reading),
+            ("is_broken", Body::Loose(_)) => Some(self.is_broken(&row.id)),
             ("is_open", Body::Hung(_)) => world.get::<HungState>(entity).map(|it| it.open),
             ("is_occupied", Body::Spot(_)) => Some(self.hides_in() == Some(row.id.as_str())),
             ("is_occupied", _) => world

@@ -570,6 +570,31 @@ impl CreaturePlan {
     }
 }
 
+impl<'a> Among<'a> {
+    fn what_it_breaks(
+        &self,
+        (objects, world): (&Objects, &World),
+        from: Location,
+        next: Tile,
+    ) -> Option<&'a Row> {
+        let to = self.around.nodes.point(next)?;
+        let half_way = approach(from, to, distance(from, to) / Fx::from_int(2));
+        let met = [half_way, to].map(|feet| self.around.bodies_met_at(feet));
+        let is_met = |entity: Entity| met.iter().flatten().any(|it| *it == entity);
+        let plan: &'a Plan = self.plan;
+        plan.rows.iter().find(|row| {
+            let breaking = match &row.body {
+                Body::Loose(loose) => loose.breaking.as_deref(),
+                _ => None,
+            };
+            breaking.is_some_and(|breaking| breaking.creature_breaks)
+                && row.entity.is_some_and(is_met)
+                && row.is_on(world)
+                && !objects.is_broken(&row.id)
+        })
+    }
+}
+
 impl Among<'_> {
     fn is_no_go(&self, tile: Tile) -> bool {
         !self.is_leaving && self.points.is_no_go(self.region, tile)
@@ -1110,7 +1135,14 @@ pub(crate) fn step(
                 door_state.is_some_and(|door| door.waits)
             })
         }
-        Some(HeldUp::AtTile(_)) => true,
+        Some(HeldUp::AtTile(tile)) => {
+            let thing = among.what_it_breaks((&*objects, &*world), state.at, *tile);
+            if let Some(thing) = thing {
+                state.stalker.facing = among.ahead(state.at, among.centre(*tile));
+                objects.strike(world, thing, Thing::Object(row.id.clone()));
+            }
+            thing.is_none()
+        }
         None => false,
     };
     state.ticks_held_up = if is_held_up {

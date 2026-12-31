@@ -34,6 +34,7 @@ fn offer(objects: &Objects, world: &World, plan: &Plan, row: &Row) -> Option<Off
         Body::Crank(crank) => crank::offer(world, row, crank),
         Body::Lift(lift) => lift::offer(world, row, lift),
         Body::Spot(spot) => hiding::offer(spot),
+        Body::Loose(_) if objects.is_broken(&row.id) => None,
         Body::Loose(it) => {
             let is_heavy = GrabTuning::default().way_to_move(it.weight) == Way::Drag;
             loose::offer(world, row, it, is_heavy)

@@ -10,6 +10,7 @@ use tickora_play::mover::distance;
 use tickora_project::Meters;
 use tickora_script::Thing;
 
+use crate::breaking::Broken;
 use crate::coming::NEAREST_ON_ARRIVAL_CM;
 use crate::dropped::Dropped;
 use crate::events::Event;
@@ -99,6 +100,8 @@ pub struct LevelProgress {
     pub(crate) late: Vec<Call>,
     pub(crate) timers: Vec<String>,
     pub(crate) dropped: Vec<Dropped>,
+    pub(crate) broken: Vec<Broken>,
+    pub(crate) struck: BTreeMap<String, u32>,
     pub(crate) ending: Option<Ending>,
     pub(crate) open_note: Option<String>,
 }
@@ -301,6 +304,12 @@ impl Objects {
                 Some(_) => {}
             }
         }
+        for broken in done.broken.iter().filter(|it| !it.fits(&plan)) {
+            let id = broken.id();
+            told.push(format!(
+                "{file}: {id} was broken and does not break any more"
+            ));
+        }
         if !done.timers.is_empty() {
             let timers = done.timers.join(", ");
             told.push(format!("{file}: these waiting calls are gone: {timers}"));
@@ -409,6 +418,7 @@ impl Progress {
         open.objects.tell_what_is_left_out(done, told);
         open.objects.lay(open.world, open.physics, done, told);
         open.objects.tell_the_story_on(done, level == self.here);
+        open.objects.take_away_the_broken(open.world, open.physics);
         for one in &done.dropped {
             if open.objects.known_item(&one.item).is_err() {
                 told.push(format!("{level}: the item {} is gone", one.item));

@@ -17,7 +17,7 @@ use tickora_project::{
 use tickora_script::{Kept, Thing};
 
 use crate::animation::{AnimatedPlan, AnimationState};
-use crate::changing::{acts_at_once, moves_at_once};
+use crate::changing::{acts_at_once, came_later, moves_at_once};
 use crate::climb::ClimbPlan;
 use crate::crank::{CrankPlan, CrankState};
 use crate::creature::{CreaturePlan, CreatureState, HunterState};
@@ -288,7 +288,9 @@ impl Row {
         }
         hasher.write_bool(self.text("opens_by") == "drag");
         for (name, value) in &self.settings {
-            if !acts_at_once(base, name) {
+            let usual = self.kind.setting(name).and_then(|it| it.default.as_ref());
+            let is_as_before = came_later(base, name) && usual == Some(value);
+            if !acts_at_once(base, name) && !is_as_before {
                 hash_text(hasher, name);
                 hash_text(hasher, &format!("{value:?}"));
             }

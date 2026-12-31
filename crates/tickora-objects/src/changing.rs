@@ -82,7 +82,22 @@ pub(crate) fn acts_at_once(kind: &str, setting: &str) -> bool {
         ],
         "path_node" => &["next", "waits"],
         "key" => &["label", "loudness", "used_up"],
-        "loose_thing" => &["can_be_held", "loudness"],
+        "loose_thing" => &[
+            "break_loudness",
+            "break_sound",
+            "breaks",
+            "breaks_at",
+            "can_be_held",
+            "contains",
+            "creature_breaks",
+            "holds_for",
+            "leaves",
+            "loudness",
+            "moves_for",
+            "piece_size",
+            "pieces",
+            "pieces_fly",
+        ],
         "note" => &["stays", "text", "title"],
         ANIMATED_MESH => &OF_EVERY_ANIMATED_MESH,
         "sound" => &["loop", "loudness", "reach", "speech", "subtitle", "volume"],
@@ -115,6 +130,18 @@ pub(crate) fn acts_at_once(kind: &str, setting: &str) -> bool {
         _ => &[],
     };
     settings.contains(&setting)
+}
+
+pub(crate) fn came_later(kind: &str, setting: &str) -> bool {
+    kind == "loose_thing"
+        && [
+            "broken_model",
+            "fixed",
+            "piece_model",
+            "piece_model_2",
+            "piece_model_3",
+        ]
+        .contains(&setting)
 }
 
 fn needs_another_body(setting: &str, now: Option<&Value>, wanted: &Value) -> bool {
