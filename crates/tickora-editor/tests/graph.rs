@@ -538,8 +538,18 @@ fn a_box_with_a_wire_behind_it_is_chosen_and_its_wire_is_not_cut() {
     let over_the_wire = desk.rect("Box Wait").min + vec2(30.0, ENTRY) * zoom;
     desk.click_at(over_the_wire, Modifiers::NONE);
     assert_eq!(desk.chosen(), ["wait-a2b3"]);
-    desk.button(over_the_wire, PointerButton::Secondary, true, Modifiers::NONE);
-    desk.button(over_the_wire, PointerButton::Secondary, false, Modifiers::NONE);
+    desk.button(
+        over_the_wire,
+        PointerButton::Secondary,
+        true,
+        Modifiers::NONE,
+    );
+    desk.button(
+        over_the_wire,
+        PointerButton::Secondary,
+        false,
+        Modifiers::NONE,
+    );
     desk.window.run_steps(4);
     assert_eq!(desk.wires().len(), 1);
     desk.press(&["Delete"]);

@@ -18,7 +18,7 @@ Fyrox, `bevy_hanabi` and Effekseer were turned down in `surfaces.md`: tied to th
 Six kinds of the engine, `dust`, `smoke`, `steam`, `sparks`, `drips`, `embers`, are built on the kind `particles`, as a game builds its own kinds. Each has the same 31 settings with its own defaults. A maker picks one under *Add > Particles* and changes what he likes; the arrow back at a setting returns it to the preset. A game makes its own preset with a kind file `"from": "smoke"`. No new file format.
 
 ```json
-{ "id": "dust-ds11", "kind": "dust", "at": [420, 250, 160], "set": { "size": [320, 320, 310] } }
+{ "id": "dust-ds11", "kind": "dust", "at": [420, 250, 160], "set": { "size": [190, 190, 310] } }
 ```
 
 A function says `object("Torn cable").burst()`, `.switch_on()`, `.switch_off()`; graphs have the same boxes. `burst` works while the emitter is off, and an emitter with `amount` 0 only bursts. `objects.md` lists every setting.
@@ -52,7 +52,7 @@ It needs no compute shader and nothing a GTX 1080 lacks.
 
 ## Cost
 
-Budget: 1.5 ms on a GTX 1080 at 1920x1080. **No graphics card has been measured.** The run of `bug/particles` on GitHub measures the same on its software renderer, at 640x360; its numbers are not read yet.
+Budget: 1.5 ms on a GTX 1080 at 1920x1080; none was measured. **On an RTX 3060, share of the card:** 500 specks of dust 0.01 ms, 4,000 of dust with 8 lamps 0.02 ms, 480 puffs of smoke 1.18 ms. The processor lists and records 4,000 specks in 1.7 ms and 500 in 0.3 ms. The dust room: 0.04 ms, at the slowest 1% 0.20 ms.
 
 On a card, nothing on the screen:
 
