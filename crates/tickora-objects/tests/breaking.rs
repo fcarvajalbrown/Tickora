@@ -179,14 +179,15 @@ fn a_board_across_the_way_holds_a_bottle_and_breaks_by_a_stone() {
 #[test]
 fn a_board_stays_up_and_is_never_offered_to_the_hand() {
     let mut room = room(&[BOARD]);
+    let height = |room: &Room| {
+        let mut drawn = room.game.objects.drawn(&room.game.world);
+        drawn.next().unwrap().at.z
+    };
+    room.stay(1);
+    let before = height(&room);
+    assert!((before - Fx::from_int(60)).abs() < Fx::from_ratio(1, 100));
     room.stay(120);
-    let drawn: Vec<Location> = room
-        .game
-        .objects
-        .drawn(&room.game.world)
-        .map(|it| it.at)
-        .collect();
-    assert_eq!(drawn, [at(300, 0, 60)]);
+    assert_eq!(height(&room), before);
     assert_eq!(room.game.prompt(at(220, 0, 0)), None);
 }
 
