@@ -43,6 +43,7 @@ const LAMP_OUT: &str = "Corridor lamp: Put Out";
 const DOOR_SHUT: &str = "Cellar door: Shut";
 const HUNTING: &str = "Creature: Is Hunting?";
 const WHISPER: &str = "Whisper: Play";
+const EMPTY_FRAMES_FOR_300_BOXES: f64 = 28.0;
 
 struct Desk {
     window: Harness<'static, EditorApp>,
@@ -818,7 +819,7 @@ fn screenless(folder: &Folder, graphics: &GraphicsDevice, function: &str) -> Scr
 }
 
 #[test]
-fn three_hundred_boxes_are_drawn_in_under_four_milliseconds_and_pictures_are_kept() {
+fn three_hundred_boxes_cost_no_more_than_twenty_eight_empty_frames_and_pictures_are_kept() {
     let graphics = GraphicsDevice::new(AdapterChoice::from_env().unwrap()).unwrap();
     let scare = folder("picture", Some(SAMPLE));
     let mut editor = screenless(&scare, &graphics, SCARE);
@@ -857,6 +858,7 @@ fn three_hundred_boxes_are_drawn_in_under_four_milliseconds_and_pictures_are_kep
     std::fs::write(kept().join(name), &told).unwrap();
     std::io::stderr().write_all(told.as_bytes()).unwrap();
     if !cfg!(debug_assertions) {
-        assert!(fitted - without < 4.0 && near - without < 4.0, "{told}");
+        let most = without * EMPTY_FRAMES_FOR_300_BOXES;
+        assert!(fitted - without < most && near - without < most, "{told}");
     }
 }
