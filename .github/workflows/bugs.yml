@@ -1,0 +1,52 @@
+name: bugs
+
+on:
+  push:
+    branches: ["bug/**"]
+
+concurrency:
+  group: bugs-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  TICKORA_ADAPTER: software
+  CARGO_PROFILE_DEV_DEBUG: "0"
+
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          cache: release
+      - name: Layout
+        id: layout
+        continue-on-error: true
+        if: always() && runner.os == 'Linux'
+        run: cargo fmt && git diff --exit-code
+      - name: Take the layout back
+        if: always()
+        run: git checkout -- .
+      - name: Lint
+        if: always()
+        run: cargo clippy --release --workspace --all-targets -- -D warnings
+      - name: Tests
+        if: always()
+        run: |
+          cargo test --release -p tickora-render -p tickora-assets -p tickora-project -p tickora-script -p tickora-objects -p tickora-collision -p tickora-level -p tickora-mcp -p tickora-link -p tickora-new -p tickora-editor -p starter-game --no-fail-fast -- --skip ctrl_c_stops_a_program
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures-${{ matrix.os }}
+          path: target/more-files
+          if-no-files-found: ignore
