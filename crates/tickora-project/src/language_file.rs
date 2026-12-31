@@ -4,6 +4,7 @@ use std::path::Path;
 use crate::described::{plain, unknown_members};
 use crate::error::Warning;
 use crate::folder::{ProjectFile, files_described};
+use crate::graph::{GraphFile, Step};
 use crate::item_file::Items;
 use crate::json::Json;
 use crate::kind::{Kinds, Value};
@@ -211,6 +212,23 @@ pub fn texts_in_a_script(script: &str) -> BTreeSet<String> {
     texts
 }
 
+pub fn texts_in_a_graph(graph: &str) -> BTreeSet<String> {
+    let mut texts = BTreeSet::new();
+    let Ok((file, _)) = GraphFile::read(graph) else {
+        return texts;
+    };
+    let boxes = file
+        .functions
+        .values()
+        .flat_map(|function| function.boxes.values());
+    for one in boxes {
+        if let Step::Say(said) = &one.step {
+            add(&mut texts, said);
+        }
+    }
+    texts
+}
+
 pub fn texts_of_the_game(
     about: &ProjectFile,
     project: &Project,
@@ -223,6 +241,9 @@ pub fn texts_of_the_game(
     }
     for (_, script) in project.scripts() {
         texts.extend(texts_in_a_script(script));
+    }
+    for (_, graph) in project.graphs() {
+        texts.extend(texts_in_a_graph(graph));
     }
     for (_, item) in items.iter() {
         add(&mut texts, &item.label);
