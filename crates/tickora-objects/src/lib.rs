@@ -1,5 +1,6 @@
 #![doc = include_str!("../README.md")]
 
+mod acting;
 mod animation;
 mod away;
 mod carry;
@@ -92,6 +93,6 @@ pub use tickora_play::minds::{
     CreatureMind, Glance, Hidden, How, LastKnown, Maker, NoiseMade, Sensed, Sight, Watcher,
 };
 pub use tickora_project::Warning;
-pub use tickora_script::{Hands, Kept, Thing, check};
+pub use tickora_script::{Hands, Kept, Machine, Thing, check};
 pub use trace::{Entry, MOST_KEPT};
 pub use trigger::TriggerState;

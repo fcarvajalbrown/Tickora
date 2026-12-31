@@ -45,6 +45,7 @@ fn change(game: &mut Game<Scripts>, level: &Level, text: &str) {
         sound_ticks: &|_| None,
         animation_ticks: &|_, _| None,
         tree_text: &|_| None,
+        machines: &Default::default(),
         nowhere: &BTreeSet::new(),
         file: LEVEL,
         items: &Items::default(),

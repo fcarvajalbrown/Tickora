@@ -16,7 +16,7 @@ const OF_EVERY_LIGHT: [&str; 9] = [
     "intensity",
     "wire_length",
 ];
-const OF_EVERY_ANIMATED_MESH: [&str; 14] = [
+const OF_EVERY_ANIMATED_MESH: [&str; 15] = [
     "animation",
     "animation_2",
     "animation_3",
@@ -31,6 +31,7 @@ const OF_EVERY_ANIMATED_MESH: [&str; 14] = [
     "speed",
     "speed_2",
     "speed_3",
+    "state_machine",
 ];
 const OPENS_BY: &str = "opens_by";
 const DRAG: &str = "drag";
@@ -108,6 +109,7 @@ pub(crate) fn acts_at_once(kind: &str, setting: &str) -> bool {
             "sees_dark_to",
             "sees_lit_to",
             "sees_wide",
+            "state_machine",
         ],
         "lamp_oil" => &["loudness", "seconds"],
         "save_place" => &["times"],

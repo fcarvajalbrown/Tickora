@@ -12,10 +12,11 @@ use tickora_core::save::SaveError;
 use tickora_physics::PhysicsWorld;
 use tickora_project::{
     ANIMATED_MESH, HIDING_SPOT, Hundredths, Kind, Line, NO_GO_AREA, Object, ObjectId, PATH_NODE,
-    Type, Value,
+    STATE_MACHINE, Type, Value,
 };
 use tickora_script::{Kept, Thing};
 
+use crate::acting::{MachinePlan, file_of_its_model};
 use crate::animation::{AnimatedPlan, AnimationState};
 use crate::changing::{acts_at_once, moves_at_once};
 use crate::climb::ClimbPlan;
@@ -98,6 +99,7 @@ pub(crate) struct Row {
     pub body: Body,
     pub at: Location,
     pub turn: [Fx; 3],
+    pub machine: Option<Rc<MachinePlan>>,
     lines: Vec<Run>,
     settings: BTreeMap<String, Value>,
 }
@@ -188,6 +190,7 @@ impl Row {
             body: Body::Other,
             at: Volume::place_of(object),
             turn: object.turn.map(Hundredths::to_fx),
+            machine: None,
             lines: object
                 .lines(kinds)
                 .map(|line| run(line, kind.on().contains(line)))
@@ -225,6 +228,12 @@ impl Row {
             PATH_NODE => Body::Node(NodePlan::new(&row)),
             _ => Body::Other,
         };
+        let (file, name) = (file_of_its_model(&row), row.text(STATE_MACHINE));
+        if !file.is_empty() && !name.is_empty() {
+            let machine = setup.machines.get(&name).cloned();
+            let length = |animation: &str| (setup.animation_ticks)(&file, animation);
+            row.machine = machine.map(|machine| Rc::new(MachinePlan::new(machine, length)));
+        }
         row
     }
 

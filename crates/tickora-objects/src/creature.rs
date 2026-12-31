@@ -413,10 +413,7 @@ impl Look {
             let length = length.floor_to_int().max(1) as u64;
             Fx::from_int((tick % length) as i32)
         } else {
-            let step = Fx::from_int((state.steps % STEPS_IN_A_WALK) as i32);
-            let into_the_next = stalker.stride / Fx::from_int(STRIDE_CM);
-            let walked = (step + into_the_next) / Fx::from_int(STEPS_IN_A_WALK as i32);
-            (walked * *length).min(*length)
+            (share_of_a_walk(state) * *length).min(*length)
         };
         vec![Posed {
             animation: name.clone(),
@@ -424,6 +421,12 @@ impl Look {
             share: Fx::ONE,
         }]
     }
+}
+
+pub(crate) fn share_of_a_walk(state: &CreatureState) -> Fx {
+    let step = Fx::from_int((state.steps % STEPS_IN_A_WALK) as i32);
+    let into_the_next = state.stalker.stride / Fx::from_int(STRIDE_CM);
+    (step + into_the_next) / Fx::from_int(STEPS_IN_A_WALK as i32)
 }
 
 impl Headway {
@@ -458,7 +461,12 @@ impl GaveUp {
 
 impl CreatureState {
     pub(crate) fn answer(&self, reading: &str) -> bool {
-        !self.asleep && (reading != "is_hunting" || self.stalker.mode == Mode::Hunt)
+        !self.asleep
+            && match reading {
+                "is_hunting" => self.stalker.mode == Mode::Hunt,
+                "is_searching" => searches(self.stalker.mode),
+                _ => true,
+            }
     }
 }
 
@@ -924,7 +932,7 @@ pub(crate) fn shown<'a>(
         into_the_next_step: state.stalker.stride / Fx::from_int(STRIDE_CM),
         is_awake: state.answer("is_awake"),
         is_hunting: state.answer("is_hunting"),
-        is_searching: !state.asleep && searches(state.stalker.mode),
+        is_searching: state.answer("is_searching"),
         breath: &plan.breath_sound,
         has_model: plan.look.is_some(),
     })

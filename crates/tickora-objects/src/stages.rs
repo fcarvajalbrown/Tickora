@@ -1,4 +1,4 @@
-use std::collections::{BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::rc::Rc;
 
 use serde::{Deserialize, Serialize};
@@ -10,8 +10,9 @@ use tickora_core::rng::Rng;
 use tickora_core::save::{Parts, SaveError};
 use tickora_physics::{PhysicsError, PhysicsWorld};
 use tickora_project::{Hundredths, Items, Kinds, Level, ObjectId, Saving, Warning, WhileReading};
-use tickora_script::{Hands, Kept, Thing};
+use tickora_script::{Hands, Kept, Machine, Thing};
 
+use crate::acting::{self, Acting};
 use crate::animation::AnimationState;
 use crate::carry::OnScreen;
 use crate::climb::Climbed;
@@ -97,6 +98,7 @@ pub struct Setup<'a> {
     pub sound_ticks: &'a dyn Fn(&str) -> Option<u32>,
     pub animation_ticks: &'a dyn Fn(&str, &str) -> Option<u32>,
     pub tree_text: &'a dyn Fn(&str) -> Option<String>,
+    pub machines: &'a BTreeMap<String, Machine>,
     pub nowhere: &'a BTreeSet<ObjectId>,
     pub file: &'a str,
     pub items: &'a Items,
@@ -161,6 +163,7 @@ struct Told {
     used_places: Vec<u16>,
     hand: [i32; 2],
     boxes_run: Vec<(String, String)>,
+    acting: BTreeMap<String, Acting>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -437,6 +440,7 @@ impl Objects {
     pub fn look_around(&mut self, world: &mut World, seen: &Seen) {
         if !self.stands_still() {
             self.look_who_is_where(world, seen);
+            acting::step(self, world);
         }
         if self.state.crossing.is_some() {
             self.raise_in_the_level(LEFT);
@@ -522,7 +526,8 @@ impl Objects {
             _ => None,
         });
         let things = drawn::all(world, &self.plan.rows, self.tick);
-        things.chain(self.drawn_dropped()).chain(creatures)
+        let all = things.chain(self.drawn_dropped()).chain(creatures);
+        all.map(|thing| acting::in_its_state(self, world, thing))
     }
 
     pub fn playing<'a>(&'a self, world: &'a World) -> impl Iterator<Item = Playing<'a>> {
@@ -579,6 +584,34 @@ impl Objects {
 
     pub fn take_boxes_run(&mut self) -> Vec<(String, String)> {
         std::mem::take(&mut self.told.boxes_run)
+    }
+
+    pub(crate) fn box_ran(&mut self, function: &str, at: &str) {
+        let run = &mut self.told.boxes_run;
+        let is_known = run.iter().any(|(of, id)| of == function && id == at);
+        if run.len() < MOST_BOXES_RUN && !is_known {
+            run.push((function.to_string(), at.to_string()));
+        }
+    }
+
+    pub(crate) fn acting(&self, id: &str) -> Option<&Acting> {
+        self.told.acting.get(id)
+    }
+
+    pub(crate) fn acting_mut(&mut self) -> &mut BTreeMap<String, Acting> {
+        &mut self.told.acting
+    }
+
+    pub(crate) fn remembered(&self, name: &str) -> Option<Kept> {
+        self.state.table.get(name).cloned()
+    }
+
+    pub(crate) fn is_a_creature(&self, thing: &Thing) -> bool {
+        let Thing::Object(id) = thing else {
+            return false;
+        };
+        let row = self.plan.row(id);
+        row.is_some_and(|row| row.kind.base() == CREATURE)
     }
 
     pub fn waiting(&self) -> &[Call] {
@@ -1193,7 +1226,7 @@ impl Objects {
         self.note(row, None, &what);
     }
 
-    fn read(&self, world: &World, thing: &Thing, reading: &str) -> Result<Kept, String> {
+    pub(crate) fn read(&self, world: &World, thing: &Thing, reading: &str) -> Result<Kept, String> {
         let Thing::Object(id) = thing else {
             return Err(format!("{} has no reading {reading:?}", name_of(thing)));
         };
@@ -1235,7 +1268,7 @@ impl Objects {
                 .get::<AnimationState>(entity)
                 .map(|it| it.answer(reading)),
             ("is_playing", _) => world.get::<SoundState>(entity).map(|it| it.playing),
-            ("is_awake" | "is_hunting", _) => world
+            ("is_awake" | "is_hunting" | "is_searching", _) => world
                 .get::<CreatureState>(entity)
                 .map(|it| self.is_here(world, row) && it.answer(reading)),
             ("is_reached", _) => world.get::<CheckpointState>(entity).map(|it| it.reached),
@@ -1373,11 +1406,7 @@ impl Hands for Room {
     }
 
     fn is_creature(&self, thing: &Thing) -> bool {
-        let Thing::Object(id) = thing else {
-            return false;
-        };
-        let row = self.objects.plan.row(id);
-        row.is_some_and(|row| row.kind.base() == CREATURE)
+        self.objects.is_a_creature(thing)
     }
 
     fn act(&mut self, thing: &Thing, action: &str) -> Result<(), String> {
@@ -1401,11 +1430,7 @@ impl Hands for Room {
     }
 
     fn ran(&mut self, function: &str, at: &str) {
-        let run = &mut self.objects.told.boxes_run;
-        let is_known = run.iter().any(|(of, id)| of == function && id == at);
-        if run.len() < MOST_BOXES_RUN && !is_known {
-            run.push((function.to_string(), at.to_string()));
-        }
+        self.objects.box_ran(function, at);
     }
 
     fn object_by_id(&mut self, id: &str) -> Result<Thing, String> {
@@ -1426,7 +1451,7 @@ impl Hands for Room {
     }
 
     fn get(&self, name: &str) -> Option<Kept> {
-        self.objects.state.table.get(name).cloned()
+        self.objects.remembered(name)
     }
 
     fn set(&mut self, name: &str, value: Kept) -> Result<(), String> {

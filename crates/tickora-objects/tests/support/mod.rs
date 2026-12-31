@@ -10,7 +10,7 @@ use tickora_core::rng::Rng;
 use tickora_core::save::{Parts, SaveError};
 use tickora_objects::way::{Person, Solids};
 use tickora_objects::{
-    Creature, Functions, Objects, Prey, Prompt, Room, Seen, Setup, Standing, Thing,
+    Creature, Functions, Machine, Objects, Prey, Prompt, Room, Seen, Setup, Standing, Thing,
 };
 use tickora_physics::{
     CollisionLevel, CollisionProfile, Form, LevelPart, PhysicalMaterial, PhysicsWorld, Placement,
@@ -55,6 +55,7 @@ pub struct Game<F> {
     kinds: Kinds,
     reading: WhileReading,
     saving: Saving,
+    pub machines: BTreeMap<String, Machine>,
     pub world: World,
     pub objects: Objects,
     pub physics: PhysicsWorld,
@@ -197,6 +198,16 @@ impl<F: Functions> Game<F> {
         saving: Saving,
         functions: F,
     ) -> Game<F> {
+        Game::acting(level, kinds, (reading, saving), BTreeMap::new(), functions)
+    }
+
+    pub fn acting(
+        level: Level,
+        kinds: Kinds,
+        (reading, saving): (WhileReading, Saving),
+        machines: BTreeMap<String, Machine>,
+        functions: F,
+    ) -> Game<F> {
         let mut world = World::new();
         let setup = Setup {
             level: &level,
@@ -206,6 +217,7 @@ impl<F: Functions> Game<F> {
             sound_ticks: &sound_ticks,
             animation_ticks: &animation_ticks,
             tree_text: &tree_text,
+            machines: &machines,
             nowhere: &BTreeSet::new(),
             file: "",
             items: &Items::default(),
@@ -218,6 +230,7 @@ impl<F: Functions> Game<F> {
             kinds,
             reading,
             saving,
+            machines,
             world,
             objects,
             physics,
@@ -357,6 +370,7 @@ impl<F: Functions> Game<F> {
             sound_ticks: &sound_ticks,
             animation_ticks: &animation_ticks,
             tree_text: &tree_text,
+            machines: &self.machines,
             nowhere: &BTreeSet::new(),
             file: "",
             items: &Items::default(),
