@@ -405,7 +405,12 @@ mod tests {
             ..Mover::default()
         };
         assert_ne!(hash(&crouching), hash(&Mover::default()));
-        assert!(!Mover::default().fields().iter().any(|it| it.0 == "crouching"));
+        assert!(
+            !Mover::default()
+                .fields()
+                .iter()
+                .any(|it| it.0 == "crouching")
+        );
         assert!(crouching.fields().iter().any(|it| it.0 == "crouching"));
     }
 
