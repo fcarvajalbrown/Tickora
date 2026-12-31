@@ -1,0 +1,17 @@
+{
+  "name": "walk up to a mirror, then along it and out",
+  "host": "starter-game",
+  "seed": 1,
+  "start": "mirror_room",
+  "inputs": [
+    {"at": 10, "inputs": [{"type": "move", "forward": 1, "right": 0}]},
+    {"at": 260, "inputs": [{"type": "move", "forward": 0, "right": 1}]},
+    {"at": 500, "inputs": [{"type": "move", "forward": 0, "right": 0}]},
+    {"at": 510, "inputs": [{"type": "use"}]}
+  ],
+  "run_to": 520,
+  "expect": [
+    {"at": 260, "entity": {"index": 0, "generation": 0}, "field": "location.x", "value": {"approx": 562, "tol": 6}},
+    {"at": 520, "entity": {"index": 0, "generation": 0}, "field": "player.outcome", "value": {"eq": "escaped"}}
+  ]
+}
