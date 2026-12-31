@@ -22,6 +22,7 @@ pub struct Running<G: Game> {
     muted: bool,
     measuring: bool,
     mouse_held: bool,
+    focused_in_the_dark: Option<bool>,
     buttons: Held<MouseButton>,
     pads: Pads,
 }
@@ -38,6 +39,7 @@ impl<G: Game> Running<G> {
             muted: options.mute,
             measuring: options.measure.is_some(),
             mouse_held: false,
+            focused_in_the_dark: None,
             buttons: Held::default(),
             pads: Pads::default(),
             game,
@@ -75,7 +77,8 @@ impl<G: Game> Running<G> {
 
     pub fn pad(&mut self, id: usize, event: PadEvent) -> Action {
         let was_in_a_menu = !self.game.running() || !self.game.wants_mouse();
-        let focused = self.game.stage().focused() || self.game.stage().never_pauses();
+        let stage = self.game.stage();
+        let focused = !self.is_dark() && (stage.focused() || stage.never_pauses());
         let heard = self.pads.hear(id, event);
         if let (Some(names), true) = (heard.used, focused) {
             self.game.stage_mut().set_device(Device::Pad(names));
@@ -103,6 +106,9 @@ impl<G: Game> Running<G> {
     }
 
     pub fn key(&mut self, input: KeyInput) -> Action {
+        if self.is_dark() && input.pressed {
+            return Action::Stay;
+        }
         if input.pressed && input.is_fresh() {
             self.game.stage_mut().set_device(Device::Keys);
         }
@@ -111,12 +117,16 @@ impl<G: Game> Running<G> {
     }
 
     pub fn click(&mut self) -> Action {
+        if self.is_dark() {
+            return Action::Stay;
+        }
         let action = self.game.click();
         self.settle(action)
     }
 
     pub fn button(&mut self, input: ButtonInput) -> Action {
-        if !input.pressed && !self.buttons.is_down(input.button) {
+        let was_let_go_already = !input.pressed && !self.buttons.is_down(input.button);
+        if was_let_go_already || self.is_dark() {
             return Action::Stay;
         }
         self.buttons.set(input.button, input.pressed);
@@ -144,7 +154,30 @@ impl<G: Game> Running<G> {
         }
     }
 
+    pub fn is_dark(&self) -> bool {
+        self.focused_in_the_dark.is_some()
+    }
+
+    pub fn lose_the_picture(&mut self) -> Action {
+        let focused = self.game.stage().focused();
+        let action = self.focus(false);
+        self.audio.pause();
+        self.focused_in_the_dark = Some(focused);
+        action
+    }
+
+    pub fn has_a_picture_again(&mut self) -> Action {
+        match self.focused_in_the_dark.take() {
+            Some(true) => self.focus(true),
+            _ => Action::Stay,
+        }
+    }
+
     pub fn focus(&mut self, focused: bool) -> Action {
+        if let Some(focused_in_the_dark) = &mut self.focused_in_the_dark {
+            *focused_in_the_dark = focused;
+            return Action::Stay;
+        }
         if !focused {
             self.hold_mouse(false);
             self.let_buttons_go();
@@ -177,6 +210,9 @@ impl<G: Game> Running<G> {
     }
 
     pub fn frame(&mut self, elapsed: Duration) -> Action {
+        if self.is_dark() {
+            return Action::Stay;
+        }
         self.game.stage_mut().frame_time(elapsed);
         let had_a_screen = self.game.running() && !self.game.wants_mouse();
         self.audio.mend(Instant::now());
@@ -238,6 +274,7 @@ impl<G: Game> Running<G> {
 
 #[cfg(test)]
 mod tests {
+    use tickora_render::{AdapterChoice, OffscreenSurface, Renderer};
     use winit::keyboard::KeyCode;
 
     use super::*;
@@ -409,6 +446,133 @@ mod tests {
         assert_eq!(running.game().stage().size(), (640, 360));
         assert_ne!(running.draw(320, 200).scene.ambient, [1.0; 3]);
         assert_eq!(running.game().stage().size(), (320, 200));
+    }
+
+    #[test]
+    fn a_game_without_a_picture_stands_still_and_returns_paused_in_the_same_tick() {
+        let mut running = playing();
+        running.frame(FRAME);
+        let (ticks, hash) = {
+            let stage = running.game().stage();
+            (stage.ticks(), stage.state_hash())
+        };
+        running.button(ButtonInput {
+            button: MouseButton::Right,
+            pressed: true,
+        });
+        assert_eq!(running.lose_the_picture(), Action::ReleaseMouse);
+        assert_eq!(
+            running.game().buttons.last(),
+            Some(&ButtonInput {
+                button: MouseButton::Right,
+                pressed: false,
+            })
+        );
+        let heard = running.game().buttons.len();
+        for _ in 0..100 {
+            assert_eq!(running.frame(Duration::from_millis(100)), Action::Stay);
+        }
+        assert_eq!(press(&mut running, KeyCode::Escape), Action::Stay);
+        assert_eq!(press(&mut running, KeyCode::KeyQ), Action::Stay);
+        assert_eq!(running.click(), Action::Stay);
+        for pressed in [true, false] {
+            let button = MouseButton::Left;
+            running.button(ButtonInput { button, pressed });
+        }
+        running.pad(0, PadEvent::PluggedIn(Names::Xbox));
+        running.pad(0, PadEvent::Button(PadButton::Start, true));
+        running.pad(0, PadEvent::Button(PadButton::Start, false));
+        assert_eq!(running.game().buttons.len(), heard);
+        assert_eq!(running.focus(false), Action::Stay);
+        assert_eq!(running.focus(true), Action::Stay);
+        assert!(!running.game().running());
+
+        assert_eq!(running.has_a_picture_again(), Action::Stay);
+        assert!(running.game().stage().focused() && running.game().stage().paused());
+        running.frame(Duration::from_secs(5));
+        let stage = running.game().stage();
+        assert_eq!((stage.ticks(), stage.state_hash()), (ticks, hash));
+        assert_eq!(press(&mut running, KeyCode::Escape), Action::TakeMouse);
+        running.frame(FRAME);
+        assert_eq!(running.game().stage().ticks(), ticks + 1);
+    }
+
+    #[test]
+    fn a_window_left_while_there_was_no_picture_stays_without_the_focus() {
+        let mut running = playing();
+        running.lose_the_picture();
+        running.focus(false);
+        assert_eq!(running.has_a_picture_again(), Action::Stay);
+        assert!(!running.game().stage().focused());
+        assert_eq!(running.focus(true), Action::Stay);
+        assert!(running.game().stage().paused());
+    }
+
+    #[test]
+    fn a_key_let_go_while_there_is_no_picture_is_heard() {
+        let mut running = playing();
+        running.lose_the_picture();
+        let action = running.key(KeyInput {
+            code: KeyCode::KeyW,
+            pressed: false,
+            repeat: false,
+            synthetic: false,
+        });
+        assert_eq!(action, Action::Quit);
+    }
+
+    #[test]
+    fn a_measured_game_stands_still_without_a_picture_and_goes_on_by_itself() {
+        let options = Options {
+            measure: Some(1.0),
+            ..Options::default()
+        };
+        let mut running = Running::<Toy>::start(1, &options).unwrap();
+        running.lose_the_picture();
+        running.frame(FRAME);
+        assert_eq!(running.game().stage().ticks(), 0);
+        running.has_a_picture_again();
+        running.frame(FRAME);
+        assert_eq!(running.game().stage().ticks(), 1);
+    }
+
+    #[test]
+    fn a_game_draws_the_same_picture_on_the_card_that_returned() {
+        let choice = AdapterChoice::from_env().unwrap();
+        let mut running = playing();
+        running.game_mut().paints = |tick, scene| {
+            scene.background = [40, tick as u8 + 60, 90, 255];
+        };
+        running.frame(FRAME);
+        let hash = running.game().stage().state_hash();
+        let mut drawn = |running: &mut Running<Toy>| {
+            let renderer = Renderer::new(choice).unwrap();
+            let mut target = renderer.offscreen(64, 48).unwrap();
+            let picture = running.everything(64, 48);
+            let draw = |target: &mut OffscreenSurface| {
+                renderer.graphics().unless_lost(|| {
+                    renderer.draw3(
+                        target,
+                        &picture.scene,
+                        &picture.scene.camera,
+                        picture.view,
+                        &picture.display,
+                        &picture.overlay,
+                    )
+                })
+            };
+            draw(&mut target).unwrap();
+            let image = renderer.read_offscreen(&target).unwrap();
+            renderer.graphics().device().destroy();
+            assert!(draw(&mut target).is_err());
+            image
+        };
+        let before = drawn(&mut running);
+        running.lose_the_picture();
+        running.frame(Duration::from_secs(1));
+        running.has_a_picture_again();
+        assert_eq!(drawn(&mut running), before);
+        assert_eq!(running.game().stage().state_hash(), hash);
     }
 
     #[test]

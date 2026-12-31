@@ -1,3 +1,4 @@
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -10,6 +11,7 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow};
 use winit::keyboard::PhysicalKey;
 use winit::window::{CursorGrabMode, Fullscreen, Icon, Window, WindowId};
 
+use crate::comeback::{Comeback, Verdict};
 use crate::controllers::Controllers;
 use crate::crash;
 use crate::game::{Action, ButtonInput, Game, KeyInput};
@@ -20,16 +22,17 @@ use crate::pacing::Limiter;
 use crate::refusals::{Answer, Refusals};
 use crate::report::{graphics_stopped, no_graphics, note, tell};
 use crate::running::Running;
+use crate::session::said;
 
 const MEASURE_PATIENCE: f64 = 30.0;
 const WITHOUT_A_PICTURE: Duration = Duration::from_millis(4);
+const LOOKS_IN_THE_DARK: Duration = Duration::from_millis(50);
 #[cfg(windows)]
 const ICON_IN_THE_PROGRAM: u16 = 1;
 
 struct Graphics {
     surface: WindowSurface,
     renderer: Renderer,
-    window: Arc<Window>,
 }
 
 #[cfg(windows)]
@@ -65,6 +68,9 @@ pub struct App<G: Game> {
     leash: Leash,
     waits_behind: bool,
     graphics: Option<Graphics>,
+    window: Option<Arc<Window>>,
+    adapter: AdapterChoice,
+    comeback: Comeback,
     pub error: Option<String>,
     pub too_slow: Option<String>,
 }
@@ -88,12 +94,16 @@ impl<G: Game> App<G> {
             leash,
             waits_behind,
             graphics: None,
+            window: None,
+            adapter: AdapterChoice::Auto,
+            comeback: Comeback::default(),
             error: None,
             too_slow: None,
         })
     }
 
-    fn open(&mut self, event_loop: &ActiveEventLoop) -> Result<Graphics, String> {
+    fn open(&mut self, event_loop: &ActiveEventLoop) -> Result<Arc<Window>, String> {
+        self.adapter = AdapterChoice::from_env()?;
         let (width, height) = self.options.window_size();
         let attributes = Window::default_attributes()
             .with_title(G::TITLE)
@@ -106,15 +116,19 @@ impl<G: Game> App<G> {
                 .create_window(attributes)
                 .map_err(|e| format!("cannot open a window: {e}"))?,
         );
+        self.graphics = Some(self.make_graphics(&window).map_err(no_graphics)?);
+        Ok(window)
+    }
+
+    fn make_graphics(&mut self, window: &Arc<Window>) -> Result<Graphics, String> {
         let size = window.inner_size();
         let (renderer, mut surface) = Renderer::for_window(
             window.clone(),
             size.width,
             size.height,
             self.vsync(),
-            AdapterChoice::from_env()?,
-        )
-        .map_err(no_graphics)?;
+            self.adapter,
+        )?;
         let info = renderer.info();
         note(format!("adapter {} ({})", info.name, info.backend));
         crash::drawn_by(info);
@@ -124,18 +138,18 @@ impl<G: Game> App<G> {
             .set_adapter(format!("{} ({})", info.name, info.backend));
         if let Some((width, height)) = surface.size() {
             let everything = self.running.everything(width, height);
-            let loaded =
-                renderer.preload_window(&mut surface, &everything.scene, &everything.display);
+            let loaded = renderer.graphics().unless_lost(|| {
+                renderer.preload_window(&mut surface, &everything.scene, &everything.display)
+            });
             if let Err(reason) = loaded {
+                if renderer.loss().is_some() {
+                    return Err(reason);
+                }
                 note(format!("the first picture was refused: {reason}"));
             }
         }
         self.last = Instant::now();
-        Ok(Graphics {
-            surface,
-            renderer,
-            window,
-        })
+        Ok(Graphics { surface, renderer })
     }
 
     fn fail(&mut self, event_loop: &ActiveEventLoop, error: String) {
@@ -148,11 +162,84 @@ impl<G: Game> App<G> {
         self.fail(event_loop, graphics_stopped(&kept, error));
     }
 
-    fn grab(&mut self) {
-        let Some(graphics) = &self.graphics else {
+    fn fail_to_draw(&mut self, event_loop: &ActiveEventLoop, error: String) {
+        let loss = self.graphics.as_ref().and_then(|it| it.renderer.loss());
+        if loss.is_some_and(|loss| loss.may_return) {
+            self.go_dark(event_loop, error);
+        } else {
+            self.lose_the_graphics(event_loop, error);
+        }
+    }
+
+    fn go_dark(&mut self, event_loop: &ActiveEventLoop, reason: String) {
+        let action = self.running.lose_the_picture();
+        self.hold(action);
+        if let Some(graphics) = self.graphics.take() {
+            if graphics.renderer.info().device_type != "cpu" {
+                self.adapter = AdapterChoice::Hardware;
+            }
+            let _ = catch_unwind(AssertUnwindSafe(|| drop(graphics)));
+        }
+        self.measure.last = None;
+        let tick = self.running.game().stage().ticks();
+        tell(format!("{reason}, in tick {tick}"));
+        if self.comeback.lost(Instant::now()) == Verdict::GiveUp {
+            let often = format!("{reason}, again and again in a short time");
+            self.lose_the_graphics(event_loop, often);
+        }
+    }
+
+    fn come_back_if_due(&mut self, event_loop: &ActiveEventLoop) {
+        if !self.comeback.is_due(Instant::now()) {
+            return;
+        }
+        let Some(window) = self.window.clone() else {
             return;
         };
-        let window = &graphics.window;
+        let made = catch_unwind(AssertUnwindSafe(|| self.make_graphics(&window)));
+        match made {
+            Ok(Ok(graphics)) => self.come_back(graphics),
+            Ok(Err(reason)) => {
+                if self.comeback.failed(Instant::now()) == Verdict::GiveUp {
+                    self.lose_the_graphics(event_loop, reason);
+                }
+            }
+            Err(panic) => self.lose_the_graphics(event_loop, said(&*panic).to_string()),
+        }
+    }
+
+    fn come_back(&mut self, graphics: Graphics) {
+        let away = self.comeback.returned(Instant::now()).as_secs_f64();
+        let tick = self.running.game().stage().ticks();
+        tell(format!("the graphics are back after {away:.1} seconds, in tick {tick}"));
+        if let Some((width, height)) = graphics.surface.size() {
+            self.running.game_mut().stage_mut().resize(width, height);
+        }
+        self.graphics = Some(graphics);
+        self.refusals.accepted();
+        let action = self.running.has_a_picture_again();
+        self.hold(action);
+        self.apply();
+        self.last = Instant::now();
+    }
+
+    fn hear_the_controllers(&mut self, event_loop: &ActiveEventLoop) {
+        for (id, event) in self.controllers.poll() {
+            let action = self.running.pad(id, event);
+            self.act(event_loop, action);
+        }
+    }
+
+    fn wait_in_the_dark(&mut self, event_loop: &ActiveEventLoop) {
+        self.hear_the_controllers(event_loop);
+        self.come_back_if_due(event_loop);
+        event_loop.set_control_flow(ControlFlow::WaitUntil(Instant::now() + LOOKS_IN_THE_DARK));
+    }
+
+    fn grab(&mut self) {
+        let Some(window) = &self.window else {
+            return;
+        };
         let grabbed = window
             .set_cursor_grab(CursorGrabMode::Locked)
             .or_else(|_| window.set_cursor_grab(CursorGrabMode::Confined));
@@ -166,9 +253,9 @@ impl<G: Game> App<G> {
     }
 
     fn ungrab(&mut self) {
-        if let Some(graphics) = &self.graphics {
-            let _ = graphics.window.set_cursor_grab(CursorGrabMode::None);
-            graphics.window.set_cursor_visible(true);
+        if let Some(window) = &self.window {
+            let _ = window.set_cursor_grab(CursorGrabMode::None);
+            window.set_cursor_visible(true);
         }
         self.running.hold_mouse(false);
     }
@@ -225,17 +312,19 @@ impl<G: Game> App<G> {
         let wanted = self.fullscreen();
         if let Some(graphics) = &mut self.graphics {
             graphics.renderer.set_vsync(&mut graphics.surface, vsync);
-            if graphics.window.fullscreen().is_some() != wanted.is_some() {
-                graphics.window.set_fullscreen(wanted);
-            }
+        }
+        if let Some(window) = &self.window
+            && window.fullscreen().is_some() != wanted.is_some()
+        {
+            window.set_fullscreen(wanted);
         }
     }
 
     fn pointer(&mut self, x: f64, y: f64) {
-        let Some(graphics) = &self.graphics else {
+        let (Some(graphics), Some(window)) = (&self.graphics, &self.window) else {
             return;
         };
-        let window = graphics.window.inner_size();
+        let window = window.inner_size();
         let Some((width, height)) = graphics.surface.size() else {
             return;
         };
@@ -249,12 +338,13 @@ impl<G: Game> App<G> {
 
     fn acquire(&mut self, event_loop: &ActiveEventLoop) -> bool {
         let Some(graphics) = &mut self.graphics else {
-            return true;
+            return false;
         };
-        match graphics.renderer.acquire(&mut graphics.surface) {
+        let device = graphics.renderer.graphics();
+        match device.unless_lost(|| graphics.renderer.acquire(&mut graphics.surface)) {
             Ok(_) => true,
             Err(error) => {
-                self.lose_the_graphics(event_loop, error);
+                self.fail_to_draw(event_loop, error);
                 false
             }
         }
@@ -264,10 +354,7 @@ impl<G: Game> App<G> {
         if !self.acquire(event_loop) {
             return;
         }
-        for (id, event) in self.controllers.poll() {
-            let action = self.running.pad(id, event);
-            self.act(event_loop, action);
-        }
+        self.hear_the_controllers(event_loop);
         if event_loop.exiting() {
             return;
         }
@@ -286,14 +373,16 @@ impl<G: Game> App<G> {
         let picturing = Instant::now();
         let picture = self.running.draw(width, height);
         self.measure.scene_ms = picturing.elapsed().as_secs_f64() * 1000.0;
-        let presented = graphics.renderer.present3(
-            &mut graphics.surface,
-            &picture.scene,
-            &picture.scene.camera,
-            picture.view,
-            &picture.display,
-            &picture.overlay,
-        );
+        let presented = graphics.renderer.graphics().unless_lost(|| {
+            graphics.renderer.present3(
+                &mut graphics.surface,
+                &picture.scene,
+                &picture.scene.camera,
+                picture.view,
+                &picture.display,
+                &picture.overlay,
+            )
+        });
         match presented {
             Ok(Presented::Shown) => {
                 self.refusals.accepted();
@@ -303,6 +392,9 @@ impl<G: Game> App<G> {
                 }
             }
             Ok(Presented::Skipped) => std::thread::sleep(WITHOUT_A_PICTURE),
+            Err(reason) if graphics.renderer.loss().is_some() => {
+                self.fail_to_draw(event_loop, reason);
+            }
             Err(reason) => self.refused(event_loop, &reason),
         }
     }
@@ -377,16 +469,17 @@ fn heard_from_the_mouse<G: Game>(running: &mut Running<G>, event: &WindowEvent) 
 
 impl<G: Game> ApplicationHandler for App<G> {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
-        if self.graphics.is_some() {
+        if self.window.is_some() {
             return;
         }
         match self.open(event_loop) {
-            Ok(graphics) => {
-                let focused = graphics.window.has_focus();
-                if let Some((width, height)) = graphics.surface.size() {
+            Ok(window) => {
+                let focused = window.has_focus();
+                let size = self.graphics.as_ref().and_then(|it| it.surface.size());
+                if let Some((width, height)) = size {
                     self.running.game_mut().stage_mut().resize(width, height);
                 }
-                self.graphics = Some(graphics);
+                self.window = Some(window);
                 self.apply();
                 self.last = Instant::now();
                 self.measure.created = Some(Instant::now());
@@ -450,8 +543,15 @@ impl<G: Game> ApplicationHandler for App<G> {
                 "the window showed too few frames to measure".to_string(),
             );
         }
+        if event_loop.exiting() {
+            return;
+        }
+        if self.running.is_dark() {
+            self.wait_in_the_dark(event_loop);
+            return;
+        }
         let limit = self.running.game().preferences().frame_limit;
-        let Some(graphics) = &self.graphics else {
+        let (Some(graphics), Some(window)) = (&self.graphics, &self.window) else {
             return;
         };
         if graphics.surface.size().is_none() {
@@ -462,7 +562,7 @@ impl<G: Game> ApplicationHandler for App<G> {
             event_loop.set_control_flow(ControlFlow::WaitUntil(due));
         } else {
             event_loop.set_control_flow(ControlFlow::Poll);
-            graphics.window.request_redraw();
+            window.request_redraw();
         }
     }
 }

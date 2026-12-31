@@ -2,6 +2,7 @@
 mod behind;
 pub mod bindings;
 pub mod canvas;
+mod comeback;
 mod controllers;
 pub mod controls_page;
 pub mod crash;

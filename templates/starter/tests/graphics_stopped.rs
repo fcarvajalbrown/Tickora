@@ -139,3 +139,15 @@ fn the_title_screen_and_a_caught_player_overwrite_no_save() {
     assert_eq!(saves(&project).read(BY_HAND).unwrap().tick, older);
     assert!(!saves(&project).path(HAND_BEFORE).exists());
 }
+
+#[test]
+fn a_game_paused_since_the_card_was_lost_is_saved_when_it_is_given_up() {
+    let project = corridor("dark", Saving::Menu);
+    let mut game = opened(&project, false);
+    run(&mut game, 40);
+    let tick = game.stage().ticks();
+    game.focus(false);
+    let said = game.keep_progress();
+    assert!(said.contains("was saved just now"), "{said}");
+    assert_eq!(saves(&project).read(BY_HAND).unwrap().tick, tick);
+}
