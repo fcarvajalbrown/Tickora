@@ -15,7 +15,7 @@ use tickora_render::surface::{
 };
 use tickora_render::texture::Content;
 use tickora_render::{
-    DecalLook, Drawn, Image, Imported, Material, Mesh, MeshInstance, Rotator, SkinnedMesh,
+    DecalLook, Drawn, Image, Imported, Material, Mesh, MeshInstance, Reading, Rotator, SkinnedMesh,
 };
 
 use crate::error::{AssetError, Problem};
@@ -26,6 +26,7 @@ use crate::music::{self, MUSIC_FILE_ENDING, MUSIC_FOLDER};
 use crate::pack::Pack;
 use crate::path::AssetPath;
 use crate::placeholder::placeholder;
+use crate::reading::{READINGS_FILE, Readings, reading_of, readings_in};
 use crate::source::{AssetSource, Folder};
 use crate::wear::Dressings;
 
@@ -45,10 +46,12 @@ struct LayersFile {
     names: [String; LAYERS],
 }
 
-pub const MESH_ENDINGS: [&str; 2] = ["glb", "gltf"];
+pub const MESH_ENDINGS: [&str; 3] = ["glb", "gltf", "obj"];
+pub const BLENDER_ENDING: &str = "blend";
 const UNREAD_MESH_ENDINGS: [&str; 9] = [
-    "fbx", "obj", "blend", "dae", "stl", "usdz", "usd", "3ds", "ply",
+    "fbx", "dae", "stl", "usdz", "usd", "3ds", "ply", "skp", "max",
 ];
+const OBJ: &str = "obj";
 const UNREAD_SOUND_ENDINGS: [&str; 7] = ["m4a", "aac", "opus", "wma", "aiff", "aif", "mid"];
 const SILENT_SAMPLES: usize = 4_800;
 const THE_LAST_GOOD_ONE_STAYS: &str = "the last good one is used until it is mended";
@@ -299,7 +302,8 @@ pub struct Kept {
 impl Kept {
     pub fn has_changed(&mut self, file: &AssetPath) {
         self.changed.insert(file.clone());
-        if file.folder().starts_with(MESH_FOLDER) && !file.has_ending(&MESH_ENDINGS) {
+        let is_a_part = !file.has_ending(&MESH_ENDINGS) && !file.has_ending(&[BLENDER_ENDING]);
+        if file.folder().starts_with(MESH_FOLDER) && is_a_part {
             let models = self.models.keys().map(|(_, model)| model.clone());
             self.changed.extend(models);
         }
@@ -324,6 +328,7 @@ struct Loader<'a> {
     broken: HashSet<AssetPath>,
     layered: Vec<LayersFile>,
     sound_names: BTreeMap<AssetPath, String>,
+    readings: Readings,
     set: AssetSet,
 }
 
@@ -332,19 +337,36 @@ fn guarded<T>(work: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
         .unwrap_or_else(|_| Err("is damaged in a way that stops its reader".to_string()))
 }
 
+pub fn made_by_blender(file: &AssetPath) -> Option<AssetPath> {
+    AssetPath::new(&format!("{file}.glb")).ok()
+}
+
 pub fn read_model(
     source: &dyn AssetSource,
     name: &str,
     file: &AssetPath,
     bytes: &[u8],
 ) -> Result<Imported, AssetError> {
+    read_model_as(source, name, file, bytes, reading_of(source, file))
+}
+
+fn read_model_as(
+    source: &dyn AssetSource,
+    name: &str,
+    file: &AssetPath,
+    bytes: &[u8],
+    reading: Reading,
+) -> Result<Imported, AssetError> {
     let fetch = |link: &str| {
         let file = file.linked(link)?;
         let bytes = source.read(&file).map_err(|error| error.to_string())?;
         Ok(bytes.into_owned())
     };
-    guarded(|| tickora_render::import(name, bytes, &fetch))
-        .map_err(|e| AssetError::malformed(file, e))
+    let read = guarded(|| match file.has_ending(&[OBJ]) {
+        true => tickora_render::import_obj(name, bytes, &fetch, reading),
+        false => tickora_render::import_as(name, bytes, &fetch, reading),
+    });
+    read.map_err(|e| AssetError::malformed(file, e))
 }
 
 impl<'a> Loader<'a> {
@@ -358,6 +380,7 @@ impl<'a> Loader<'a> {
             broken: HashSet::new(),
             layered: Vec::new(),
             sound_names: BTreeMap::new(),
+            readings: Readings::new(),
             set: AssetSet::default(),
         }
     }
@@ -373,7 +396,9 @@ impl<'a> Loader<'a> {
         if let Some(known) = known.as_ref().filter(|_| self.is_fresh(file, None)) {
             return Ok(known.clone());
         }
-        let read = match read_model(self.source, name, file, bytes) {
+        let reading = self.readings.get(file.as_str()).copied();
+        let reading = reading.unwrap_or_default();
+        let read = match read_model_as(self.source, name, file, bytes, reading) {
             Ok(read) => Arc::new(read),
             Err(error) => return self.the_last_good(known, file, error),
         };
@@ -474,6 +499,7 @@ impl Loader<'_> {
             Err(error) => self.fault(error)?,
         }
         self.material_files()?;
+        self.readings()?;
         if let Some(table) = root.get("meshes") {
             self.listed_meshes(&table)?;
         }
@@ -517,7 +543,7 @@ impl Loader<'_> {
         }
         for file in found.files.iter().filter(|file| file.has_ending(unread)) {
             let better = if folder == "meshes" {
-                "GLB"
+                "GLB or OBJ"
             } else {
                 "WAV, OGG, MP3 or FLAC"
             };
@@ -805,6 +831,29 @@ impl Loader<'_> {
         Ok(())
     }
 
+    fn readings(&mut self) -> Result<(), AssetError> {
+        let file = known(READINGS_FILE)?;
+        let read = self.text_of(&file, |bytes| readings_in(&json::parse(&file, bytes)?));
+        match read {
+            Ok(readings) => self.readings = readings,
+            Err(error) if error.problem == Problem::Missing => {}
+            Err(error) => self.fault(error)?,
+        }
+        Ok(())
+    }
+
+    fn tell_of_blender(&mut self, files: &[AssetPath]) {
+        for file in files.iter().filter(|it| it.has_ending(&[BLENDER_ENDING])) {
+            let is_made = made_by_blender(file).is_some_and(|made| files.contains(&made));
+            if !is_made {
+                self.drop_part(
+                    file,
+                    "is Blender's own file; the editor makes a GLB of it when Blender is installed, or export it from Blender as GLB",
+                );
+            }
+        }
+    }
+
     fn listed_meshes(&mut self, table: &Node) -> Result<(), AssetError> {
         let entries = match table.fields() {
             Ok(entries) => entries,
@@ -847,7 +896,9 @@ impl Loader<'_> {
     }
 
     fn found_meshes(&mut self) -> Result<(), AssetError> {
-        for file in self.found("meshes", &UNREAD_MESH_ENDINGS)? {
+        let files = self.found("meshes", &UNREAD_MESH_ENDINGS)?;
+        self.tell_of_blender(&files);
+        for file in files {
             if !file.has_ending(&MESH_ENDINGS) || self.set.mesh_files.contains_key(&file) {
                 continue;
             }

@@ -12,7 +12,7 @@ use tickora_core::limits::{
     LONGEST_MOVING_SIDE_CM, THINNEST_LOOSE_PART_CM, THINNEST_LOOSE_WALL_CM,
 };
 
-pub const MODELS: [&str; 2] = [".glb", ".gltf"];
+pub const MODELS: [&str; 3] = [".glb", ".gltf", ".obj"];
 pub const SOUNDS: [&str; 5] = [".wav", ".ogg", ".oga", ".mp3", ".flac"];
 pub const MOST_CREATURES: usize = 8;
 pub const TREE_ENDING: &str = ".tree";

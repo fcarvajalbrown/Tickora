@@ -119,8 +119,11 @@ impl AssetSet {
         let of_a_model = format!("/{name}");
         let is_a_copy = |own: &str| {
             let model = own.strip_suffix(&of_a_model);
-            model.is_some_and(|it| it.ends_with(".glb") || it.ends_with(".gltf"))
-                && !all.contains_key(own)
+            model.is_some_and(|it| {
+                [".glb", ".gltf", ".obj"]
+                    .iter()
+                    .any(|end| it.ends_with(end))
+            }) && !all.contains_key(own)
         };
         for (own, held) in &mut self.materials {
             if own == name || layers.contains(own) || is_a_copy(own) {

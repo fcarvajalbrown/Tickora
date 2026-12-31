@@ -26,7 +26,7 @@ impl Reader<'_> {
     fn with_its_bones(&mut self, name: &str, document: &Document) -> Result<SkinnedMesh, String> {
         let all = self.buffers;
         let buffers: Vec<&[u8]> = all.iter().map(Vec::as_slice).collect();
-        let (bones, places) = read_bones(document)?;
+        let (bones, places) = read_bones(document, self.reading)?;
         let clips = document
             .animations()
             .map(|animation| read_clip(&animation, &buffers, &places))

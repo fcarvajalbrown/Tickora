@@ -4,7 +4,9 @@ use std::fs;
 use std::path::Path;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use tickora_assets::{AssetError, AssetPath, AssetSource, Found, read_model};
+use tickora_assets::{
+    AssetError, AssetPath, AssetSource, Found, read_model, reading::read_readings,
+};
 use tickora_core::hash::StateHasher;
 use tickora_physics::CollisionLevel;
 use tickora_project::{Kinds, Level, Object, Value};
@@ -132,7 +134,9 @@ fn read_all(file: &str, source: &Recorder) {
     let Ok(bytes) = source.read(&path) else {
         return;
     };
-    if !file.ends_with(".glb") {
+    if file.ends_with(".glb") {
+        let _ = read_readings(source);
+    } else {
         let _ = read_model(source, file, &path, &bytes);
     }
 }

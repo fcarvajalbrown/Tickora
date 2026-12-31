@@ -36,7 +36,9 @@ pub use compare::{Comparison, DARK_STRENGTH, Tolerance, compare, compare_brighte
 pub use decal::{DecalBox, DecalLook, Marks, Paints, Stain};
 pub use detail::{DetailView, Detailed};
 pub use image::Image;
-pub use import::{CollisionKind, CollisionPiece, Imported, import};
+pub use import::{
+    CollisionKind, CollisionPiece, Imported, Reading, Up, import, import_as, import_obj,
+};
 pub use light::{GoboAnim, ShadowQuality, ShadowResolution, SpotShape};
 pub use mesh::{Mesh, NormalMap, Primitive};
 pub use occlusion::Ssao;

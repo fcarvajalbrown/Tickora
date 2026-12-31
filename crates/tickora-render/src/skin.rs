@@ -8,13 +8,22 @@ use gltf::mesh::Mode;
 
 use crate::MAX_SIZE;
 use crate::image::Image;
-use crate::import::{IDENTITY, Matrix, multiply};
+use crate::import::{IDENTITY, Matrix, Reading, multiply};
 use crate::mesh::{
     CENTIMETRES_PER_METRE, Mesh, NormalMap, Primitive, gltf_direction_to_unreal, gltf_to_unreal,
     vertex_tangents,
 };
 
 type Turn = [f32; 4];
+
+const READ_ANOTHER_WAY: &str = "read another way";
+const STRAIGHT: Turn = [0.0, 0.0, 0.0, 1.0];
+const LAID_BACK: Turn = [
+    -std::f32::consts::FRAC_1_SQRT_2,
+    0.0,
+    0.0,
+    std::f32::consts::FRAC_1_SQRT_2,
+];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Layer {
@@ -93,7 +102,7 @@ impl SkinnedMesh {
         if skinned.next().is_some() {
             return Err("more than one skinned mesh is not supported".to_string());
         }
-        let (bones, places) = read_bones(&gltf)?;
+        let (bones, places) = read_bones(&gltf, Reading::default())?;
         if places.len() < gltf.nodes().count() {
             return Err("a node is not in the scene".to_string());
         }
@@ -386,15 +395,32 @@ fn in_unreal(m: &Matrix) -> Matrix {
 
 pub(crate) fn read_bones(
     document: &gltf::Document,
+    reading: Reading,
 ) -> Result<(Vec<Bone>, BTreeMap<usize, usize>), String> {
     let scene = document
         .default_scene()
         .or_else(|| document.scenes().next())
         .ok_or("the file has no scene")?;
-    let mut bones = Vec::new();
+    let mut bones: Vec<Bone> = Vec::new();
     let mut places = BTreeMap::new();
+    let whole = (!reading.is_usual()).then_some(bones.len());
+    if whole.is_some() {
+        bones.push(Bone {
+            name: READ_ANOTHER_WAY.to_string(),
+            parent: None,
+            rest: Placed {
+                moved: [0.0; 3],
+                turned: if reading.is_z_up() {
+                    LAID_BACK
+                } else {
+                    STRAIGHT
+                },
+                scaled: [reading.size(); 3],
+            },
+        });
+    }
     let mut stack: Vec<(gltf::Node, Option<usize>)> =
-        scene.nodes().map(|node| (node, None)).collect();
+        scene.nodes().map(|node| (node, whole)).collect();
     while let Some((node, parent)) = stack.pop() {
         let (moved, turned, scaled) = node.transform().decomposed();
         places.insert(node.index(), bones.len());

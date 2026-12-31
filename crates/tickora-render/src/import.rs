@@ -1,6 +1,11 @@
 mod check;
 mod collision;
 mod moving;
+mod mtl;
+mod obj;
+mod polygon;
+mod reading;
+mod words;
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
@@ -17,6 +22,8 @@ use percent_encoding::percent_decode_str;
 use serde_json::Value;
 
 pub use collision::{CollisionKind, CollisionPiece};
+pub use obj::MOST_BYTES as MOST_OBJ_BYTES;
+pub use reading::{LARGEST_UNIT_CM, Reading, SMALLEST_UNIT_CM, Up};
 
 use crate::image::Image;
 use crate::mesh::{
@@ -62,6 +69,24 @@ pub struct Imported {
 }
 
 pub fn import(name: &str, bytes: &[u8], fetch: Fetch) -> Result<Imported, String> {
+    import_as(name, bytes, fetch, Reading::default())
+}
+
+pub fn import_obj(
+    name: &str,
+    bytes: &[u8],
+    fetch: Fetch,
+    reading: Reading,
+) -> Result<Imported, String> {
+    obj::import(name, bytes, fetch, reading)
+}
+
+pub fn import_as(
+    name: &str,
+    bytes: &[u8],
+    fetch: Fetch,
+    reading: Reading,
+) -> Result<Imported, String> {
     let parts = check::split(bytes)?;
     let json = check::document(parts.json)?;
     let buffers = check::items(&json, "buffers")
@@ -85,6 +110,7 @@ pub fn import(name: &str, bytes: &[u8], fetch: Fetch) -> Result<Imported, String
         dropped: Vec::new(),
         collision: Vec::new(),
         both_sides: false,
+        reading,
     };
     let primitives = reader.scene(&document)?;
     let moving = reader.moving(name, &document);
@@ -331,6 +357,7 @@ struct Reader<'a> {
     dropped: Vec<String>,
     collision: Vec<CollisionPiece>,
     both_sides: bool,
+    reading: Reading,
 }
 
 fn note(notes: &mut Vec<String>, text: impl Into<String>) {
@@ -352,7 +379,8 @@ impl<'a> Reader<'a> {
             .ok_or("the file has no scene")?;
         let mut places: Vec<Matrix> = vec![IDENTITY; document.nodes().len()];
         let mut found: Vec<Node> = Vec::new();
-        let mut stack: Vec<(Node, Matrix)> = scene.nodes().map(|node| (node, IDENTITY)).collect();
+        let whole = self.reading.matrix();
+        let mut stack: Vec<(Node, Matrix)> = scene.nodes().map(|node| (node, whole)).collect();
         while let Some((node, parent)) = stack.pop() {
             let place = multiply(&parent, &node.transform().matrix());
             places[node.index()] = place;
