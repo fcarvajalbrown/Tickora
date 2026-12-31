@@ -3,7 +3,7 @@ use std::cell::Cell;
 use std::path::{Path, PathBuf};
 
 use tickora_audio::{LEVEL_STEPS, Levels};
-use tickora_render::{ColourBlind, Display, tone};
+use tickora_render::{ColourBlind, Display, ParticleCount, tone};
 
 use crate::canvas::Canvas;
 use crate::font::{Face, Font, Letters};
@@ -62,6 +62,7 @@ pub enum Field {
     Fullscreen,
     VSync,
     FrameLimit,
+    Particles,
     Sensitivity,
     InvertY,
     HoldToCrouch,
@@ -76,13 +77,14 @@ pub enum Field {
 }
 
 impl Field {
-    pub const ALL: [Field; 17] = [
+    pub const ALL: [Field; 18] = [
         Field::Volume,
         Field::Brightness,
         Field::ViewWidth,
         Field::Fullscreen,
         Field::VSync,
         Field::FrameLimit,
+        Field::Particles,
         Field::Sensitivity,
         Field::InvertY,
         Field::HoldToCrouch,
@@ -122,6 +124,7 @@ impl Field {
             Field::Fullscreen => "Fullscreen",
             Field::VSync => "VSync",
             Field::FrameLimit => "Frame limit",
+            Field::Particles => "Particles",
             Field::Sensitivity => "Mouse sensitivity",
             Field::InvertY => "Invert Y",
             Field::HoldToCrouch => "Hold to crouch",
@@ -183,6 +186,7 @@ pub struct Settings {
     pub fullscreen: bool,
     pub vsync: bool,
     pub frame_limit: u32,
+    pub particles: ParticleCount,
     pub sensitivity: f64,
     pub invert_y: bool,
     pub hold_to_crouch: bool,
@@ -203,6 +207,7 @@ impl Default for Settings {
             fullscreen: false,
             vsync: true,
             frame_limit: 0,
+            particles: ParticleCount::default(),
             sensitivity: 1.0,
             invert_y: false,
             hold_to_crouch: false,
@@ -218,12 +223,13 @@ impl Default for Settings {
 impl Stored for Settings {
     fn to_text(&self) -> String {
         let mut text = format!(
-            "volume={}\nbrightness={}\nfullscreen={}\nvsync={}\nframe_limit={}\nsensitivity={}\ninvert_y={}\nhold_to_crouch={}\nhead_bob={}\ncolour_blind={}\nsubtitles={}\ntext_size={}\n",
+            "volume={}\nbrightness={}\nfullscreen={}\nvsync={}\nframe_limit={}\nparticles={}\nsensitivity={}\ninvert_y={}\nhold_to_crouch={}\nhead_bob={}\ncolour_blind={}\nsubtitles={}\ntext_size={}\n",
             self.volume,
             self.brightness,
             self.fullscreen,
             self.vsync,
             self.frame_limit,
+            self.particles.name(),
             self.sensitivity,
             self.invert_y,
             self.hold_to_crouch,
@@ -257,6 +263,11 @@ impl Stored for Settings {
             "fullscreen" => flag(value, &mut self.fullscreen),
             "vsync" => flag(value, &mut self.vsync),
             "frame_limit" => listed(value, &FRAME_LIMITS, &mut self.frame_limit),
+            "particles" => {
+                let known = ParticleCount::parse(value);
+                self.particles = known.unwrap_or(self.particles);
+                known.is_some()
+            }
             "sensitivity" => within(value, SENSITIVITY.0, SENSITIVITY.1, &mut self.sensitivity),
             "invert_y" => flag(value, &mut self.invert_y),
             "hold_to_crouch" => flag(value, &mut self.hold_to_crouch),
@@ -420,6 +431,7 @@ impl Chosen {
         Display {
             gamma: gamma(self.kept.brightness),
             colour_blind: self.kept.colour_blind,
+            particles: self.kept.particles,
             ..Display::default()
         }
     }
@@ -465,6 +477,9 @@ impl Chosen {
             Field::VSync => kept.vsync = !kept.vsync,
             Field::FrameLimit => {
                 kept.frame_limit = turned(&FRAME_LIMITS, kept.frame_limit, direction);
+            }
+            Field::Particles => {
+                kept.particles = turned(&ParticleCount::ALL, kept.particles, direction);
             }
             Field::Sensitivity => {
                 kept.sensitivity = next_sensitivity(now.sensitivity, direction);
@@ -515,6 +530,13 @@ impl Chosen {
             Field::VSync => switch(now.vsync),
             Field::FrameLimit if now.frame_limit == 0 => switch(false),
             Field::FrameLimit => now.frame_limit.to_string(),
+            Field::Particles => {
+                let label = match now.particles {
+                    ParticleCount::Half => "Half",
+                    ParticleCount::All => "All",
+                };
+                self.words.of(label).into_owned()
+            }
             Field::Sensitivity => format!("{:.1}", now.sensitivity),
             Field::InvertY => switch(now.invert_y),
             Field::HoldToCrouch => switch(now.hold_to_crouch),
