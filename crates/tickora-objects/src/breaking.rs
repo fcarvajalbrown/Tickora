@@ -5,8 +5,8 @@ use tickora_core::hash::StateHasher;
 use tickora_core::noise::Location;
 use tickora_core::rng::Rng;
 use tickora_physics::{
-    Body as Pose, BodySetup, CollisionProfile, Impact, PhysicalMaterial, PhysicsError,
-    PhysicsWorld, Placed, Placement, Rotation, Shape, Struck,
+    Body as Pose, BodySetup, CollisionProfile, Impact, PhysicalMaterial, PhysicsWorld, Placed,
+    Placement, Rotation, Shape, Struck,
 };
 use tickora_script::Thing;
 
