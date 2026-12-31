@@ -31,6 +31,7 @@ pub mod server;
 pub mod session;
 mod several;
 pub mod shot;
+mod tables;
 pub mod tools;
 
 pub use cli::run;

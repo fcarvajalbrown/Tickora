@@ -1,5 +1,6 @@
 use std::collections::{BTreeSet, VecDeque};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use tickora_core::ecs::{Component, World};
@@ -9,7 +10,9 @@ use tickora_core::noise::{Location, Noise};
 use tickora_core::rng::Rng;
 use tickora_core::save::{Parts, SaveError};
 use tickora_physics::{PhysicsError, PhysicsWorld};
-use tickora_project::{Hundredths, Items, Kinds, Level, ObjectId, Saving, Warning, WhileReading};
+use tickora_project::{
+    Hundredths, Items, Kinds, Level, ObjectId, Saving, Tables, Warning, WhileReading,
+};
 use tickora_script::{Hands, Kept, Thing};
 
 use crate::animation::AnimationState;
@@ -175,6 +178,7 @@ pub struct Objects {
     calls_put_off: usize,
     file: String,
     items: Rc<Items>,
+    tables: Arc<Tables>,
     pub(crate) absent: BTreeSet<String>,
     pub(crate) is_followed: bool,
     points: Points,
@@ -213,6 +217,10 @@ impl Objects {
         });
         objects.raise_in_the_level(ENTERED);
         Ok(objects)
+    }
+
+    pub fn read_tables(&mut self, tables: Arc<Tables>) {
+        self.tables = tables;
     }
 
     pub fn begin_tick(&mut self, tick: u64) {
@@ -1448,6 +1456,10 @@ impl Hands for Room {
     fn take_away(&mut self, item: &str, count: u32) -> Result<u32, String> {
         self.objects.known_item(item)?;
         Ok(self.objects.take_away_carried(&mut self.world, item, count))
+    }
+
+    fn tables(&self) -> Arc<Tables> {
+        Arc::clone(&self.objects.tables)
     }
 
     fn dice(&mut self, sides: u32) -> u32 {

@@ -26,6 +26,7 @@ use crate::outside::{Stamp, stamp};
 use crate::project::{Author, LEVEL_ENDING, LEVEL_FOLDER, Project, Step, check_not_taken};
 use crate::read;
 use crate::script::{self, SCRIPT_ENDING, SCRIPT_FOLDER, graph_of, level_of, script_of};
+use crate::table_file::TABLE_FOLDER;
 use crate::text_file::{TEXT_FILES, all_texts, is_text_file, text_of};
 use crate::write;
 
@@ -1287,7 +1288,10 @@ impl ProjectFolder {
         let (meters, _) = meters_of(project);
         let meters = meters.iter();
         let meters = meters.map(|(name, meter)| (plain(&meter_file(name)), meter.write()));
-        let carried = items.chain(meters);
+        let tables = project.texts();
+        let tables = tables.filter(|(file, _)| file.as_str().starts_with(TABLE_FOLDER));
+        let tables = tables.map(|(file, text)| (file.clone(), text.to_string()));
+        let carried = items.chain(meters).chain(tables);
         let carried = carried.map(|(file, text)| (file, text.into_bytes()));
         let lights = project.lights();
         let lights = lights.map(|(file, bytes)| (file.clone(), bytes.to_vec()));

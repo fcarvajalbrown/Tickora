@@ -23,9 +23,9 @@ use tickora_project::ways::{
 };
 use tickora_project::{
     Hundredths, Items, Kinds, Level, Meters, NO_GO_AREA, Object, ObjectId, PATH_NODE, Project,
-    ProjectFile, ProjectFolder, Saving, Value, Warning, WhileReading, item_file, kind_file,
+    ProjectFile, ProjectFolder, Saving, Tables, Value, Warning, WhileReading, item_file, kind_file,
     level_file, level_kinds, level_names, meter_file, missing_words, project_items,
-    project_languages, project_meters, scripts_for, texts_of_the_game,
+    project_languages, project_meters, project_tables, scripts_for, table_file, texts_of_the_game,
 };
 use tickora_render::{PerspectiveCamera, Scene3};
 
@@ -49,6 +49,7 @@ pub struct Plan {
     nowhere: BTreeSet<ObjectId>,
     pub items: Items,
     pub meters: Meters,
+    pub tables: Arc<Tables>,
     pub light: Option<Arc<BakedLight>>,
     project: Project,
     file: AssetPath,
@@ -183,6 +184,7 @@ impl Plan {
             nowhere: BTreeSet::new(),
             items: Items::default(),
             meters: Meters::default(),
+            tables: Arc::default(),
             light: None,
             file: AssetPath::new(&level_file(UNNAMED))?,
             project: project(
@@ -204,8 +206,10 @@ impl Plan {
         let wanted = Level::read(&kinds, &bytes).map_err(|error| error.to_string())?;
         let (level, _) = taken_while_playing(self.level(), &wanted, &kinds);
         let (scripts, _) = scripts_for(&folder(place.project), &AssetPath::new(&file)?);
+        let (tables, _) = project_tables(&folder(place.project));
         Ok(Plan {
             project: project(kinds, self.file.clone(), level, scripts)?,
+            tables: Arc::new(tables),
             parts: PartsShown::default(),
             ..self.clone()
         })
@@ -524,6 +528,11 @@ pub fn saved_with(place: Place) -> Option<Vec<u8>> {
         bytes.extend(meter_file(name).as_bytes());
         bytes.extend(meter.write().as_bytes());
     }
+    for (name, _) in project_tables(&root).0.iter() {
+        let file = table_file(name);
+        bytes.extend(file.as_bytes());
+        bytes.extend(read(place.project, &file).unwrap_or_default());
+    }
     Some(bytes)
 }
 
@@ -656,6 +665,9 @@ fn open_one(project_folder: Option<&Path>, file: &str, bytes: &[u8]) -> Result<P
     plan.warnings
         .extend(unknown_items(plan.level(), plan.project.kinds(), &items));
     (plan.items, plan.meters) = (items, meters);
+    let (tables, told) = project_tables(&folder(project_folder));
+    plan.warnings.extend(told);
+    plan.tables = Arc::new(tables);
     plan.saving = about.saving.unwrap_or_default();
     plan.reading = about.reading.unwrap_or_default();
     let (kinds, level) = (plan.project.kinds().clone(), plan.level().clone());

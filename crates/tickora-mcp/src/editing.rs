@@ -19,7 +19,9 @@ use crate::shot::{self, Shot, View};
 use crate::tools::{
     Args, DEFAULT_QUERY_LIMIT, image_block, only, output_file, required, tool, typed,
 };
-use crate::{backups, carried, materials, paths, projects, renaming, saved, scripts, several};
+use crate::{
+    backups, carried, materials, paths, projects, renaming, saved, scripts, several, tables,
+};
 
 pub type Answer = Result<(Value, Option<Value>), String>;
 
@@ -199,7 +201,7 @@ pub fn definitions() -> Vec<Value> {
         ),
         tool(
             "tickora_save_project",
-            "Write the levels, scripts, materials, items and meters that changed to their files. Nothing is written when another program changed one of them since the project was opened. Saving takes away a file that was there before only after the person agreed to tickora_delete_file; a script, material, item or meter that this project saved first and that was undone since is taken away too. The files written over are kept first in work/editor/backups, which File > Backups in the editor lists and brings back. warnings names each level that has less than half the objects it was last saved with, and says when no backup could be made.",
+            "Write the levels, scripts, materials, items, meters and tables that changed to their files. Nothing is written when another program changed one of them since the project was opened. Saving takes away a file that was there before only after the person agreed to tickora_delete_file; a script, material, item or meter that this project saved first and that was undone since is taken away too. The files written over are kept first in work/editor/backups, which File > Backups in the editor lists and brings back. warnings names each level that has less than half the objects it was last saved with, and says when no backup could be made.",
             json!({}),
             &[],
         ),
@@ -229,6 +231,7 @@ pub fn definitions() -> Vec<Value> {
     tools.extend(scripts::definitions());
     tools.extend(materials::definitions());
     tools.extend(carried::definitions());
+    tools.extend(tables::definitions());
     tools.extend(renaming::definitions());
     tools.extend(backups::definitions());
     tools.extend(projects::definitions());
@@ -270,6 +273,7 @@ fn call_alone(desk: &mut Desk, name: &str, args: &Args) -> Option<Answer> {
             let answer = scripts::call(desk, name, args);
             let answer = answer.or_else(|| materials::call(desk, name, args));
             let answer = answer.or_else(|| carried::call(desk, name, args));
+            let answer = answer.or_else(|| tables::call(desk, name, args));
             let answer = answer.or_else(|| renaming::call(desk, name, args));
             let answer = answer.or_else(|| backups::call(desk, name, args));
             let answer = answer.or_else(|| projects::call(desk, name, args));
@@ -717,6 +721,7 @@ fn again(
         materials,
         items,
         meters,
+        tables,
     } = act(open)?;
     let (done, undone) = open.steps();
     Ok(json!({
@@ -726,6 +731,7 @@ fn again(
         "materials": materials,
         "items": items,
         "meters": meters,
+        "tables": tables,
         "steps_to_undo": done,
         "steps_to_redo": undone,
         "unsaved": unsaved(open),

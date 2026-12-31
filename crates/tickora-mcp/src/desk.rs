@@ -16,7 +16,7 @@ use tickora_link::{
 use tickora_project::{
     Author, Backups, By, Command, Edit, GRAPH_ENDING, Hundredths, ITEM_ENDING, Kinds, Level,
     MATERIAL_ENDING, METER_ENDING, Named, ObjectId, Project, ProjectFolder, SCRIPT_ENDING, Step,
-    Why, check_takes_no_file_away, level_of, project_kinds, read_light_text,
+    TABLE_ENDING, Why, check_takes_no_file_away, level_of, project_kinds, read_light_text,
 };
 use tickora_script::renaming::{Renaming, renaming};
 use tickora_script::wiring::keeping_names;
@@ -106,6 +106,7 @@ pub struct Again {
     pub materials: Vec<String>,
     pub items: Vec<String>,
     pub meters: Vec<String>,
+    pub tables: Vec<String>,
 }
 
 impl Desk {
@@ -218,8 +219,9 @@ fn sorted_files(step: String, files: Vec<String>) -> Again {
         found
     };
     let (materials, items, meters) = (with(MATERIAL_ENDING), with(ITEM_ENDING), with(METER_ENDING));
+    let tables = with(TABLE_ENDING);
     let scripts = [with(SCRIPT_ENDING), with(GRAPH_ENDING)].concat();
-    let known = [&materials, &items, &meters, &scripts];
+    let known = [&materials, &items, &meters, &tables, &scripts];
     let mut levels = files.clone();
     levels.retain(|file| !known.iter().any(|sort| sort.contains(file)));
     levels.dedup();
@@ -230,6 +232,7 @@ fn sorted_files(step: String, files: Vec<String>) -> Again {
         materials,
         items,
         meters,
+        tables,
     }
 }
 

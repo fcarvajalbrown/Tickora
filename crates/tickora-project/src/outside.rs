@@ -23,6 +23,7 @@ use crate::meter_file::{METER_ENDING, METER_FOLDER};
 use crate::origin::Origin;
 use crate::project::{self, Author, LEVEL_ENDING, LEVEL_FOLDER, Project, check_not_taken};
 use crate::script::{self, SCRIPT_ENDING, SCRIPT_FOLDER};
+use crate::table_file::{TABLE_ENDING, TABLE_FOLDER};
 use crate::text_file::{MATERIAL_ENDING, MATERIAL_FOLDER, all_texts, is_text_file, text_of};
 
 const MOST_NAMED: usize = 3;
@@ -30,13 +31,14 @@ const OTHERS: [(&str, &str); 2] = [
     (LANGUAGE_FOLDER, LANGUAGE_ENDING),
     (KIND_FOLDER, KIND_ENDING),
 ];
-const IN_STEPS: [(&str, &[&str]); 6] = [
+const IN_STEPS: [(&str, &[&str]); 7] = [
     (LEVEL_FOLDER, &[LEVEL_ENDING, SCRIPT_ENDING, GRAPH_ENDING]),
     (SCRIPT_FOLDER, &[SCRIPT_ENDING]),
     (GRAPH_FOLDER, &[GRAPH_ENDING]),
     (MATERIAL_FOLDER, &[MATERIAL_ENDING]),
     (ITEM_FOLDER, &[ITEM_ENDING]),
     (METER_FOLDER, &[METER_ENDING]),
+    (TABLE_FOLDER, &[TABLE_ENDING]),
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -25,7 +25,7 @@ The menu's "Controls" page changes every key and button, except Esc and the cont
 
 You save at the lantern on the barrels of the first room, and the game saves by itself the first time you come to the key and the oil. Each of the two keeps its last save, in `saves/` of the folder below.
 
-Ten levels come with it. `cellar` is the game. `empty_room` is for building something of your own, and nothing hunts you there. The other eight are small examples: `small_room`, won with a key, and `store_room` behind it, `workshop` with things to grab and throw, `hanging_room` with a model that moves, `machine_room` with a ladder, a lift, a lever and a wheel, `graph_room`, whose trigger runs a graph, `hiding_room`, where a creature walks its round and you hide with E, or slip into a passage it never enters, and `drop_room` with a gap to jump over, a drop and a low passage. `--start` opens one of them:
+Eleven levels come with it. `cellar` is the game. `empty_room` is for building something of your own, and nothing hunts you there. The other nine are small examples: `small_room`, won with a key, and `store_room` behind it, `workshop` with things to grab and throw, `hanging_room` with a model that moves, `machine_room` with a ladder, a lift, a lever and a wheel, `graph_room`, whose trigger runs a graph, `hiding_room`, where a creature walks its round and you hide with E, or slip into a passage it never enters, `drop_room` with a gap to jump over, a drop and a low passage, and `table_room`, whose script reads the table `tables/shelf.csv` and where a stool saved as OBJ stands. `--start` opens one of them:
 
 ```
 cargo run --release -- --start empty_room

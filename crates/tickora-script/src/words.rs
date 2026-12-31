@@ -1,13 +1,14 @@
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use rhai::{Dynamic, Engine, EvalAltResult, INT, ImmutableString, NativeCallContext};
-use tickora_project::{Hundredths, Kind, Kinds, SCRIPT_FOLDER};
+use tickora_project::{Cell, Hundredths, Kind, Kinds, SCRIPT_FOLDER, Tables};
 
 use crate::number;
 
-pub const WORDS: [(&str, usize); 20] = [
+pub const WORDS: [(&str, usize); 24] = [
     ("object", 1),
     ("level", 0),
     ("after", 2),
@@ -22,6 +23,10 @@ pub const WORDS: [(&str, usize); 20] = [
     ("count_of", 1),
     ("give", 2),
     ("take_away", 2),
+    ("cell", 3),
+    ("has_row", 2),
+    ("count_rows", 1),
+    ("row_at", 2),
     ("round", 1),
     ("floor", 1),
     ("abs", 1),
@@ -69,6 +74,9 @@ pub trait Hands: 'static {
     fn object_by_id(&mut self, id: &str) -> Result<Thing, String>;
     fn wait(&mut self, seconds: Hundredths, function: &str, at: &str) -> Result<(), String>;
     fn ran(&mut self, _function: &str, _at: &str) {}
+    fn tables(&self) -> Arc<Tables> {
+        Arc::default()
+    }
 }
 
 type Outcome<T> = Result<T, Box<EvalAltResult>>;
@@ -77,6 +85,18 @@ pub(crate) const NOBODY: &str = "who is nobody here, so there is nothing to ask 
 
 fn told<T>(answer: Result<T, String>) -> Outcome<T> {
     answer.map_err(|reason| EvalAltResult::ErrorRuntime(reason.into(), rhai::Position::NONE).into())
+}
+
+impl From<&Cell> for Kept {
+    fn from(cell: &Cell) -> Kept {
+        match cell {
+            Cell::Empty => Kept::Text(String::new()),
+            Cell::Flag(flag) => Kept::Flag(*flag),
+            Cell::Whole(whole) => Kept::Whole(*whole),
+            Cell::Hundredths(number) => Kept::Hundredths(number.count()),
+            Cell::Text(text) => Kept::Text(text.clone()),
+        }
+    }
 }
 
 impl Kept {
@@ -191,9 +211,39 @@ fn add_the_pack<H: Hands>(engine: &mut Engine, hands: &Rc<RefCell<H>>) {
     });
 }
 
+fn add_the_tables<H: Hands>(engine: &mut Engine, hands: &Rc<RefCell<H>>) {
+    let here = Rc::clone(hands);
+    engine.register_fn(
+        "cell",
+        move |table: &str, row: &str, column: &str| -> Outcome<Dynamic> {
+            let tables = here.borrow().tables();
+            told(tables.cell(table, row, column)).map(|cell| Kept::from(cell).to_script())
+        },
+    );
+    let here = Rc::clone(hands);
+    engine.register_fn("has_row", move |table: &str, row: &str| -> Outcome<bool> {
+        let tables = here.borrow().tables();
+        told(tables.known(table)).map(|table| table.has_row(row))
+    });
+    let here = Rc::clone(hands);
+    engine.register_fn("count_rows", move |table: &str| -> Outcome<INT> {
+        let tables = here.borrow().tables();
+        told(tables.known(table)).map(|table| table.names().len() as INT)
+    });
+    let here = Rc::clone(hands);
+    engine.register_fn(
+        "row_at",
+        move |table: &str, number: INT| -> Outcome<String> {
+            let tables = here.borrow().tables();
+            told(tables.row_at(table, number)).map(str::to_string)
+        },
+    );
+}
+
 pub fn add_words<H: Hands>(engine: &mut Engine, kinds: &Kinds, hands: &Rc<RefCell<H>>) {
     add_things(engine, kinds, hands);
     add_the_pack(engine, hands);
+    add_the_tables(engine, hands);
     engine.register_fn("level", || Thing::Level);
     let here = Rc::clone(hands);
     engine.register_fn(

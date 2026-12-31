@@ -4,13 +4,15 @@ use crate::error::Warning;
 use crate::item_file::{ITEM_ENDING, ITEM_FOLDER};
 use crate::meter_file::{METER_ENDING, METER_FOLDER};
 use crate::project::Project;
+use crate::table_file::{TABLE_ENDING, TABLE_FOLDER};
 
 pub const MATERIAL_FOLDER: &str = "assets/materials/";
 pub const MATERIAL_ENDING: &str = ".material.json";
-pub(crate) const TEXT_FILES: [(&str, &str); 3] = [
+pub(crate) const TEXT_FILES: [(&str, &str); 4] = [
     (MATERIAL_FOLDER, MATERIAL_ENDING),
     (ITEM_FOLDER, ITEM_ENDING),
     (METER_FOLDER, METER_ENDING),
+    (TABLE_FOLDER, TABLE_ENDING),
 ];
 
 pub fn material_file(name: &str) -> Result<AssetPath, String> {

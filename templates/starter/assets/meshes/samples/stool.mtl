@@ -1,0 +1,7 @@
+newmtl seat
+Kd 0.36 0.2 0.1
+Pr 0.7
+newmtl leg
+Kd 0.16 0.15 0.14
+Pr 0.45
+Pm 0.8

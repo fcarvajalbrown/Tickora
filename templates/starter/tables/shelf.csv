@@ -1,0 +1,4 @@
+name,count,weight,wanted
+lantern,1,2.5,true
+oil flask,3,0.75,true
+stone,7,4,false

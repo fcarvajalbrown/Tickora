@@ -1,0 +1,14 @@
+{
+  "name": "walk up to the shelf, whose script adds up the wanted things of a table and opens the way out",
+  "host": "starter-game",
+  "seed": 1,
+  "start": "table_room",
+  "inputs": [
+    {"at": 4, "inputs": [{"type": "move", "forward": 1, "right": 0}]}
+  ],
+  "run_to": 600,
+  "expect": [
+    {"at": 5, "entity": {"index": 0, "generation": 0}, "field": "player.outcome", "value": {"eq": "playing"}},
+    {"at": 600, "entity": {"index": 0, "generation": 0}, "field": "player.outcome", "value": {"eq": "escaped"}}
+  ]
+}

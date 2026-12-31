@@ -37,6 +37,7 @@ pub mod project;
 mod read;
 pub mod script;
 pub mod settings;
+pub mod table_file;
 mod taken;
 pub mod text_file;
 mod warnings;
@@ -94,5 +95,9 @@ pub use script::{
     SCRIPT_ENDING, SCRIPT_FOLDER, graph_of, is_graph, is_shared, level_of, script_of,
 };
 pub use settings::Settings;
+pub use table_file::{
+    Cell, LONGEST_CELL, MOST_COLUMNS, MOST_ROWS, TABLE_ENDING, TABLE_FOLDER, Table, Tables,
+    project_tables, table_file, tables_of,
+};
 pub use text_file::{MATERIAL_ENDING, MATERIAL_FOLDER, is_text_file, material_file, material_name};
 pub use warnings::{a, listed};

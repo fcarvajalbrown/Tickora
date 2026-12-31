@@ -307,6 +307,8 @@ fn tools_list_exposes_every_tool_with_object_schemas() {
             "tickora_set_item",
             "tickora_read_meter",
             "tickora_set_meter",
+            "tickora_read_table",
+            "tickora_write_table",
             "tickora_rename",
             "tickora_read_backups",
             "tickora_bring_back",

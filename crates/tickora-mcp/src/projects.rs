@@ -193,7 +193,7 @@ fn set_project(desk: &mut Desk, args: &Args) -> Result<Value, String> {
     only(args, &["set", "question", "wait_seconds"])?;
     let set: Map<String, Value> = required(args, "set")?;
     let about = Question::Settings(to_json(&Value::Object(set))?);
-    let otherwise = "Without an editor you can still change levels, scripts, materials, items and meters; for tickora.json, ask the person to open the project in the editor, or to change it themselves";
+    let otherwise = "Without an editor you can still change levels, scripts, materials, items, meters and tables; for tickora.json, ask the person to open the project in the editor, or to change it themselves";
     asked(desk, args, &about, otherwise)
 }
 

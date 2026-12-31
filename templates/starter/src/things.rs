@@ -105,6 +105,7 @@ impl Things {
     pub fn open(plan: &Plan, world: &mut World, physics: &mut PhysicsWorld, seed: u64) -> Things {
         let mut objects = Objects::open(&plan.setup(), world)
             .expect("the objects of a level are tried when it is read");
+        objects.read_tables(plan.tables.clone());
         match objects.place_creatures(world, &plan.solids, seed) {
             Ok(warnings) => {
                 for warning in warnings {
@@ -143,6 +144,7 @@ impl Things {
 
     pub fn change(&mut self, plan: &Plan) {
         self.objects.change(&plan.setup());
+        self.objects.read_tables(plan.tables.clone());
         self.scripts = Scripts::read(plan.project(), plan.file());
     }
 

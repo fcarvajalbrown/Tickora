@@ -34,6 +34,8 @@ pub fn output(tool: &str) -> Option<Value> {
         "tickora_read_item" => linkable(carried("items")),
         "tickora_read_meter" => linkable(carried("meters")),
         "tickora_set_item" | "tickora_set_meter" => linkable(carried_step()),
+        "tickora_read_table" => linkable(table()),
+        "tickora_write_table" => linkable(carried_step()),
         "tickora_rename" => linkable(renamed()),
         "tickora_read_backups" => linkable(backups()),
         "tickora_new_project" => linkable(new_project()),
@@ -815,6 +817,18 @@ fn carried(names: &str) -> Value {
     object(properties, &[names, "values", "file", "text", "warnings"])
 }
 
+fn table() -> Value {
+    let properties = json!({
+        "tables": list(text()),
+        "file": text(),
+        "columns": list(text()),
+        "rows": list(json!({ "type": "object" })),
+        "count": count(),
+        "warnings": list(text()),
+    });
+    object(properties, &["tables", "file", "columns", "rows", "count"])
+}
+
 fn carried_step() -> Value {
     object(
         json!({
@@ -947,6 +961,7 @@ fn taken_step() -> Value {
             "materials": list(text()),
             "items": list(text()),
             "meters": list(text()),
+            "tables": list(text()),
             "steps_to_undo": count(),
             "steps_to_redo": count(),
             "unsaved": list(text()),
