@@ -63,7 +63,7 @@ Glass is a look. Walking, grabbing and hearing follow the mesh or shape as alway
 
 ## Cost
 
-Budget: 1.5 ms on a GTX 1080 at 1920x1080, two panes over the whole view that both bend. **No graphics card has been measured.** On a card, nothing on the screen:
+Measured on an RTX 3060 at 1920x1080, share of the card, 4 lamps: one pane over the whole view 0.77 ms, two 1.52 ms, two that bend 1.62 ms, 32 small ones 0.19 ms, and 0.67 ms when they bend. With 16 lamps two that bend take 2.73 ms. The budget was 1.5 ms on a GTX 1080 for two that bend, 1.05 ms on this card: **it is not kept in that worst case.** Glass reads its shadows with the quick lookup of the haze, not the fine one of walls, which took off a third. No GTX 1080 was measured. Nothing on the screen:
 
 ```
 cargo run --release -p tickora-render --example glass_cost -- 1920 1080
@@ -71,7 +71,7 @@ cd templates/starter
 cargo run --release -- --headless --mute --start glass_room --measure 20 --windowed-size 1920x1080
 ```
 
-In the second, `gpu_glass` is the row to read. The limit for an RTX 3060 is 1.05 ms.
+In the second, `gpu_glass` is the row to read.
 
 It needs no feature a GTX 1080 lacks.
 

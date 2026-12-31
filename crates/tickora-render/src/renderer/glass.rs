@@ -23,6 +23,8 @@ const SPARE_PIXELS: f64 = 2.0;
 const FLAT: [u8; 4] = [128, 128, 255, 255];
 const ONE_SIDED_LIGHT: &str = "max(dot(normal, direction), 0.0)";
 const LIGHT_FROM_BOTH_SIDES: &str = "reaching(dot(normal, direction))";
+const FINE_SHADOW: &str = "shadow_filter(shadow, uv, depth, i32(frame.counts.z))";
+const QUICK_SHADOW: &str = "shadow_filter(shadow, uv, depth, 2)";
 
 const GLASS_SHADER: &str = "
 const SHARE_FROM_BEHIND: f32 = 0.5;
@@ -427,7 +429,9 @@ fn shader() -> String {
         "\nconst MOST_BEND_CM: f32 = {MOST_BEND_CM:?};\nconst MOST_SHIFT: f32 = {MOST_SHIFT:?};\n"
     );
     [
-        mesh_shader(false).replace(ONE_SIDED_LIGHT, LIGHT_FROM_BOTH_SIDES),
+        mesh_shader(false)
+            .replace(ONE_SIDED_LIGHT, LIGHT_FROM_BOTH_SIDES)
+            .replace(FINE_SHADOW, QUICK_SHADOW),
         air::AIR_SHADER.replace("@group(1)", "@group(2)"),
         numbers,
         GLASS_SHADER.to_string(),
@@ -858,6 +862,12 @@ mod tests {
     fn the_light_of_the_shared_shader_is_let_in_from_both_sides() {
         assert_eq!(mesh_shader(false).matches(ONE_SIDED_LIGHT).count(), 2);
         assert!(!shader().contains(ONE_SIDED_LIGHT));
+    }
+
+    #[test]
+    fn glass_looks_up_its_shadows_quickly() {
+        assert_eq!(mesh_shader(false).matches(FINE_SHADOW).count(), 1);
+        assert!(!shader().contains(FINE_SHADOW));
     }
 
     #[test]
