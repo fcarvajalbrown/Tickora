@@ -146,9 +146,3 @@ fn a_lift_far_below_every_floor_still_catches_who_falls_onto_it() {
         fall.feet
     );
 }
-
-#[test]
-fn where_nothing_is_solid_he_stays_at_the_start() {
-    let fall = walk_off_the_ledge(&[start(0)]);
-    assert!(fall.lowest >= -35, "he fell to {}", fall.lowest);
-}

@@ -24,8 +24,6 @@ Tests named `audit_*.rs` and `audit.rs` are on the branch `overnight/audit-engin
 | B13 | Fog boxes that overlap, or three that cover each other in a ring, can blend in the wrong order: one hides what it should not | `crates/tickora-render/src/atmosphere.rs:189` | suspected on screen; described in [exposure and fog](design/phase-8-exposure-fog-volumes.md) | low | open |
 | B14 | A game whose own Rust code never returns from a tick freezes the editor when it plays in the 3D view. Play in its own window is the way round | `crates/tickora-app/src/stage.rs:202` | suspected, from reading | low | open |
 | B15 | Developers only: with software drawing in a debug build, tests that open several renderers crash on a Windows 10 computer | [the research](research/renderer-heap-corruption.md); no line of ours is known | suspected: measured by hand with `many_renderers` and `shared_device`, cause not found | low | open |
-| B16 | A loose thing that falls more than 30 m below where the level puts it jumps back there, in a deep shaft too | `crates/tickora-objects/src/loose.rs:139` | suspected, from reading | medium | being mended |
-| B17 | An item dropped over an edge with more than 4 m below it stays in the air | `crates/tickora-objects/src/dropped.rs:67` | suspected, from reading | medium | being mended |
 
 ## The coal mine demo
 

@@ -364,7 +364,7 @@ At 30 pictures a second two ticks run for each, so 50 moving things take about 1
 | Strength of a throw | one for all, divided by weight; a setting of each thing | Fewer settings. Amnesia: a setting of each thing, `GrabThrowImpulse`, 10 when not set | `throw_push` in `GrabTuning` |
 | What a held thing does to the player | passes through him until it is clear of him; blocks him | Amnesia: the same | `not_in_his_way` in `holding.rs` |
 | Things held at an exit | let go before the player leaves; come along | The recommendation already noted for exits. The Bunker lets things thrown into the crossing pass | `go_to_another_level` in the starter's `cellar.rs` |
-| A thing that falls out of the level | returns to its first place 30 m further down; is gone | Rule of this page for things needed to finish. Not found for Amnesia | `FALLEN_OUT_CM` in `loose.rs` |
+| A thing that falls out of the level | returns to its first place when it is 30 m below the lowest solid thing of the level; is gone | Rule of this page for things needed to finish. Not found for Amnesia | `FALLEN_OUT_CM` in `loose.rs` |
 | Words before a thing | "pick up", "drag", "pull", "lift"; only a hand in the middle of the picture | The starter has no such picture yet. Amnesia: a hand, no words | `offer` in `loose.rs` and `hung.rs` |
 | Numbers of loudness and of the hand | those above | Not found: Amnesia's are in files that are not public | `ring`, `how_loud`, `GrabTuning`, `TURNS`, `SLIDES` |
 | New hit sounds of the starter | made by our own synthesiser, levelled with Keel's meter; recordings | No download needed. Nobody has listened to them | `art/synth_hits.json` |
