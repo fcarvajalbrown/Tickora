@@ -438,11 +438,11 @@ impl EditorApp {
         let file = ContentFile::of_a_model(one.file.clone());
         let inside = file.in_assets().ok_or("It is not in the assets folder")?;
         let set = project.assets().set();
-        if set.mesh_in(&inside).is_err() {
-            return Ok(false);
-        }
         if let Some(fault) = set.faults.iter().find(|it| it.file == inside.as_str()) {
             return Err(format!("It is not placed: {fault}"));
+        }
+        if set.mesh_in(&inside).is_err() {
+            return Ok(false);
         }
         let Some((deed, id)) = ready_to_place(project, file, one.spot, self.tools.place)? else {
             return Err("No level is open, so nothing is placed".to_string());
