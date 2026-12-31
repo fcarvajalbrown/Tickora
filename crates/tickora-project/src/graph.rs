@@ -16,6 +16,8 @@ pub const LONGEST_SAID: usize = 4_000;
 pub const LONGEST_NAME: usize = 200;
 pub const FARTHEST_PLACE: i64 = 100_000;
 
+const OF_ME: &str = "me";
+const OF_ALL: &str = "all";
 const PER_WHOLE: i64 = 100;
 const MOST_WHOLE_DIGITS: usize = 9;
 const KINDS_OF_BOX: [&str; 8] = ["do", "ask", "check", "set", "wait", "say", "run", "cancel"];
@@ -80,6 +82,7 @@ pub enum Step {
     Say(String),
     Run(String),
     Cancel(String),
+    CancelAll(String),
     Unknown,
 }
 
@@ -210,7 +213,7 @@ impl Step {
             Step::Wait(_) => "wait",
             Step::Say(_) => "say",
             Step::Run(_) => "run",
-            Step::Cancel(_) => "cancel",
+            Step::Cancel(_) | Step::CancelAll(_) => "cancel",
             Step::Unknown => "unknown",
         }
     }
@@ -250,6 +253,9 @@ impl Step {
             Step::Say(said) => vec![("say", text(said))],
             Step::Run(function) => vec![("run", text(function))],
             Step::Cancel(function) => vec![("cancel", text(function))],
+            Step::CancelAll(function) => {
+                vec![("cancel", text(function)), ("of", text(OF_ALL))]
+            }
             Step::Unknown => Vec::new(),
         };
         let members = members.into_iter();
@@ -407,8 +413,18 @@ fn read_step(kind: &str, members: &mut Vec<(String, Json)>) -> Result<Step, Stri
             other => return Err(format!("\"say\" is {}, not a text", other.what())),
         },
         "run" => Step::Run(text(members, "run")?),
-        _ => Step::Cancel(text(members, "cancel")?),
+        _ => read_cancel(members)?,
     })
+}
+
+fn read_cancel(members: &mut Vec<(String, Json)>) -> Result<Step, String> {
+    let function = text(members, "cancel")?;
+    match take(members, "of") {
+        None => Ok(Step::Cancel(function)),
+        Some(Json::Text(of)) if of == OF_ME => Ok(Step::Cancel(function)),
+        Some(Json::Text(of)) if of == OF_ALL => Ok(Step::CancelAll(function)),
+        Some(_) => Err(format!("\"of\" is {OF_ME:?} or {OF_ALL:?}")),
+    }
 }
 
 fn read_box(json: Json, warnings: &mut Vec<String>) -> Result<GraphBox, String> {

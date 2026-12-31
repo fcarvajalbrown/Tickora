@@ -258,6 +258,10 @@ impl Tour<'_> {
                 self.hands()?.borrow_mut().cancel(function);
                 stop.next[0]
             }
+            Step::CancelAll(function) => {
+                self.hands()?.borrow_mut().cancel_all(function);
+                stop.next[0]
+            }
             Step::Run(_) => stop.next[0],
             Step::Unknown => {
                 return Err("this version does not know this kind of box".to_string());

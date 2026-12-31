@@ -7,11 +7,12 @@ use tickora_project::{Hundredths, Kind, Kinds, SCRIPT_FOLDER};
 
 use crate::number;
 
-pub const WORDS: [(&str, usize); 19] = [
+pub const WORDS: [(&str, usize); 20] = [
     ("object", 1),
     ("level", 0),
     ("after", 2),
     ("cancel", 1),
+    ("cancel_all", 1),
     ("run", 1),
     ("get", 2),
     ("set", 2),
@@ -28,6 +29,7 @@ pub const WORDS: [(&str, usize); 19] = [
     ("max", 2),
     ("to_string", 1),
 ];
+pub(crate) const CANCELS: [&str; 2] = ["cancel", "cancel_all"];
 pub const SETTING: &str = "setting";
 pub const IS_PLAYER: &str = "is_player";
 pub const IS_CREATURE: &str = "is_creature";
@@ -56,6 +58,7 @@ pub trait Hands: 'static {
     fn setting(&self, thing: &Thing, name: &str) -> Result<Kept, String>;
     fn after(&mut self, seconds: Hundredths, function: &str) -> Result<(), String>;
     fn cancel(&mut self, function: &str);
+    fn cancel_all(&mut self, function: &str);
     fn get(&self, name: &str) -> Option<Kept>;
     fn set(&mut self, name: &str, value: Kept) -> Result<(), String>;
     fn say(&mut self, text: &str);
@@ -216,6 +219,10 @@ pub fn add_words<H: Hands>(engine: &mut Engine, kinds: &Kinds, hands: &Rc<RefCel
     let here = Rc::clone(hands);
     engine.register_fn("cancel", move |function: &str| {
         here.borrow_mut().cancel(function);
+    });
+    let here = Rc::clone(hands);
+    engine.register_fn("cancel_all", move |function: &str| {
+        here.borrow_mut().cancel_all(function);
     });
     let here = Rc::clone(hands);
     engine.register_fn("get", move |name: &str, missing: Dynamic| {

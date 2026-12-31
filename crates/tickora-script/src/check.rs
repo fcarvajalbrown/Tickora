@@ -8,7 +8,7 @@ use tickora_project::{
 };
 
 use crate::uses::{self, Function, Thing, Use, What};
-use crate::words::{IS_CREATURE, IS_PLAYER, SETTING, WORDS};
+use crate::words::{CANCELS, IS_CREATURE, IS_PLAYER, SETTING, WORDS};
 use crate::{Language, graph_uses};
 
 const PLAYS_WITHOUT_AN_END: [&str; 5] = [
@@ -411,14 +411,16 @@ impl<'a> Check<'a> {
             },
         };
         match &one.what {
-            What::Named { word, function } if word != "cancel" => match self.look_up(function) {
-                Lookup::One(to) => {
-                    let mut runs = with_me(&Thing::Me);
-                    runs.me_is_unknown |= !self.functions[at].is_for_events();
-                    Some((to, runs))
+            What::Named { word, function } if !CANCELS.contains(&word.as_str()) => {
+                match self.look_up(function) {
+                    Lookup::One(to) => {
+                        let mut runs = with_me(&Thing::Me);
+                        runs.me_is_unknown |= !self.functions[at].is_for_events();
+                        Some((to, runs))
+                    }
+                    _ => None,
                 }
-                _ => None,
-            },
+            }
             What::Call {
                 word,
                 given,
@@ -692,7 +694,7 @@ impl<'a> Check<'a> {
                     What::Named { word, function } => {
                         if let Err(Some(reason)) = self.find(function) {
                             let name = &self.functions[at].name;
-                            let reason = if word == "cancel" {
+                            let reason = if CANCELS.contains(&word.as_str()) {
                                 reason.replacen("runs", "cancels", 1)
                             } else {
                                 reason

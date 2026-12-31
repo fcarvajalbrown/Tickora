@@ -11,7 +11,7 @@ use crate::Language;
 use crate::check::scripts_of;
 use crate::rows::{Fact, Row, Script, Test, Whom};
 use crate::uses::{self, Function, Thing, What};
-use crate::words::{SETTING, WORDS};
+use crate::words::{CANCELS, SETTING, WORDS};
 
 const LONGEST_NAME: usize = 40;
 const ROOM_FOR_A_NUMBER: usize = 5;
@@ -422,7 +422,7 @@ impl<'a> Wiring<'a> {
                             reached.push((object.id().clone(), word.clone()));
                         }
                     }
-                    What::Named { word, function } if word != "cancel" => {
+                    What::Named { word, function } if !CANCELS.contains(&word.as_str()) => {
                         reached.extend(self.reached(function, seen));
                     }
                     What::Call { word, .. } => reached.extend(self.reached(word, seen)),

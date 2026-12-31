@@ -1310,13 +1310,13 @@ impl Hands for Room {
     }
 
     fn cancel(&mut self, function: &str) {
-        let state = &mut self.objects.state;
-        state.waiting.retain(|call| call.function != function);
-        state
-            .late
-            .retain(|call| call.line.is_some() || call.function != function);
-        let calls = state.late.iter().filter(|call| call.line.is_none());
-        self.objects.calls_put_off = calls.count();
+        if let Some((me, _)) = self.objects.caller.clone() {
+            self.drop_calls(function, Some(&me));
+        }
+    }
+
+    fn cancel_all(&mut self, function: &str) {
+        self.drop_calls(function, None);
     }
 
     fn get(&self, name: &str) -> Option<Kept> {
@@ -1350,6 +1350,18 @@ impl Hands for Room {
 }
 
 impl Room {
+    fn drop_calls(&mut self, function: &str, owner: Option<&Thing>) {
+        let is_dropped =
+            |call: &Call| call.function == function && owner.is_none_or(|owner| call.me == *owner);
+        let state = &mut self.objects.state;
+        state.waiting.retain(|call| !is_dropped(call));
+        state
+            .late
+            .retain(|call| call.line.is_some() || !is_dropped(call));
+        let calls = state.late.iter().filter(|call| call.line.is_none());
+        self.objects.calls_put_off = calls.count();
+    }
+
     fn wait_for(
         &mut self,
         seconds: Hundredths,

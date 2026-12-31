@@ -187,6 +187,7 @@ impl Looked<'_> {
             Step::Check { is, to, .. } => self.check_the_order(id, *is, to),
             Step::Run(function) => self.uses(id, named("run", function)),
             Step::Cancel(function) => self.uses(id, named("cancel", function)),
+            Step::CancelAll(function) => self.uses(id, named("cancel_all", function)),
             Step::Unknown => self.tell(
                 id,
                 "is of a kind this version does not know; running it is a mistake".to_string(),

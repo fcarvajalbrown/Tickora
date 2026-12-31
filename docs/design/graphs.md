@@ -91,7 +91,7 @@ All open. Each was built as recommended so that the work could go on.
 | What runs a function by name | `Functions`, `stages.rs:40`; `Scripts`, `functions.rs` in the same crate | `run` gains the box to begin at |
 | Order in a tick, late calls | `Room::gather`, `stages.rs:399`, and `Room::run_functions`, `stages.rs:426` | Unchanged |
 | Waiting calls | `Call`, `crates/tickora-objects/src/waiting.rs` | Gains the box that waits |
-| `after` and `cancel` | `stages.rs:504` and `stages.rs:522` | `cancel` already goes by the function's name, so it also drops the waits of a graph |
+| `after` and `cancel` | `stages.rs:504` and `stages.rs:522` | `cancel` goes by the function's name and the object that started the wait, `cancel_all` by the name alone; both drop the waits of a graph too |
 | Counting operations, `run` inside a script | `Running`, `crates/tickora-script/src/language.rs:48`; `run`, `:167`; `run_inside`, `:208` | Graphs share the count and the depth. Today `run` finds only scripts |
 | Checks before play | `check.rs:696` over the `Use` list of each function, `uses.rs:44` | A graph gives the same list, so who runs what, "cannot open" and "nobody can open it" work with no second copy |
 | Texts of functions in a project, with undo | `Edit::Script`, `crates/tickora-project/src/command.rs:23`; `project.rs:277`; reading and saving in `folder.rs:421` and `:595` | The pattern for `Edit::Graph` |
@@ -271,7 +271,8 @@ That is question 2. All functions of a level, scripts and graphs, are one list o
 | Wait | `wait`, seconds | one | `after(1.5, ...)` |
 | Say | `say`, text | one | `say("It is locked.")` |
 | Run | `run`, a function | one | `run("rattle")` |
-| Cancel | `cancel`, a function | one | `cancel("door_scare")` |
+| Cancel, of this object | `cancel`, a function; `"of": "me"` or no `of` | one | `cancel("door_scare")` |
+| Cancel, of all | the same with `"of": "all"` | one | `cancel_all("door_scare")` |
 
 - `is` is one of `equal`, `not_equal`, `less`, `at_most`, `more`, `at_least`. Texts and yes or no can only be equal or not. An order with a text or yes or no in `to` is refused before play. If the value found while running is of another sort than `to`, the answer is *no*, and *yes* for `not_equal`, because Rhai answers so; whole and other numbers are compared by value.
 - `missing` in *check* must be written, as `get` demands it. *Set* with `add` counts a missing value as the whole number 0. It adds numbers only: a text to add is refused before play, and adding to anything kept that is not a number is a mistake while running. A script can join texts with `+`; a box cannot.

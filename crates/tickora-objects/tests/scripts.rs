@@ -280,7 +280,7 @@ fn scripts_give_one_hash_everywhere_and_a_load_on_every_tick_changes_nothing() {
     let shared = "fn gone(me, who) {
         set(\"last\", who);
         if who.is_player { after(0.25, \"flip\"); }
-        if get(\"visits\", 0) % 5 == 0 { cancel(\"flip\"); me.switch_off(); after(1, \"back\"); }
+        if get(\"visits\", 0) % 5 == 0 { cancel_all(\"flip\"); me.switch_off(); after(1, \"back\"); }
     }
     fn back(me, who) { me.switch_on(); set(\"wait\", get(\"wait\", 0.1) * 1.1 % 7); }";
     let own = "fn come(me, who) { set(\"visits\", get(\"visits\", 0) + 1); set(\"by\", who.is_creature); }

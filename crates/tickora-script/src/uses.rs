@@ -141,7 +141,7 @@ impl Body {
                 self.found(at, What::Object { name: name() });
                 None
             }
-            "run" | "cancel" => name(),
+            "run" | "cancel" | "cancel_all" => name(),
             "after" => call.args.get(1).and_then(text),
             _ => None,
         };

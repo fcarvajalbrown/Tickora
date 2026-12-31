@@ -817,7 +817,8 @@ A script file holds functions and nothing else. A function that an object runs t
 | `x.is_lit` | A reading, without brackets |
 | `x.setting("width")` | A setting of the object as it is in the level. Numbers with two decimals, whole numbers, yes or no, and text. Light strengths and colours are refused: they are ordinary floats and must not reach the simulation |
 | `after(1.5, "door_slams")` | Runs that function later with the same `me` and `who`. 0 means the next tick |
-| `cancel("door_slams")` | Drops every waiting call of that function |
+| `cancel("door_slams")` | Drops the waiting calls of that function that this object started, with `after` or with the *wait* of a graph |
+| `cancel_all("door_slams")` | Drops the waiting calls of that function, whoever started them |
 | `run("door_slams")` | Runs a function of another file, or a graph, there and then with the same `me` and `who` |
 | `get("levers", 0)`, `set("levers", 2)` | The table of the level. `get` names what to answer when nothing is there |
 | `say("It is locked.")` | A line of text for 4 seconds. When games have language files (0.15.0), a text found there as a key is translated |
@@ -939,7 +940,8 @@ It keeps the order that the starter and `physics.md` have and adds stages 2 and 
 - Events go into one list in the order they happened. Those raised in stages 3 to 8 come by id, because the stages go by id. The next tick's stage 2 reads that list. The list is state.
 - What the player does with Use in stage 1 happens at once, but its events are new: stage 2 of the same tick passes over them and the next tick's reads them. So rule 1 holds for them too.
 - A call made with `after` inside stage 2 waits for the next tick at least, even with 0. HPL2 does the same.
-- `cancel` drops calls that `after` made, those put off to the next tick included, and never the lines of an event.
+- `cancel` and `cancel_all` drop waiting calls, those put off to the next tick included, and never the lines of an event.
+- A waiting call belongs to the `me` of the run that made it. `run`, and a function called with another object as its `me`, do not change it, and `who` plays no part. What an event of another object starts belongs to that object. The level is an owner of its own: its lines, and a function that an item or a meter runs, have the level as `me`, so `cancel` there stops their waits and those of the level's own lines, and no object's. A save keeps who owns each call.
 - The first ending stands. A player who uses the exit in the tick in which the creature would catch him has won.
 - While a note is open and `reading` is `stops`, only stages 1 and 9 run. Noises made in the tick in which it opened are kept, hashed and saved until it is closed, so a creature hears them then. A function that opens one ends stage 2 there; the functions after it wait in `late`. Waiting calls hold the ticks they have **left** and not the tick at which they are due, or a delay would run out while the player reads.
 - Nothing depends on the order of the file, the time of day, the number of threads or on how a hash table is laid out.

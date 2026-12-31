@@ -196,7 +196,7 @@ fn a_script_runs_a_graph_a_graph_runs_a_script_and_cancel_ends_the_wait_of_a_gra
     }"#;
     let script = "fn f(me, who) { run(\"drawn\"); set(\"seen\", get(\"steps\", 0)); }
     fn written(me, who) { set(\"steps\", get(\"steps\", 0) + 10); }
-    fn lights_out(me, who) { cancel(\"drawn\"); }";
+    fn lights_out(me, who) { cancel_all(\"drawn\"); }";
     let play = |cancels: bool| {
         let mut game = started(functions, script);
         game.stay(away(), 30);
