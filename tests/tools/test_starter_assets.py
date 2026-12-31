@@ -17,7 +17,7 @@ from PIL import Image
 STARTER = ROOT / "templates" / "starter"
 ART = STARTER / "art"
 ASSETS = STARTER / "assets"
-UNTEXTURED = {"glass", "void"}
+UNTEXTURED = {"bottle_glass", "glass", "void"}
 
 
 def load(path):

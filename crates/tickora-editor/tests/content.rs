@@ -18,6 +18,7 @@ use tickora_project::{Author, Command, Edit, Hundredths, Kinds, Object, ObjectId
 use tickora_render::camera::DEFAULT_FOV;
 use tickora_render::{AdapterChoice, GraphicsDevice, Image, PerspectiveCamera, Rotator};
 
+const MADE_OF_GLASS: usize = 3;
 const SIZE: (u32, u32) = (1920, 1080);
 const SECOND: &str = "levels/attic.level.json";
 
@@ -401,14 +402,17 @@ fn small_pictures_are_drawn_once_and_kept_between_openings() {
     assert!(drawn >= 10 && read == 0, "{drawn} {read}");
     let files = kept(desk.folder.path());
     assert_eq!(files.len() as u64, drawn);
+    let mut before_stripes = 0;
     for file in &files {
         let bytes = std::fs::read(desk.folder.file(KEPT_IN).join(file)).unwrap();
         let image = Image::from_png(&bytes).unwrap();
         let behind = image.pixel(0, 0);
         let pixels = image.pixels.chunks(4);
         let covered = pixels.filter(|pixel| **pixel != behind).count();
-        assert!((60..16000).contains(&covered), "{file}: {covered}");
+        assert!(covered >= 60, "{file}: {covered}");
+        before_stripes += usize::from(covered >= 16_000);
     }
+    assert_eq!(before_stripes, MADE_OF_GLASS);
     let shown = desk.editor.picture().unwrap();
     desk.editor = open(desk.folder.path());
     desk.go_to("assets/meshes");
