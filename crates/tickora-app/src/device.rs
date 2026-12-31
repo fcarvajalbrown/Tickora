@@ -13,8 +13,8 @@ mod output {
 
     use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
     use cpal::{ErrorKind, FromSample, SampleFormat, SizedSample};
-    use tickora_audio::{Levels, Source};
     use tickora_audio::format::FULL_SCALE;
+    use tickora_audio::{Levels, Source};
 
     use crate::feed::{Feed, Playing, feed};
     use crate::recovery::{Change, Lifeline, Link};
