@@ -217,7 +217,7 @@ The place of a door is the middle of its doorway, on the floor. Its front is the
 | Solid | Each leaf is a box as wide and high as the opening asks and 6 cm thick, whatever the model looks like |
 | Sounds | `open_sound` and its noise when it starts to open, `shut_sound` and its noise when it is fully shut |
 | Seen and heard | The leaf swings, slow at both ends. A locked try plays its sound at most twice a second |
-| Prompt | "open the door", "shut the door", "unlock the door" when the player has the key, "locked" when not. None with `events` |
+| Prompt | "open the door", "shut the door", "unlock the door" when the player has the key or carries the item of `opens_with`, "locked" when not. None with `events` |
 | Using it with the key | With the key in the pocket the first use unlocks and opens in one go. The player picks nothing from a list |
 | Creature | Opens it on its way, with the noise. When it strikes a door, each blow is a noise of 100 percent, once a second. A function on `opened` or `broken` gets the creature as `who`. A door that breaks is gone and never comes back |
 | Without a model | The stand-in fills `width` and `height`, so the way is still blocked |
