@@ -230,7 +230,7 @@ python -I tools/credits/build_credits.py --spec specs/mine/credits.json --out wo
 
 ## Load them in a game
 
-`tickora-assets` loads a whole folder; its README shows how. Your own files need none of the tools above: put GLB or glTF models in `assets/meshes`, PNG or JPEG pictures in `assets/textures`, and WAV, OGG, MP3 or FLAC sounds in `assets/audio`. [design/own-files.md](design/own-files.md) lists what is read and what is left out.
+`tickora-assets` loads a whole folder; its README shows how. Your own files need none of the tools above: put GLB, glTF or OBJ models in `assets/meshes`, PNG or JPEG pictures in `assets/textures`, and WAV, OGG, MP3 or FLAC sounds in `assets/audio`. [design/own-files.md](design/own-files.md) lists what is read and what is left out.
 
 Then look at the result in the engine. `docs/scenarios.md` covers golden screenshots and audio checks, and `docs/screenshots.md` the camera.
 

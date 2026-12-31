@@ -448,6 +448,31 @@ fn a_lamp_told_to_hang_and_its_new_model_are_seen_in_the_running_game() {
 }
 
 #[test]
+fn a_table_changed_by_another_program_reaches_the_running_game() {
+    const TABLE: &str = "tables/prices.csv";
+    const DEARER: &str = "name,cost\nlamp,12.5\n";
+    let mut desk = Desk::new("table");
+    std::fs::create_dir_all(desk.folder.join("tables")).unwrap();
+    desk.write(TABLE, "name,cost\nlamp,3\n");
+    desk.wait(3 * ABOUT_A_SECOND);
+    desk.play();
+    let folder = desk.editor.app().play().unwrap().folder().join(CHANGED);
+    let in_the_game = || std::fs::read_to_string(folder.join(TABLE)).ok();
+    assert_eq!(in_the_game(), None);
+
+    desk.write(TABLE, DEARER);
+    desk.wait(3 * ABOUT_A_SECOND);
+    assert_eq!(in_the_game().as_deref(), Some(DEARER));
+
+    let before = desk.ticks();
+    desk.write(TABLE, "name,cost\n\"lamp,4\n");
+    desk.wait(3 * ABOUT_A_SECOND);
+    assert_eq!(in_the_game().as_deref(), Some(DEARER));
+    assert!(desk.shows("The game goes on as it was. tables/prices.csv") > 0);
+    assert!(desk.ticks() > before);
+}
+
+#[test]
 fn a_running_game_keeps_its_script_when_an_item_gets_another_name() {
     const RAG: &str = "items/rag.item.json";
     const CLOTH: &str = "items/cloth.item.json";

@@ -326,7 +326,7 @@ fn advice(report: &Value) -> Vec<&'static str> {
         (
             any("assets") && !stopped && !packaged,
             "The assets line names each file that cannot be used and why. Save it again in a kind \
-             the engine reads (GLB or glTF, PNG or JPEG, WAV, OGG, MP3 or FLAC), or remove it. \
+             the engine reads (GLB, glTF or OBJ, PNG or JPEG, WAV, OGG, MP3 or FLAC), or remove it. \
              Until then a chequered cube, a chequered picture or silence takes its place.",
         ),
         (

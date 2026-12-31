@@ -27,7 +27,7 @@ pub const ITEM_MEMBERS: [(&str, &str); 11] = [
     ("text", "what the pack says about it, up to 400 letters"),
     (
         "model",
-        "a GLB or glTF file in the assets folder, such as \"meshes/fuse.glb\", needed",
+        "a GLB, glTF or OBJ file in the assets folder, such as \"meshes/fuse.glb\", needed",
     ),
     (
         "at_most",

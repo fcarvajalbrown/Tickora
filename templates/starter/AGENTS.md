@@ -82,7 +82,7 @@ Entity 0 is the player. The objects of the level that act come after it in the o
 
 To add a thing the player can use, place an object that acts: an `item`, a `key`, a `trigger` or another kind, with a function for what happens. `README.md` lists them.
 
-To add a sound, put a WAV, OGG, MP3 or FLAC in `assets/audio/` and add a row in `src/sounds.rs`. To add a model, put a GLB or glTF in `assets/meshes/` and place it in a level. No list needs editing. The doctor names files that cannot be used. Files `name_1`, `name_2` are takes of one sound.
+To add a sound, put a WAV, OGG, MP3 or FLAC in `assets/audio/` and add a row in `src/sounds.rs`. To add a model, put a GLB, glTF or OBJ in `assets/meshes/` and place it in a level. A `.blend` there becomes a GLB when the editor is open and Blender is installed. For numbers in rows, such as prices, write `tables/prices.csv` with `tickora_write_table` and read a cell with `cell("prices", "lamp", "cost")`. No list needs editing. The doctor names files that cannot be used. Files `name_1`, `name_2` are takes of one sound.
 
 ## What the person played
 
