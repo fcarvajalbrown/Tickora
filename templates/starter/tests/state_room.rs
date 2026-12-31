@@ -5,6 +5,7 @@ use starter_game::cellar::Cellar;
 use starter_game::command::Command;
 use starter_game::level::home;
 use starter_game::look;
+use starter_game::parts::Outcome;
 use tickora_app::Place;
 use tickora_core::input::InputLog;
 use tickora_core::sim::Runner;
@@ -15,8 +16,9 @@ use tickora_render::{AdapterChoice, Display, Renderer, ViewMode};
 const GRAPH: &str = include_str!("../levels/state_room.graph.json");
 const LEVEL: &str = "state_room";
 const SEED: u64 = 1;
-const TICKS: u64 = 240;
-const LAMP_AGAIN: u64 = 150;
+const TICKS: u64 = 900;
+const WALKS_AT: u64 = 100;
+const AFTER_THE_FIRST_STEP: [u64; 3] = [0, 9, 40];
 
 fn log() -> InputLog<Command> {
     let mut log = InputLog::new();
@@ -24,9 +26,7 @@ fn log() -> InputLog<Command> {
         yaw: 13_100,
         pitch: 0,
     };
-    for (tick, command) in [(4, Command::Lamp), (4, look), (LAMP_AGAIN, Command::Lamp)] {
-        log.push(tick, command);
-    }
+    log.push(4, look);
     log
 }
 
@@ -101,6 +101,9 @@ fn the_walker_goes_from_walk_to_run_by_its_graph_when_it_hunts() {
     let mut seen = vec![plays(runner.sim())];
     for tick in 0..TICKS {
         runner.step(&log);
+        if runner.sim().outcome() != Outcome::Playing {
+            break;
+        }
         let now = plays(runner.sim());
         if now == "run" {
             assert!(is_hunting(runner.sim()), "tick {tick}");
@@ -109,7 +112,9 @@ fn the_walker_goes_from_walk_to_run_by_its_graph_when_it_hunts() {
             seen.push(now);
         }
     }
-    assert_eq!(seen, ["still", "walk", "run"]);
+    assert_eq!(seen[..2], ["still", "walk"]);
+    let runs = seen.windows(2).any(|two| two == ["walk", "run"]);
+    assert!(runs, "{seen:?}");
     let mistakes: Vec<&str> = runner.sim().things().mistakes().collect();
     assert_eq!(mistakes, Vec::<&str>::new());
 }
@@ -145,17 +150,25 @@ fn pictures_of_the_walk_and_the_run_are_kept() {
     let mut runner = room(None);
     let log = log();
     let mut pictures = Vec::new();
+    let mut began = None;
     for tick in 1..=TICKS {
         runner.step(&log);
-        if [100, 140, 170, 185].contains(&tick) {
-            let scene = look::scene(runner.sim(), tick, look::eye(runner.sim()));
-            let display = Display::default();
-            let drawn = renderer.render3(&scene, &scene.camera, ViewMode::Lit, &display, 960, 540);
-            let image = drawn.unwrap().0;
-            let file = folder.join(format!("state-room-{tick}.png"));
-            std::fs::write(file, image.to_png().unwrap()).unwrap();
-            pictures.push(image);
+        if began.is_none() && plays(runner.sim()) == "run" {
+            began = Some(tick);
         }
+        let since = began.map(|began| tick - began);
+        let is_kept = since.is_some_and(|since| AFTER_THE_FIRST_STEP.contains(&since));
+        if tick != WALKS_AT && !is_kept {
+            continue;
+        }
+        let scene = look::scene(runner.sim(), tick, look::eye(runner.sim()));
+        let display = Display::default();
+        let drawn = renderer.render3(&scene, &scene.camera, ViewMode::Lit, &display, 960, 540);
+        let image = drawn.unwrap().0;
+        let file = folder.join(format!("state-room-{tick}.png"));
+        std::fs::write(file, image.to_png().unwrap()).unwrap();
+        pictures.push(image);
     }
+    assert_eq!(pictures.len(), 1 + AFTER_THE_FIRST_STEP.len());
     assert!(pictures.windows(2).all(|two| two[0] != two[1]));
 }

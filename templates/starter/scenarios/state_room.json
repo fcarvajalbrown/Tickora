@@ -1,16 +1,15 @@
 {
-  "name": "put the lamp out, light it again before the creature: it walks its round, then it hunts, and its state machine goes from walk to run",
+  "name": "stand still under the lamp: the creature walks its round, turns, sees the player and runs at him by its state machine",
   "host": "starter-game",
   "seed": 1,
   "start": "state_room",
   "inputs": [
-    {"at": 4, "inputs": [{"type": "lamp"}, {"type": "look", "yaw": 13100, "pitch": 0}]},
-    {"at": 150, "inputs": [{"type": "lamp"}]}
+    {"at": 4, "inputs": [{"type": "look", "yaw": 13100, "pitch": 0}]}
   ],
-  "run_to": 200,
+  "run_to": 900,
   "expect": [
-    {"at": 140, "entity": {"index": 2, "generation": 0}, "field": "placed_creature.mode", "value": {"eq": "patrol"}},
-    {"at": 200, "entity": {"index": 2, "generation": 0}, "field": "placed_creature.mode", "value": {"eq": "hunt"}},
-    {"at": 200, "entity": {"index": 0, "generation": 0}, "field": "player.outcome", "value": {"eq": "playing"}}
+    {"at": 100, "entity": {"index": 2, "generation": 0}, "field": "placed_creature.mode", "value": {"eq": "patrol"}},
+    {"at": 900, "entity": {"index": 2, "generation": 0}, "field": "placed_creature.mode", "value": {"eq": "hunt"}},
+    {"at": 900, "entity": {"index": 0, "generation": 0}, "field": "player.outcome", "value": {"eq": "caught"}}
   ]
 }

@@ -9,7 +9,7 @@ Item 35 of [what-1.0-still-needs.md](../research/what-1.0-still-needs.md). A cre
 3. Drag from *yes* or *no* to the next state, with a **Blend Into the Next State** box between when the change should take time.
 4. Write the name of the function in the object's *State Machine*.
 
-`levels/state_room.level.json` of the starter shows it: put the lamp out with F, wait until the creature walks, light it again.
+`--start state_room` in the starter shows it: stand still, and the creature walks its round, turns, sees you under the lamp and runs.
 
 ## How it runs
 

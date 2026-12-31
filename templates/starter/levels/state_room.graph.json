@@ -30,6 +30,9 @@
         "blend-run": {
           "blend": 0.3
         },
+        "blend-slow": {
+          "blend": 0.5
+        },
         "blend-still": {
           "blend": 0.7
         },
@@ -58,10 +61,11 @@
       "wires": {
         "ask-fast.yes": "blend-run",
         "ask-goes.yes": "blend-walk",
-        "ask-slow.yes": "blend-walk",
+        "ask-slow.yes": "blend-slow",
         "ask-stands.no": "ask-fast",
         "ask-stands.yes": "blend-still",
         "blend-run": "play-run",
+        "blend-slow": "play-walk",
         "blend-still": "play-still",
         "blend-walk": "play-walk",
         "play-run": "ask-slow",
@@ -73,16 +77,17 @@
   },
   "places": {
     "legs": {
-      "ask-fast": [1360, 0],
-      "ask-goes": [400, 0],
-      "ask-slow": [1840, -240],
-      "ask-stands": [1120, 0],
-      "blend-run": [1600, 0],
-      "blend-still": [1360, 240],
-      "blend-walk": [640, 0],
-      "play-run": [1600, -240],
-      "play-still": [160, 0],
-      "play-walk": [880, 0],
+      "ask-fast": [1240, 0],
+      "ask-goes": [360, 0],
+      "ask-slow": [1460, -180],
+      "ask-stands": [1020, 0],
+      "blend-run": [1460, 0],
+      "blend-slow": [580, -100],
+      "blend-still": [1240, 180],
+      "blend-walk": [580, 0],
+      "play-run": [1240, -180],
+      "play-still": [140, 0],
+      "play-walk": [800, 0],
       "start": [0, 0]
     }
   }

@@ -3,8 +3,9 @@ mod talk;
 use std::path::PathBuf;
 use std::time::Duration;
 
+use serde_json::json;
 use starter_game::game::Window;
-use talk::a_copy_of_the_game;
+use talk::{Agent, a_copy_of_the_game};
 use tickora_core::path::AssetPath;
 use tickora_editor::game::LinkedGame;
 use tickora_editor::layout::LayoutFile;
@@ -80,4 +81,24 @@ fn the_state_that_plays_is_lit_in_the_panel_while_the_game_plays() {
     until_lit(&mut editor, "play-run");
     assert!(editor.app().graph().is_lit(LEGS, "ask-fast"));
     keep(&mut editor, "begins-to-run");
+}
+
+#[test]
+fn an_agent_reads_a_state_machine_changes_it_and_is_told_what_is_wrong() {
+    let game = a_copy_of_the_game("states-agent");
+    let mut agent = Agent::start(&game.0);
+    let (level, file) = (LEVEL, "levels/state_room.graph.json");
+    let asked = json!({ "level": level, "file": file });
+    let read = agent.call("tickora_read_script", asked.clone());
+    let text = read["text"].as_str().unwrap().to_string();
+    assert!(text.contains("\"play\": \"run\""), "{read}");
+    let slower = text.replace("\"to\": 320", "\"to\": 350");
+    let written = json!({ "level": level, "file": file, "text": slower });
+    let answer = agent.call("tickora_write_script", written);
+    assert_eq!(answer["mistakes"], json!([]), "{answer}");
+    let wrong = slower.replace("\"blend\": 0.3", "\"say\": \"Hello.\"");
+    let written = json!({ "level": level, "file": file, "text": wrong });
+    let answer = agent.call("tickora_write_script", written);
+    let told = answer["mistakes"].to_string();
+    assert!(told.contains("has no place in a state machine"), "{answer}");
 }
