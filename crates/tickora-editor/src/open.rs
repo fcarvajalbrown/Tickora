@@ -13,16 +13,19 @@ use tickora_link::{Question, Shared};
 use tickora_project::folder::{ASSET_FOLDER, PROJECT_FILE};
 use tickora_project::{
     Author, Backup, Backups, By, Command, Copied, Edit, Json, Keep, Kinds, Level, LevelError,
-    MATERIAL_ENDING, MODELS, ObjectId, Outside, Plan, Project, ProjectFile, ProjectFolder, Refusal,
-    SCRIPT_ENDING, Step, Why, deletion, deletion_of_objects, is_graph, is_text_file, level_of,
-    level_of_light,
+    MATERIAL_ENDING, MODELS, Named, ObjectId, Outside, Plan, Project, ProjectFile, ProjectFolder,
+    Refusal, SCRIPT_ENDING, Step, Why, deletion, deletion_of_objects, is_graph, is_text_file,
+    level_of, level_of_light,
 };
 use tickora_script::check;
+use tickora_script::renaming::renaming;
 use tickora_script::wiring::keeping_names;
 
 use crate::carried::told;
 use crate::light::{self, Finished, Light, LightWork};
+use crate::returning::{coming, set_anew, starts_there};
 
+const BRINGS_BACK: &str = "Bring back a backup";
 static NOTHING_HIDDEN: BTreeSet<ObjectId> = BTreeSet::new();
 
 fn is_a_model(file: &AssetPath) -> bool {
@@ -617,12 +620,8 @@ impl OpenProject {
 
     fn settings_after(&self, set: &Json) -> Result<ProjectFile, String> {
         let about = self.folder.about().with(set)?;
-        match &about.first_level {
-            Some(file) if self.project.level(file).is_none() => {
-                Err(format!("there is no level {file} for the game to start in"))
-            }
-            _ => Ok(about),
-        }
+        starts_there(&about, &self.project)?;
+        Ok(about)
     }
 
     pub(crate) fn what_would_change(&self, about: &Question) -> Result<Vec<String>, String> {
@@ -638,16 +637,7 @@ impl OpenProject {
                 Ok(files.into_iter().chain(start).collect())
             }
             Question::Settings(set) => {
-                let (before, after) = (self.folder.about(), self.settings_after(set)?);
-                let told = |value: Option<Json>| {
-                    value.map_or_else(|| "the usual".to_string(), |value| value.compact())
-                };
-                let pairs = before.settings().into_iter().zip(after.settings());
-                let changes = pairs.filter(|(before, after)| before != after);
-                let lines = changes.map(|((name, before), (_, after))| {
-                    format!("{name}: from {} to {}", told(before), told(after))
-                });
-                let lines: Vec<String> = lines.collect();
+                let lines = set_anew(self.folder.about(), &self.settings_after(set)?);
                 if lines.is_empty() {
                     return Err("the project is set like this already".to_string());
                 }
@@ -674,10 +664,14 @@ impl OpenProject {
                     None => Err(format!("there is no level {file}")),
                 }
             }
+            Question::BringBack(name) => Ok(coming(self, name)?.lines(self)),
         }
     }
 
     pub(crate) fn do_as_agreed(&mut self, about: &Question) -> Result<String, String> {
+        if let Question::BringBack(name) = about {
+            return self.bring_back_as_agreed(name);
+        }
         let lines = self.what_would_change(about)?;
         self.keep_what_is_agreed_to_go(about)?;
         match about {
@@ -709,7 +703,9 @@ impl OpenProject {
                     .map_err(|refusal| refusal.to_string())?;
                 Ok(name)
             }
-            Question::PlayInWindow(_) => Err("a project does not play itself".to_string()),
+            Question::PlayInWindow(_) | Question::BringBack(_) => {
+                Err("a project does not do this itself".to_string())
+            }
         }
     }
 
@@ -811,7 +807,9 @@ impl OpenProject {
                 commands.map(|command| command.file).collect()
             }
             Question::DeleteObjects { level, .. } => vec![level.clone()],
-            Question::Settings(_) | Question::PlayInWindow(_) => return Ok(()),
+            Question::Settings(_) | Question::PlayInWindow(_) | Question::BringBack(_) => {
+                return Ok(());
+            }
         };
         let now = self.project.clone();
         self.keep_what_goes(Why::Taken, &now, &files)?;
@@ -948,6 +946,19 @@ impl OpenProject {
 
     pub fn bring_back(&mut self, backup: &Backup, keep: Keep) -> Result<bool, String> {
         let plan = self.plan_to_bring_back(backup, keep)?;
+        self.put_back(plan, Author::Person)
+    }
+
+    fn bring_back_as_agreed(&mut self, name: &str) -> Result<String, String> {
+        let plan = coming(self, name)?.plan;
+        let now = self.project.clone();
+        self.keep_what_goes(Why::Taken, &now, &[])?;
+        self.put_back(plan, Author::Agent)?;
+        self.person_is_kept();
+        Ok(BRINGS_BACK.to_string())
+    }
+
+    fn put_back(&mut self, plan: Plan, by: Author) -> Result<bool, String> {
         if plan.makes_a_step() {
             self.keep_what_was_taken_back()?;
         }
@@ -959,8 +970,10 @@ impl OpenProject {
         self.stop_preview();
         let back = self
             .folder
-            .bring_back(&mut self.project, plan, "Bring back a backup");
-        self.person_did_something();
+            .bring_back_by(&mut self.project, plan, (by, BRINGS_BACK));
+        if by == Author::Person {
+            self.person_did_something();
+        }
         if self.level().is_none() {
             self.show_what_changed(vec![self.file.clone()]);
         }
@@ -1022,5 +1035,19 @@ impl Shared for OpenProject {
 
     fn save(&mut self) -> Result<Vec<AssetPath>, String> {
         self.save_by(By::Agent)
+    }
+
+    fn rename(&mut self, what: Named, from: &str, to: &str) -> Result<Vec<String>, String> {
+        let found = renaming(&self.project, what, from, to)?;
+        let files = found.commands.iter().map(|command| command.file.clone());
+        let files: Vec<AssetPath> = files.collect();
+        let now = self.project.clone();
+        self.keep_what_goes(Why::Taken, &now, &files)?;
+        self.keep_what_was_taken_back()?;
+        OpenProject::run(self, Author::Agent, &found.step, found.commands)
+            .map_err(|refusal| refusal.to_string())?;
+        self.person_is_kept();
+        self.folder.let_go([found.old]);
+        Ok(found.by_hand)
     }
 }

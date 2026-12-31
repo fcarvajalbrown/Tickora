@@ -1,6 +1,6 @@
 # The MCP server
 
-Tickora's MCP server is a program that talks JSON-RPC over stdin and stdout. A client starts it, calls its tools and stops it by closing stdin. There are two binaries with the same commands: `tickora-mine-mcp` serves the coal mine and the two built-in hosts, `tickora-mcp` only the built-in ones. Both have the same 42 tools: 14 play, look at, listen to and save a running game, and 28 work on a project: its files, its settings, Play in the editor and its package. The scenario commands are in `docs/scenarios.md` and the screenshot arguments in `docs/screenshots.md`.
+Tickora's MCP server is a program that talks JSON-RPC over stdin and stdout. A client starts it, calls its tools and stops it by closing stdin. There are two binaries with the same commands: `tickora-mine-mcp` serves the coal mine and the two built-in hosts, `tickora-mcp` only the built-in ones. Both have the same 45 tools: 14 play, look at, listen to and save a running game, and 31 work on a project: its files, its settings, Play in the editor and its package. The scenario commands are in `docs/scenarios.md` and the screenshot arguments in `docs/screenshots.md`.
 
 ## Build once, then register the binary
 
@@ -104,7 +104,7 @@ When `tickora.json` names no `first_level`, the game starts in the first level b
 | Down to the floor | `"drop_to_floor": true`, the lowest first, so a pile stays a pile |
 
 - **All or nothing.** An id that is not there, a setting one object does not have, a turn its kind does not allow or no floor below it: the object is named and nothing changes. A name and `on` belong to one object and are refused for several.
-- **Nothing snaps.** The numbers are taken as they are. In the editor the last chosen object goes to the grid and the others keep their distance to it.
+- **Nothing snaps unless asked.** The numbers are taken as they are. `"snap_to_grid": 10` puts each object on the nearest step of a grid of 10 cm, after the other changes and before `drop_to_floor`, as *Snap to Grid* does. It says nothing about the grid of the person's handles, which stays as it is.
 - **Nothing belongs to another object.** Objects have no parents, so nothing moves along that was not named: a door and its frame are two ids. A door keeps its key when either moves. After a delete, whatever pointed to a deleted object still names it, as in the editor, and `mistakes` says where.
 - **Nothing in the editor locks an object,** and one the person has hidden is changed all the same.
 - **Deleting many asks the person,** see below. **Undo brings them back only for a while:** the agent's list of steps goes when the server ends or an editor opens the project, and the editor's list goes when it closes. After that a saved deletion comes back from a backup, *File > Backups...* in the editor.
@@ -148,8 +148,11 @@ A function that is more than a list of steps is told without `do`, and `tickora_
 | --- | --- | --- |
 | `tickora_read_item`, `tickora_set_item` | The items of the project and every value one can hold; a new one, or changed values, each one step | The same |
 | `tickora_read_meter`, `tickora_set_meter` | The same for meters, such as fear or air | The same |
+| `tickora_rename` | Another name for an item, a meter or an object such as an arrival, followed wherever it is used, see [Another name](#another-name) | The same |
+| `tickora_read_backups` | The backups of the project, what is in one, and one file as it was | The same |
+| `tickora_bring_back` | Brings back a whole backup. The person is asked first, see [Bringing a backup back](#bringing-a-backup-back) | Refused |
 | `tickora_new_project` | A whole new game from the engine's starter, through the same code as *New Project* in the editor, and opened in the server. It is on the disk at once. An editor that is open keeps its own project | The same |
-| `tickora_delete_file` | Deletes a level with its script and graph, or one script, graph, material, item or meter. The person is asked first | Refused |
+| `tickora_delete_file` | Deletes a level with its script, graph and baked light, or one script, graph, material, item or meter. The person is asked first | Refused |
 | `tickora_set_project` | Changes settings in `tickora.json`: name, first level, saving, reading, language, font. The person is asked first. `tickora_open_project` tells how they are set | Refused |
 | `tickora_play` | `{"do": "start"}` presses Play in the editor on the level it shows, `stop` ends it, `look` tells whether it runs, its ticks and where the recording is. A material, picture, model or sound the agent writes to `assets/` with its own file tools while the game runs is seen or heard within about a second; what is solid waits for the next Play. With `"in": "window"` it plays in a window of its own, see below | Refused; the game's own server plays it with `tickora_step` |
 | `tickora_package` | Runs `tools/package/package.py` on the open project ([packaging.md](packaging.md)). It takes minutes: `state` is `building` until it is `done`, and a second call looks again | The same |
@@ -158,7 +161,7 @@ A refusal says what the agent can do in its place.
 
 **Work of the person that is not saved yet** is kept as a backup before an agent deletes it or writes over it, asked or not, so it is there when Undo no longer is. Before a deletion the person agreed to, what goes is always kept. When that backup cannot be written, the step is refused and nothing changes. An agent's save is refused in the same way when the files it writes over cannot be kept first; the person's own save goes on, with a warning.
 
-**How the person is asked.** The editor shows a window that names every file or setting, with *Delete* and *Keep*, or *Change* and *Leave as It Is*. Esc is a no; Enter and a click beside the window are nothing. The tool waits up to `wait_seconds` (20 unless told otherwise, 50 at most) and answers `yes`, `no` or `waiting`. After `waiting`, call it again with the same arguments and the number in `question`. After a no the same is refused for two minutes without a window; for Play in its own window that holds for every level. A question comes half a second after the one before, whatever either is about, and also after a question of the editor itself, so a double click answers only one. When the file is the level the game starts in, the window says so and what follows: with `first_level` in `tickora.json` naming it, the game does not start until another is named there; without it, the game starts in the next level by name. With no editor open the refusal says the same. What cannot be done, such as deleting the only level, is refused without asking.
+**How the person is asked.** The editor shows a window that names every file or setting, with *Delete* and *Keep*, or *Change* and *Leave as It Is*, or *Bring Back* and *Not Now*. Esc is a no; Enter and a click beside the window are nothing. The tool waits up to `wait_seconds` (20 unless told otherwise, 50 at most) and answers `yes`, `no` or `waiting`. After `waiting`, call it again with the same arguments and the number in `question`. After a no the same is refused for two minutes without a window; for Play in its own window that holds for every level. A question comes half a second after the one before, whatever either is about, and also after a question of the editor itself, so a double click answers only one. When the file is the level the game starts in, the window says so and what follows: with `first_level` in `tickora.json` naming it, the game does not start until another is named there; without it, the game starts in the next level by name. With no editor open the refusal says the same. What cannot be done, such as deleting the only level, is refused without asking.
 
 After a yes, a deleted file is one step of the agent that anyone can undo, and it leaves the disk when the project is saved. A setting is written at once and is no step: undo does not take it back.
 
@@ -168,19 +171,107 @@ After a yes, a deleted file is one step of the agent that anyone can undo, and i
 
 `python tools/mcp_run/new_game.py <built tickora-mcp>` walks the whole path: a new game, an item, a meter, a placed thing, saved, packed, unpacked, and played by the server in the package.
 
-## What only a person can do
+## What a person does, and what an agent does
 
-The menus and panels of the editor beside the tools, item by item. What is not in this table, an agent can do too.
+Every action of the editor, by where it is, beside the tool that does the same. The last table is what stays with the person on purpose, with the reason.
 
-| In the editor | For an agent |
+### Files
+
+| In the editor | Tool |
 | --- | --- |
-| *Open Project*, *Open Recent*, *Open Level*, selecting, *Hide*, *Go To*, layout, Preferences | Not wanted: the person's own view and choices. Every tool takes the level it works in |
-| *Backups...*: see older copies and bring one back | Missing. It writes over the work of both, so it needs a question that shows what would change |
-| *Rename* of an item or a meter, followed in other items, levels and scripts | Missing as one tool. `tickora_set_item` under the new name, then each place that names the old one, then `tickora_delete_file` |
-| *Snap to Grid* for several objects | One call for each object. *Reset Turn and Size* is `"turn": [0, 0, 0]` with `"set": {"scale": null}` |
-| *Lit Wireframe*, *Triangles*, *Light Only*, *Culling*, *Graphics Cost*, *Collision*, *Triggers*, *Creature Senses* | `tickora_level_picture` has lit, unlit and wireframe. The others are drawn by code inside the editor |
-| Lists of the models, pictures and sounds a setting can hold, with a look or a listen | `tickora_describe_kind` tells the endings; the agent lists the folder `assets/` with its own file tools |
-| Keys and mouse in a Play of the editor | The game's own server plays with `tickora_step` |
+| *New Project...* | `tickora_new_project`; the editor that is open keeps its own |
+| *Open Project...*, *Open Recent* | `tickora_open_project`, for the agent's server only |
+| *New Level...*, *Save Level As...* | `tickora_new_level`, with `copy_of` for the second |
+| *Save* | `tickora_save_project` |
+| *Backups...*: the list and what is in one | `tickora_read_backups` |
+| *Backups...*: *Bring Back* | `tickora_bring_back`. The person is asked |
+| Deleting a file | `tickora_delete_file`. The person is asked |
+| Settings of the project | `tickora_set_project`. The person is asked |
+
+### Objects
+
+| In the editor | Tool |
+| --- | --- |
+| *Add*, dragging a file into the 3D view | `tickora_place_object` |
+| *Undo*, *Redo* | `tickora_undo`, `tickora_redo`, for the agent's own steps |
+| *Copy*, *Cut*, *Paste*, *Paste Here*, *Duplicate*, *Alt* and a handle | `tickora_copy_objects`, also into another level; `tickora_delete_object` after it for *Cut* |
+| *Delete* | `tickora_delete_object`. Above the number in *Preferences* the person is asked |
+| *Rename* | `tickora_rename`, or `name` of `tickora_set_object` |
+| Handles that move, turn and size; every field of *Details*; folders of the *Outliner* | `tickora_set_object` |
+| *Drop to Floor* | `drop_to_floor` of `tickora_set_object` |
+| *Bake Light* | None. An agent runs the program `bake_light` ([bake-light.md](design/bake-light.md)), and the editor reads the file it writes |
+| *Snap to Grid* | `snap_to_grid` of `tickora_set_object`, with the size of the grid |
+| *Reset Turn and Size* | `"turn": [0, 0, 0]` with `"set": {"scale": null}` |
+| *Select All of This Kind*, *with This Mesh*, search in the *Outliner* | `tickora_list_objects` with `kind` or `folder`; every tool then takes the ids |
+| Settings of the world and the name of a level | `tickora_set_level` |
+
+### Events, scripts, materials, items and meters
+
+| In the editor | Tool |
+| --- | --- |
+| *When Something Happens*, *Changed By* | `tickora_set_event`, `tickora_read_script` |
+| *Script* | `tickora_read_script`, `tickora_write_script`, graphs too |
+| Warnings at the bottom | `tickora_check` |
+| *Material*: change, *New*, *Copy*, *Make Its Material*, *Take Off* | `tickora_set_material`, and the setting `material` of an object |
+| *Item*, *Meter*: change, *New*, rows of a list | `tickora_set_item`, `tickora_set_meter` |
+| *Item*, *Meter*: *Rename* | `tickora_rename` |
+| *Item*, *Meter*: *Delete* | `tickora_delete_file`. The person is asked |
+| Lists of the models, pictures and sounds a setting can hold | `tickora_describe_kind` tells the endings; the agent lists the folder `assets/` with its own file tools |
+
+### Looking and playing
+
+| In the editor | Tool |
+| --- | --- |
+| Flying through the 3D view | `location`, `rotation` and `fov` of `tickora_level_picture` |
+| *Go To* | `look_at` of `tickora_level_picture` |
+| *Hide*, *Show All* | `hide` of `tickora_level_picture`, for one picture |
+| *Lit* to *Graphics Cost*, eight views | `view_mode` of `tickora_level_picture` |
+| *Collision*, *Triggers*, *Creature Senses* | `outlines` of `tickora_level_picture` |
+| *Icons* | `marks` in the answer: the pixel of each object without a model |
+| *Play*, *Stop* | `tickora_play` |
+| *Play in Window* | `tickora_play` with `"in": "window"`. The person is asked |
+
+### On purpose only a person
+
+| In the editor | Why |
+| --- | --- |
+| Answering a question of the editor, about an agent or about files another program changed | An agent that answers its own question asks nobody |
+| *Preferences*: what an agent may delete, and the rest | They protect the person from the agent |
+| Undoing a step the person made | It is the person's work |
+| *Open Project...*, *Open Level*, *Exit* in the person's editor | It takes away what the person is looking at. Every tool names the level it works in |
+| What is selected, hidden and shown in the 3D view, the tool in the hand, the size and switch of the grid, *Grid*, *Mouse*, panels and layout | The person's own view. An agent chooses its own in each call |
+| *Terminal* | It is the person's own; an agent has one of its own |
+| Keys and mouse in a Play of the editor | The person plays there. The game's own server plays with `tickora_step` |
+| Listening to a sound, *Keys and Mouse*, *About* | Nothing is changed by them |
+
+### Views in a picture
+
+`view_mode` takes `lit`, `unlit`, `wireframe`, `lit_wireframe`, `triangles`, `light_only`, `culling` and `cost`. `legend` in the answer says what the colours mean. With `cost`, `milliseconds` has the time of each part of the lit picture on this graphics card, or null when the card does not tell. With `culling`, `culled_from` takes a camera string: what is skipped from there is red in a picture from anywhere else. The same code draws these views in the editor.
+
+`look_at` stands where all the named objects are in the picture, turned by `rotation`. A wall between can hide them; `hide` leaves it out.
+
+### Another name
+
+`{"what": "item", "name": "rag", "to": "cloth"}` moves the file and follows the name in other items, in levels and in scripts, as one step. `what` is `item`, `meter` or `object`; an arrival is an object, and the exits that lead to it follow. `by_hand` names what was left as it is and may still have the old name: a script or graph with the name in backticks, in two pieces such as `"ra" + "g"`, or in a text; an item file that cannot be read; a level with letters, which is no longer played, whose item or exit names it. When another object has the new name already, it is named there too, with the scripts that may mean either. Nobody looks at the Rust code of the game, at recorded games, at saved games and at names a script makes from variables: they may still have the old name, a recorded game may end with another hash, and `not_looked_at` says so in every answer. The person is not asked, because nothing is lost: what the file held is in the new one, and the old one is kept as a backup. After a no to deleting an item, it cannot be renamed for two minutes. After an undo in the editor, call the tool again: `tickora_redo` does not take a file away there. A rename made with no editor open and not saved leaves the old file in place when an editor opens, and `news` says so.
+
+### Bringing a backup back
+
+`tickora_read_backups` lists the backups with their age and who wrote them. With `backup` it compares each file in it with the project as it is now, and with `file` too it reads that file, so an agent can take over one object by hand.
+
+`tickora_bring_back` asks the person. The window says first how many objects go away, then when the backup was made and which files change: levels with the number of objects now and then, those that lose most first, then scripts, items and meters, and assets last. It names eight files and says how many more there are, and how many objects those lose. The settings that change in `tickora.json` are named too; a backup whose first level would not be there is refused. A no holds for every backup for two minutes.
+
+What a backup takes away is a deletion too. After a no to deleting objects or a level, and while such a question waits, a backup that takes one of those objects away is refused. With *Deny* in *Preferences* it is refused when it takes away more objects than the number there.
+
+After a yes:
+
+- Everything as it is now is kept first, with what the person has not saved and what was undone. If that cannot be written, nothing changes.
+- The files come back as one step of the agent, which either can undo. They are written with the next save.
+- When one of the files that are written at once cannot be written, the answer says what was done before it.
+- `tickora.json`, own kinds and languages are written at once and are no step, as when the person does it. The window names them.
+- Baked light is in no backup. When a level comes back otherwise than it was baked, the editor says that its light is older than the level, and the person chooses *Bake Light*.
+- A file that is not in the backup stays. In a backup of work that was never saved, what changed since then stays as it is now. To take the backup's version there, the person uses *File > Backups...*, which asks about each.
+
+With no editor open it is refused, because nobody can be asked.
 
 ## Doctor
 

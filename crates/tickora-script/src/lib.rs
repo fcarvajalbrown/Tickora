@@ -5,6 +5,7 @@ mod graph_uses;
 mod language;
 mod mistake;
 pub mod number;
+pub mod renaming;
 pub mod rows;
 mod uses;
 pub mod wiring;

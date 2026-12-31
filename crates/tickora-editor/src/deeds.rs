@@ -2,7 +2,7 @@ use std::hash::{BuildHasher, Hasher, RandomState};
 
 use tickora_core::rng::Rng;
 pub use tickora_project::named;
-use tickora_project::{Edit, Field, Hundredths, Kinds, Level, Object, ObjectId};
+use tickora_project::{Edit, Field, Hundredths, Kinds, Level, Object, ObjectId, on_the_grid};
 
 use crate::open::OpenProject;
 use crate::selection::Selection;
@@ -84,20 +84,12 @@ impl Deed {
 }
 
 pub fn snap(objects: &[Object], step: f64) -> Result<Deed, String> {
-    let on_the_grid = |object: &Object| {
-        object.at.map(|part| {
-            let part = part.to_f64();
-            Hundredths::nearest((part / step).round() * step).unwrap_or(Hundredths::ZERO)
-        })
-    };
-    if objects
-        .iter()
-        .all(|object| on_the_grid(object) == object.at)
-    {
+    let snapped = |object: &Object| on_the_grid(object.at, step).unwrap_or(object.at);
+    if objects.iter().all(|object| snapped(object) == object.at) {
         return Err("It is on the grid already".to_string());
     }
     Ok(Deed::change(objects, "Snap", |object| {
-        vec![Field::At(on_the_grid(object))]
+        vec![Field::At(snapped(object))]
     }))
 }
 

@@ -51,6 +51,7 @@ pub mod picture;
 mod placing;
 pub mod play;
 pub mod remembered;
+mod returning;
 pub mod samples;
 pub mod selection;
 pub mod settings;

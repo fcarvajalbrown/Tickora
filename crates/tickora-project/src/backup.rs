@@ -74,7 +74,7 @@ pub struct Backups {
 impl By {
     const ALL: [By; 3] = [By::Person, By::Another, By::Agent];
 
-    fn word(self) -> &'static str {
+    pub fn word(self) -> &'static str {
         match self {
             By::Person => "person",
             By::Another => "another-program",
@@ -203,6 +203,11 @@ impl Backup {
         (self.by, self.why.is_of_what_goes())
     }
 
+    pub fn name(&self) -> &str {
+        let name = self.folder.file_name().and_then(|name| name.to_str());
+        name.unwrap_or_default()
+    }
+
     pub fn folder(&self) -> &Path {
         &self.folder
     }
@@ -327,15 +332,33 @@ fn last_of_the_person(backups: &[Backup]) -> BTreeSet<PathBuf> {
 }
 
 impl Backups {
-    pub fn open(root: &Path) -> Result<Backups, String> {
-        let mut backups = Backups {
+    fn at(root: &Path) -> Backups {
+        Backups {
             root: root.to_path_buf(),
             newest: BTreeMap::new(),
             writers: BTreeMap::new(),
             unsaved: None,
             unsaved_work: Vec::new(),
             taken: None,
-        };
+        }
+    }
+
+    pub fn listed(root: &Path) -> Result<Vec<Backup>, String> {
+        let mut all = Backups::at(root).all()?;
+        all.retain(|backup| backup.why != Why::Unsaved);
+        Ok(all)
+    }
+
+    pub fn named(&self, name: &str) -> Result<Backup, String> {
+        let listed = Backups::listed(&self.root)?.into_iter();
+        let mut found = listed.filter(|backup| backup.name() == name);
+        found
+            .next()
+            .ok_or_else(|| format!("there is no backup {name:?} any more"))
+    }
+
+    pub fn open(root: &Path) -> Result<Backups, String> {
+        let mut backups = Backups::at(root);
         backups.read_the_writers()?;
         for backup in backups.all()? {
             if !backup.why.is_of_saved_work() {

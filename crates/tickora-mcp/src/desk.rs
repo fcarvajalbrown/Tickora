@@ -15,9 +15,10 @@ use tickora_link::{
 };
 use tickora_project::{
     Author, Backups, By, Command, Edit, GRAPH_ENDING, Hundredths, ITEM_ENDING, Kinds, Level,
-    MATERIAL_ENDING, METER_ENDING, ObjectId, Project, ProjectFolder, SCRIPT_ENDING, Step, Why,
-    check_takes_no_file_away, level_of, project_kinds, read_light_text,
+    MATERIAL_ENDING, METER_ENDING, Named, ObjectId, Project, ProjectFolder, SCRIPT_ENDING, Step,
+    Why, check_takes_no_file_away, level_of, project_kinds, read_light_text,
 };
+use tickora_script::renaming::{Renaming, renaming};
 use tickora_script::wiring::keeping_names;
 
 use crate::packing::Packing;
@@ -620,7 +621,13 @@ impl OpenProject {
             } else {
                 self.project.redo()
             };
-            return step.map(again_of).ok_or_else(|| nothing(what));
+            let step = step.ok_or_else(|| nothing(what))?;
+            if back {
+                self.folder.was_undone(step);
+            } else {
+                self.folder.was_redone(step);
+            }
+            return Ok(again_of(step));
         };
         let taken = if back {
             linked.client.undo()
@@ -643,6 +650,47 @@ impl OpenProject {
 
     pub fn redo(&mut self) -> Result<Again, String> {
         self.again(false)
+    }
+
+    pub fn rename(
+        &mut self,
+        what: Named,
+        from: &str,
+        to: &str,
+    ) -> Result<(String, Vec<String>), String> {
+        let Some(linked) = &mut self.link else {
+            return self.rename_alone(what, from, to);
+        };
+        match linked.client.rename(what, from, to) {
+            Ok((taken, by_hand)) => {
+                self.sync();
+                Ok((taken.step, by_hand))
+            }
+            Err(failed) => Err(self.failed(failed)),
+        }
+    }
+
+    fn rename_alone(
+        &mut self,
+        what: Named,
+        from: &str,
+        to: &str,
+    ) -> Result<(String, Vec<String>), String> {
+        self.guard.held_back = self.noes.held_back();
+        self.guard.check_may_go(&what.file(from)?)?;
+        self.keep_what_the_editor_held()?;
+        let Renaming {
+            step,
+            old,
+            commands,
+            by_hand,
+            ..
+        } = renaming(&self.project, what, from, to)?;
+        self.project
+            .run(Author::Agent, &step, commands)
+            .map_err(|refusal| refusal.to_string())?;
+        self.folder.let_go([old]);
+        Ok((step, by_hand))
     }
 
     pub fn save(&mut self) -> Result<Saved, String> {

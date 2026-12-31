@@ -19,6 +19,7 @@ pub enum Question {
         level: AssetPath,
         ids: Vec<ObjectId>,
     },
+    BringBack(String),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -62,13 +63,24 @@ impl HeldBack {
         let (level, ids) = match about {
             Question::DeleteObjects { level, ids } => (level, Some(ids.clone())),
             Question::DeleteFile(file) => (file, None),
-            Question::Settings(_) | Question::PlayInWindow(_) => return None,
+            Question::Settings(_) | Question::PlayInWindow(_) | Question::BringBack(_) => {
+                return None;
+            }
         };
         Some(HeldBack {
             level: level.clone(),
             ids,
             was_refused,
         })
+    }
+
+    pub(crate) fn why(&self, file: &AssetPath) -> String {
+        let why = if self.was_refused {
+            "the person said no to deleting this a moment ago, and that holds for a part of it too"
+        } else {
+            "the person is being asked about deleting this; wait for the answer"
+        };
+        format!("{file}: {why}. Nothing was changed")
     }
 
     pub(crate) fn holds(&self, command: &Command) -> bool {
@@ -89,12 +101,16 @@ impl Default for Questions {
 impl Question {
     fn is_like(&self, other: &Question) -> bool {
         let is_play = |it: &Question| matches!(it, Question::PlayInWindow(_));
+        let is_return = |it: &Question| matches!(it, Question::BringBack(_));
         let emptied = |it: &Question| match it {
             Question::DeleteObjects { level, .. } => Some(level.clone()),
             _ => None,
         };
         let is_same_level = emptied(self).is_some() && emptied(self) == emptied(other);
-        self == other || is_same_level || (is_play(self) && is_play(other))
+        self == other
+            || is_same_level
+            || (is_play(self) && is_play(other))
+            || (is_return(self) && is_return(other))
     }
 
     pub(crate) fn to_json(&self) -> Json {
@@ -114,6 +130,7 @@ impl Question {
                     ("level", text(level.as_str())),
                 ])
             }
+            Question::BringBack(backup) => object(vec![("bring_back", text(backup))]),
         }
     }
 
@@ -123,6 +140,9 @@ impl Question {
         }
         if let Some(set) = member(json, "settings") {
             return Ok(Question::Settings(set.clone()));
+        }
+        if let Some(backup) = member(json, "bring_back").and_then(Json::text) {
+            return Ok(Question::BringBack(backup.to_string()));
         }
         if let Some(Json::List(ids)) = member(json, "delete_objects") {
             let level = member(json, "level").and_then(Json::text);
@@ -138,7 +158,7 @@ impl Question {
             Some(Json::Null) => Ok(Question::PlayInWindow(None)),
             Some(Json::Text(file)) => Ok(Question::PlayInWindow(Some(AssetPath::new(file)?))),
             _ => Err(
-                "a question is about \"delete_file\", \"delete_objects\", \"settings\" or \"play_in_window\""
+                "a question is about \"delete_file\", \"delete_objects\", \"settings\", \"bring_back\" or \"play_in_window\""
                     .to_string(),
             ),
         }
@@ -152,9 +172,9 @@ impl Answered {
         match self {
             Answered::Yes(done) => object(vec![ok, answer("yes"), ("done", text(done))]),
             Answered::No => object(vec![ok, answer("no")]),
-            Answered::Failed(why) => refused(&format!(
-                "the person said yes, but it could not be done: {why}"
-            )),
+            Answered::Failed(why) => {
+                refused(&format!("the person said yes, but this went wrong: {why}"))
+            }
         }
     }
 }
@@ -387,12 +407,26 @@ mod tests {
     }
 
     #[test]
+    fn a_no_to_one_backup_holds_for_every_other() {
+        let back = |name: &str| Question::BringBack(name.to_string());
+        let fits = |_: &Question| Ok(());
+        let mut questions = Questions::resting(Duration::from_secs(60));
+        questions.ask(&back("one"), None, fits);
+        questions.settle(Answered::No);
+        assert_eq!(told(&questions.ask(&back("other"), None, fits)), None);
+        let file = about("items/a.item.json");
+        let asked = questions.ask(&file, None, fits);
+        assert_eq!(told(&asked), Some(Reply::Waiting(2)));
+    }
+
+    #[test]
     fn a_question_reads_back_as_it_was_written() {
         let attic = AssetPath::new("levels/attic.level.json").unwrap();
         for about in [
             about("items/a.item.json"),
             Question::Settings(object(vec![("saving", text("menu"))])),
             Question::PlayInWindow(None),
+            Question::BringBack("2026-01-01_10-00-00_opened".to_string()),
             Question::PlayInWindow(Some(attic.clone())),
             Question::DeleteObjects {
                 level: attic,

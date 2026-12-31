@@ -181,6 +181,27 @@ fn capture_covered(scene: &Scene3, overlay: &[PixelRect], shot: &Shot) -> Result
             scene.off_screen(&camera, shot.width, shot.height),
         )
     };
+    captured_with(renderer, image, scene, (camera, off_screen), shot)
+}
+
+pub(crate) fn captured_scene(
+    renderer: &Renderer,
+    image: Image,
+    scene: &Scene3,
+    camera: PerspectiveCamera,
+    shot: &Shot,
+) -> Result<Capture, String> {
+    let off_screen = scene.off_screen(&camera, shot.width, shot.height);
+    captured_with(renderer, image, scene, (camera, off_screen), shot)
+}
+
+fn captured_with(
+    renderer: &Renderer,
+    image: Image,
+    scene: &Scene3,
+    (camera, off_screen): (PerspectiveCamera, usize),
+    shot: &Shot,
+) -> Result<Capture, String> {
     let frames = scene.gobo_layers()?.frames.len();
     let details = json!({
         "exposure": scene.exposure,

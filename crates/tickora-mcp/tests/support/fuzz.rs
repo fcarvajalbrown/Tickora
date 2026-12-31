@@ -89,7 +89,7 @@ const GOOD_LEVEL: &str = r#"{"format": "tickora-level 0", "name": "Good", "objec
   {"id": "start-cccc", "kind": "start", "at": [0, 0, 0]}]}"#;
 const GOOD_PROJECT: &str = r#"{"format": "tickora-project 0", "name": "Good"}"#;
 
-const EDITING_TOOLS: [&str; 23] = [
+const EDITING_TOOLS: [&str; 25] = [
     "tickora_open_project",
     "tickora_list_objects",
     "tickora_describe_kind",
@@ -113,6 +113,8 @@ const EDITING_TOOLS: [&str; 23] = [
     "tickora_set_item",
     "tickora_read_meter",
     "tickora_set_meter",
+    "tickora_rename",
+    "tickora_read_backups",
 ];
 
 const NO_GAME_HAS_THIS_NAME: &str = "NO GAME";
@@ -336,6 +338,28 @@ fn tool_call(rng: &mut Rng, tools: &[Value]) -> (Value, String) {
             }
         }
         arguments = json!({ "name": "fear", "set": set });
+    }
+    if name == "tickora_rename" && rng.chance(4, 5) {
+        let what = *pick(rng, &["item", "meter"]);
+        arguments = json!({ "what": what, "name": "fear", "to": pick(rng, &["fear", "dread"]) });
+        if rng.chance(3, 4) {
+            let id = *pick(rng, &IDS[..3]);
+            arguments = json!({ "what": "object", "name": id, "to": pick(rng, &KINDS) });
+        }
+    }
+    if name == "tickora_level_picture" && rng.chance(1, 2) {
+        let view = *pick(
+            rng,
+            &["lit", "lit_wireframe", "triangles", "culling", "cost"],
+        );
+        arguments = json!({ "width": 64, "height": 64, "view_mode": view });
+        if rng.chance(1, 2) {
+            arguments["look_at"] = json!([pick(rng, &IDS)]);
+            arguments["outlines"] = json!(["collision", "triggers", "senses"]);
+        }
+    }
+    if name == "tickora_read_backups" && rng.chance(1, 2) {
+        arguments = json!({});
     }
     let mut params = json!({ "name": name, "arguments": arguments });
     if rng.chance(1, 2) {

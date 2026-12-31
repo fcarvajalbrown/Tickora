@@ -6,7 +6,7 @@ use tickora_core::path::AssetPath;
 use tickora_level::turning::{WORLD_AXES, turned};
 use tickora_link::Question;
 use tickora_project::{
-    Command, Edit, Field, Hundredths, Level, Object, ObjectId, deletion_of_objects,
+    Command, Edit, Field, Hundredths, Level, Object, ObjectId, deletion_of_objects, on_the_grid,
 };
 
 use crate::desk::{Asked, Deleted, Desk, OpenProject};
@@ -21,6 +21,8 @@ const PICK_ONE_WAY: &str =
     "say which objects with one of id, ids or in_folder: a folder with all that is inside it";
 const START: &str = "start";
 const FAR_AWAY: &str = "That is too far away";
+const SNAP: &str = "snap_to_grid";
+const WIDEST_GRID_CM: f64 = 100_000.0;
 const FOR_ONE_OBJECT: [(&str, &str); 2] = [
     ("name", "each object has a name of its own"),
     ("on", "each object runs its own functions"),
@@ -95,7 +97,7 @@ pub(crate) fn mistakes(open: &OpenProject, file: &AssetPath, had_starts: usize) 
     mistakes
 }
 
-fn named_in(level: &Level, ids: &[String]) -> Result<Vec<Object>, String> {
+pub(crate) fn named_in(level: &Level, ids: &[String]) -> Result<Vec<Object>, String> {
     let find = |id: &String| ObjectId::new(id).ok().and_then(|id| level.object(&id));
     let gone: Vec<String> = ids
         .iter()
@@ -291,6 +293,9 @@ fn step_name(args: &Args, chosen: &Chosen) -> Result<String, String> {
     if args.contains_key("on") {
         names.push("on".to_string());
     }
+    if args.contains_key(SNAP) {
+        names.push(SNAP.to_string());
+    }
     if typed(args, "drop_to_floor")?.unwrap_or(false) {
         names.push("drop_to_floor".to_string());
     }
@@ -298,9 +303,39 @@ fn step_name(args: &Args, chosen: &Chosen) -> Result<String, String> {
     Ok(match names[..] {
         ["move_by"] => format!("Move {shown}"),
         ["turn_by"] => format!("Turn {shown}"),
+        [SNAP] => format!("Snap {shown}"),
         [] => return Err("there is nothing to change: give at least one new value".to_string()),
         _ => format!("Set {} of {shown}", names.join(", ")),
     })
+}
+
+fn grid_from(args: &Args) -> Result<Option<f64>, String> {
+    let step: Option<f64> = typed(args, SNAP)?;
+    let fits = |step: &f64| (Hundredths::SMALLEST.to_f64()..=WIDEST_GRID_CM).contains(step);
+    match step {
+        Some(step) if !fits(&step) => Err(format!(
+            "{SNAP} is the size of the grid in centimetres, from 0.01 to {WIDEST_GRID_CM}, found {step}"
+        )),
+        step => Ok(step),
+    }
+}
+
+fn snapped(
+    open: &OpenProject,
+    file: &AssetPath,
+    edits: &[Edit],
+    chosen: &Chosen,
+    step: f64,
+) -> Result<Vec<Edit>, String> {
+    let level = open.project.preview(file, edits.to_vec());
+    let level = level.map_err(|error| error.to_string())?;
+    let objects = chosen.objects.iter();
+    let moved = objects.filter_map(|object| level.object(object.id()));
+    let edits = moved.map(|object| -> Result<Edit, String> {
+        let at = on_the_grid(object.at, step).ok_or(FAR_AWAY)?;
+        Ok(Edit::Change(object.id().clone(), Field::At(at)))
+    });
+    edits.collect()
 }
 
 fn dropped(
@@ -358,6 +393,7 @@ pub(crate) fn set(desk: &mut Desk, args: &Args) -> Result<Value, String> {
             "move_by",
             "turn_by",
             "about",
+            SNAP,
             "drop_to_floor",
             "name",
             "folder",
@@ -370,6 +406,7 @@ pub(crate) fn set(desk: &mut Desk, args: &Args) -> Result<Value, String> {
     let chosen = Chosen::from(open.level(&file)?, args)?;
     check_fits_several(args, &chosen)?;
     let shift = Shift::from(args, &chosen)?;
+    let grid = grid_from(args)?;
     let step = step_name(args, &chosen)?;
     let mut edits = Vec::new();
     for object in &chosen.objects {
@@ -383,6 +420,9 @@ pub(crate) fn set(desk: &mut Desk, args: &Args) -> Result<Value, String> {
         })?;
         let changes = fields.into_iter();
         edits.extend(changes.map(|field| Edit::Change(object.id().clone(), field)));
+    }
+    if let Some(grid) = grid {
+        edits.extend(snapped(open, &file, &edits, &chosen, grid)?);
     }
     if typed(args, "drop_to_floor")?.unwrap_or(false) {
         edits.extend(dropped(open, &file, &edits, &chosen)?);

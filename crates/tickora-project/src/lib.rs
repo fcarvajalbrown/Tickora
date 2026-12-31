@@ -13,6 +13,7 @@ mod engine_kinds;
 pub mod error;
 pub mod folder;
 pub mod graph;
+mod grid;
 pub mod id;
 pub mod item_file;
 pub mod json;
@@ -26,6 +27,7 @@ pub mod line;
 mod machine_kinds;
 pub mod member_text;
 pub mod meter_file;
+mod naming;
 mod new_level;
 pub mod number;
 mod origin;
@@ -55,6 +57,7 @@ pub use folder::{
     level_kinds, level_name, level_names, project_kinds, scripts_for,
 };
 pub use graph::{GRAPH_ENDING, GRAPH_FOLDER, GraphFile};
+pub use grid::on_the_grid;
 pub use id::ObjectId;
 pub use item_file::{
     Gives, ITEM_ENDING, ITEM_FOLDER, ITEM_MEMBERS, Item, Items, MOST_IN_A_PLACE, Pair, item_file,
@@ -80,6 +83,7 @@ pub use meter_file::{
     Effect, Going, METER_ENDING, METER_FOLDER, METER_MEMBERS, Mark, Meter, Meters, Move, OnScreen,
     Show, Then, While, meter_file, meters_of, project_meters,
 };
+pub use naming::Named;
 pub use new_level::{NewLevel, copied_level, level_file_named, new_level};
 pub use number::Hundredths;
 pub use outside::{Copied, Outside, Plan};

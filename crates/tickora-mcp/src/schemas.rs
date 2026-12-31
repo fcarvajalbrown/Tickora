@@ -33,8 +33,10 @@ pub fn output(tool: &str) -> Option<Value> {
         "tickora_read_item" => linkable(carried("items")),
         "tickora_read_meter" => linkable(carried("meters")),
         "tickora_set_item" | "tickora_set_meter" => linkable(carried_step()),
+        "tickora_rename" => linkable(renamed()),
+        "tickora_read_backups" => linkable(backups()),
         "tickora_new_project" => linkable(new_project()),
-        "tickora_delete_file" | "tickora_set_project" => linkable(asked()),
+        "tickora_delete_file" | "tickora_set_project" | "tickora_bring_back" => linkable(asked()),
         "tickora_play" => linkable(playing()),
         "tickora_package" => linkable(packing()),
         "tickora_undo" | "tickora_redo" => linkable(taken_step()),
@@ -755,6 +757,50 @@ fn carried_step() -> Value {
     )
 }
 
+fn renamed() -> Value {
+    object(
+        json!({
+            "step": nullable(text()),
+            "changed": list(text()),
+            "by_hand": list(text()),
+            "not_looked_at": text(),
+            "unsaved": list(text()),
+        }),
+        &[],
+    )
+}
+
+fn backups() -> Value {
+    let backup = object(
+        json!({
+            "backup": text(),
+            "made": text(),
+            "by": text(),
+            "seconds_ago": count(),
+            "files": count(),
+        }),
+        &[],
+    );
+    let file = object(
+        json!({
+            "file": text(),
+            "now": { "type": "string", "enum": ["same", "different", "missing"] },
+            "objects": count(),
+            "objects_now": count(),
+        }),
+        &["objects", "objects_now"],
+    );
+    object(
+        json!({
+            "backups": list(backup),
+            "total": count(),
+            "files": list(file),
+            "text": text(),
+        }),
+        &["total", "files", "text"],
+    )
+}
+
 fn new_project() -> Value {
     let mut schema = opened_project();
     schema["properties"]["next"] = list(text());
@@ -858,9 +904,22 @@ fn level_picture() -> Value {
             }),
             &[],
         );
+        let sign = object(
+            json!({
+                "color": { "type": "array", "items": count(), "minItems": 3, "maxItems": 3 },
+                "means": text(),
+            }),
+            &[],
+        );
+        properties.insert("view_mode".to_string(), text());
+        properties.insert("legend".to_string(), list(sign));
+        properties.insert(
+            "milliseconds".to_string(),
+            json!({ "type": ["object", "null"], "additionalProperties": number() }),
+        );
         properties.insert("level".to_string(), text());
         properties.insert("marks".to_string(), list(mark));
         properties.insert("warnings".to_string(), list(text()));
     }
-    object(schema["properties"].take(), &["path"])
+    object(schema["properties"].take(), &["path", "milliseconds"])
 }

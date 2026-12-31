@@ -74,7 +74,7 @@ Windows first, on itch.io and GitHub.
 | What | Status | Where |
 | --- | --- | --- |
 | The agent asks before it deletes files or changes project settings | In Progress: built and tested with the real editor without a window; no person has answered it in a real window | `docs/mcp.md`; `docs/design/live-editing.md` step 6 |
-| The agent can do all that a person can (objects step 23) | In Progress: 28 tools. New levels, copies of levels and objects, shared scripts, graphs and Play in its own window are built and tested with the real editor without a window; no person has seen that window open. One change to many objects is built and tested. Backups, *Snap to Grid*, five views and three outlines of the editor are missing | `docs/mcp.md`, What only a person can do |
+| The agent can do all that a person can (objects step 23) | Done: 31 tools, tested with the real editor without a window. What stays with the person has its reason in the list. No person has answered a question or seen the game's own window open on a real screen | `docs/mcp.md`, What a person does, and what an agent does |
 | Automatic backups | In Progress: built, with a test for each part of its check. Six small choices are open for Felipe | `docs/design/editor.md` step 18 |
 | All but Rust changes while the game runs; a Rust change comes back to the same moment | In Progress: in Play in the 3D view, steps, scripts, many settings and the files of materials, pictures, models and sounds act at once; what is solid waits for the next Play. The mine and a game in its own window take nothing. Nothing for Rust | `docs/design/editor-events.md` |
 

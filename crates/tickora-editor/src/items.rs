@@ -1,14 +1,9 @@
-use tickora_project::kind_file::kind_file;
-use tickora_project::member_text::{members, with_member};
-use tickora_project::ways::NAMES_AN_ITEM;
 use tickora_project::{
-    Command, Edit, Field, Hundredths, Item, Json, MODELS, MOST_IN_A_PLACE, Project, SOUNDS, Type,
-    Value, items_of,
+    Hundredths, Item, Json, MODELS, MOST_IN_A_PLACE, Project, SOUNDS, Type, Value, items_of,
 };
-use tickora_script::rows::Script;
 
 use crate::carried::{
-    ANY, Known, PERCENT, Part, Row, Rows, Thing, entry, needed, object, section, words_of,
+    ANY, Known, PERCENT, Part, Row, Rows, entry, needed, object, section, words_of,
 };
 use crate::fields::Entry;
 
@@ -17,11 +12,6 @@ const GIVEN_AT_FIRST: i16 = 10;
 const LOUDNESS: i16 = 5;
 const GIVES: &str = "gives";
 const MADE_FROM: &str = "made_from";
-
-pub(crate) struct Followed {
-    pub commands: Vec<Command>,
-    pub by_hand: Vec<String>,
-}
 
 pub(crate) fn new_text(label: &str, model: &str) -> String {
     Item::new(label, model).write()
@@ -281,125 +271,8 @@ pub(crate) fn new_row(
     Ok(object([("of", of)]))
 }
 
-fn renamed(json: &Json, old: &str, new: &str) -> Json {
-    match json {
-        Json::Text(text) if text == old => Json::Text(new.to_string()),
-        Json::List(items) => Json::List(items.iter().map(|it| renamed(it, old, new)).collect()),
-        Json::Object(members) => {
-            let members = members.iter();
-            let members = members.map(|(name, it)| (name.clone(), renamed(it, old, new)));
-            Json::Object(members.collect())
-        }
-        other => other.clone(),
-    }
-}
-
-fn follow_in_items(project: &Project, member: &str, [old, new]: [&str; 2], found: &mut Followed) {
-    let items = project.texts();
-    for (file, text) in items.filter(|(file, _)| Thing::of(file) == Some(Thing::Item)) {
-        let Ok(held) = members(text) else {
-            if text.contains(&format!("{old:?}")) {
-                found.by_hand.push(file.to_string());
-            }
-            continue;
-        };
-        let Some(before) = held.iter().rev().find(|it| it.name == member) else {
-            continue;
-        };
-        let after = renamed(&before.value, old, new);
-        if after == before.value {
-            continue;
-        }
-        if let Ok(text) = with_member(text, member, &after) {
-            let edit = Edit::Text(Some(text));
-            found.commands.push(Command::new(file, edit));
-        }
-    }
-}
-
-fn follow_in_levels(project: &Project, [old, new]: [&str; 2], found: &mut Followed) {
-    let kinds = project.kinds();
-    let setting_of = |base: &str| {
-        let mut named = NAMES_AN_ITEM.into_iter();
-        named.find(|(kind, _)| *kind == base).map(|(_, name)| name)
-    };
-    let is_old = |value: &Value| matches!(value, Value::Text(text) if text == old);
-    for (file, level) in project.levels() {
-        let is_kept_as_it_is = level.no_longer_played(kinds).is_some();
-        for object in level.objects() {
-            let Some(setting) = setting_of(object.base_kind(kinds)) else {
-                continue;
-            };
-            let mut written = object.settings().written();
-            if !written.any(|(name, value)| name == setting && is_old(value)) {
-                continue;
-            }
-            if is_kept_as_it_is {
-                found.by_hand.push(file.to_string());
-                break;
-            }
-            let value = Some(Value::Text(new.to_string()));
-            let field = Field::Setting(setting.to_string(), value);
-            let edit = Edit::Change(object.id().clone(), field);
-            found.commands.push(Command::new(file, edit));
-        }
-    }
-    for kind in kinds.iter() {
-        let usual = setting_of(kind.base()).and_then(|name| kind.setting(name)?.default.as_ref());
-        if usual.is_some_and(is_old) {
-            found.by_hand.push(kind_file(kind.name()));
-        }
-    }
-}
-
-fn follow_in_scripts(project: &Project, [old, new]: [&str; 2], found: &mut Followed) {
-    let quoted = format!("{old:?}");
-    for (file, text) in project.scripts() {
-        if !text.contains(&quoted) {
-            continue;
-        }
-        let script = Script::read(file.as_str(), text).and_then(|mut script| {
-            script.call_items(|name| (name == old).then(|| new.to_string()))?;
-            Ok(script.into_text())
-        });
-        let after = script.unwrap_or_else(|_| text.to_string());
-        if after.contains(&quoted) {
-            found.by_hand.push(file.to_string());
-        }
-        if after != text {
-            let edit = Edit::Script(Some(after));
-            found.commands.push(Command::new(file, edit));
-        }
-    }
-    for (file, text) in project.graphs() {
-        if text.contains(&quoted) {
-            found.by_hand.push(file.to_string());
-        }
-    }
-}
-
-pub(crate) fn followed(project: &Project, thing: Thing, old: &str, new: &str) -> Followed {
-    let mut found = Followed {
-        commands: Vec::new(),
-        by_hand: Vec::new(),
-    };
-    let names = [old, new];
-    match thing {
-        Thing::Meter => follow_in_items(project, GIVES, names, &mut found),
-        Thing::Item => {
-            follow_in_items(project, MADE_FROM, names, &mut found);
-            follow_in_levels(project, names, &mut found);
-            follow_in_scripts(project, names, &mut found);
-        }
-    }
-    found
-}
-
 #[cfg(test)]
 mod tests {
-    use tickora_core::path::AssetPath;
-    use tickora_project::{Kinds, item_file};
-
     use super::*;
 
     fn row(text: &str) -> Row {
@@ -431,29 +304,5 @@ mod tests {
             after(twice, &[("keep_second", Json::Flag(true))]),
             r#"{"keeps":["rag","rag"],"of":["rag","rag"]}"#
         );
-    }
-
-    #[test]
-    fn a_new_name_is_followed_and_what_cannot_be_read_is_told() {
-        let file = |name: &str| AssetPath::new(&item_file(name)).unwrap();
-        let torch = "{\"format\": \"tickora-item 0\", \"label\": \"rag\", \"model\": \"a.glb\",\n \"mine\": \"rag\", \"made_from\": [{\"of\": [\"rag\", \"stick\"]}]}";
-        let texts = [
-            (file("rag"), new_text("rag", "a.glb")),
-            (file("torch"), torch.to_string()),
-            (file("broken"), "{ \"rag\" ".to_string()),
-        ];
-        let project = Project::new(Kinds::engine(), []).unwrap();
-        let project = project.with_texts(texts).unwrap();
-        let found = followed(&project, Thing::Item, "rag", "cloth");
-        assert_eq!(found.by_hand, ["items/broken.item.json"]);
-        let [command] = &found.commands[..] else {
-            panic!("{:?}", found.commands);
-        };
-        assert_eq!(command.file, file("torch"));
-        let written = torch.replace(
-            "[{\"of\": [\"rag\", \"stick\"]}]",
-            "[{\"of\":[\"cloth\",\"stick\"]}]",
-        );
-        assert_eq!(command.edit, Edit::Text(Some(written)));
     }
 }

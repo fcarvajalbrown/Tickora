@@ -8,7 +8,7 @@ use crate::orders::Order;
 use crate::outside::also_undone;
 
 pub(crate) const SECONDS_UNTIL_KEPT: f64 = 10.0;
-const MOST_SHOWN: usize = 8;
+pub(crate) const MOST_SHOWN: usize = 8;
 const TALLEST_LIST: f32 = 320.0;
 
 pub(crate) enum Asks {
@@ -33,7 +33,7 @@ pub(crate) struct Safety {
     shown: Vec<(Backup, Vec<AssetPath>)>,
 }
 
-fn ago(seconds: u64) -> String {
+pub(crate) fn ago(seconds: u64) -> String {
     let (count, unit) = match seconds {
         0..60 => return "Just now".to_string(),
         60..3_600 => (seconds / 60, "minute"),
@@ -44,7 +44,7 @@ fn ago(seconds: u64) -> String {
     format!("{count} {unit}{many} ago")
 }
 
-fn shortened(lines: impl ExactSizeIterator<Item = String>) -> String {
+pub(crate) fn shortened(lines: impl ExactSizeIterator<Item = String>) -> String {
     let more = lines.len().saturating_sub(MOST_SHOWN);
     let mut lines: Vec<String> = lines.take(MOST_SHOWN).collect();
     if more > 0 {
