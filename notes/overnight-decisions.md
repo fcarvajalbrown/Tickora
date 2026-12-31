@@ -1761,3 +1761,19 @@ On `overnight/creature-views`, `docs/design/creature-minds.md`. "Amnesia" is the
 | The agent's server looks at every tick it steps | a. Always, so the first reading knows the past (recommended: the cost is measured by `starter/tests/minds.rs`). b. Only after the first reading | a | No agents | `step` in `game.rs` of `tickora-mcp` |
 | May an agent look into the game a person plays in the open editor | a. Not yet: it plays its own (recommended for now: it needs a new message between them). b. A reading through `tickora_play` | a | No agents | Nothing to undo |
 | The mine | a. It does not tell yet (recommended: its creatures are its own code, and the game waits at its step 5). b. The same two functions for its three creatures | a | Not applicable | Nothing to undo |
+
+## Particles (open, for Felipe)
+
+On `overnight/particles`, `docs/design/particles.md`. "Amnesia" is the public source of HPL2 (`ParticleEmitter_UserData.cpp`) and the notes on The Bunker.
+
+| Question | Options | Taken, and why | Amnesia | Undo |
+| --- | --- | --- | --- | --- |
+| Where the settings of an emitter live | a. On the placed object, six ready kinds, and a game's own in a kind file (recommended: nothing new to learn, and no new file format). b. A file `steam.particles.json` with up to four emitters, as `surfaces.md` planned | a | A `.ps` file with a list of emitters, made in an editor of its own | `particle_kinds.rs` |
+| A maker's own picture on a particle | a. Not yet, a round speck and a puff made by the shader (recommended for now: one draw call and right sorting). b. One sheet of pictures for the whole game. c. A picture for each emitter, sorted only within it | a | c | Not built |
+| Bouncing | a. No (recommended: the picture of a tick needs no tick before it). b. Yes, moved step by step, and lost or saved with the game | a | Yes, by asking for collisions | Not built |
+| What is saved | a. When each emitter was switched and burst, outside the hash (recommended: the air looks the same after loading). b. Nothing: smoke is always full after loading and a burst is gone. c. Saved and hashed, as `surfaces.md` planned | a | Its position in time | `airborne.rs` |
+| `burst` while the emitter is off | a. It bursts (recommended: a cable that sparks once is off otherwise). b. Nothing happens, as with every other object | a | A system that dies after its burst | `act` in `stages.rs` |
+| The player's choice | a. All or half (recommended, as planned). b. Also none: smoke that hides a creature would then hide it for some players only | a | Three steps in The Bunker | `ParticleCount` |
+| Caps | a. 512 for one emitter, 4,096 in a picture (recommended until a card is measured). b. Other numbers | a | Set for each emitter | Constants in `particles.rs` |
+| Names of the six kinds | a. `dust`, `smoke`, `steam`, `sparks`, `drips`, `embers` (recommended). b. With `_particles` behind each, so that a game's own kind `smoke` need not be renamed | a | Not applicable | `PARTICLE_PRESETS` |
+| The air in the editor | a. Stands still until Play (recommended for now: a picture is drawn only when something changes). b. Moves always, and the editor draws all the time | a | Its editor moves it | Not built |
