@@ -178,6 +178,7 @@
         "cast_shadows": true,
         "color": [1, 0.86, 0.68],
         "fov": 50,
+        "hangs": true,
         "haze": 0.0004,
         "intensity": 5
       }
