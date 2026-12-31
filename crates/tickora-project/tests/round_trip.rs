@@ -172,7 +172,16 @@ fn a_thousand_levels_with_lines_come_back_with_the_same_bytes() {
             let id = level.fresh_id(kind.name(), &mut rng);
             let mut object = Object::new(id, kind.name(), support::place(&mut rng));
             support::fill(&kinds, kind, &mut rng, &mut object);
-            if ["arrival", "door", "ladder", "ledge", "trigger"].contains(&kind.name()) {
+            let stand_upright = [
+                "arrival",
+                "door",
+                "hiding_spot",
+                "ladder",
+                "ledge",
+                "no_go_area",
+                "trigger",
+            ];
+            if stand_upright.contains(&kind.name()) {
                 object.turn = Default::default();
             }
             object.set_on(lines::lines(&mut rng, kind)).unwrap();
