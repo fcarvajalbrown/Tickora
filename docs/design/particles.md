@@ -52,7 +52,7 @@ It needs no compute shader and nothing a GTX 1080 lacks.
 
 ## Cost
 
-Budget: 1.5 ms on a GTX 1080 at 1920x1080. **No graphics card has been measured.** MEASURED
+Budget: 1.5 ms on a GTX 1080 at 1920x1080. **No graphics card has been measured.** The run of `bug/particles` on GitHub measures the same on its software renderer, at 640x360; its numbers are not read yet.
 
 On a card, nothing on the screen:
 
