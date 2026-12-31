@@ -43,6 +43,7 @@ pub fn person() -> Person {
     }
 }
 
+pub const OUT_OF_THE_WORLD_CM: i32 = 1_000;
 pub const HARD_LANDING: Fx = Fx::from_int(150);
 pub const NODE_CM: i32 = 40;
 pub const MOST_NODES: usize = 60_000;

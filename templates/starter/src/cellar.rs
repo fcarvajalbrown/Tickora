@@ -608,7 +608,7 @@ impl Cellar {
         objects
             .after_physics(&mut self.world, physics, &body, feet)
             .expect("a loose thing was put down before");
-        if movement.fall_speed >= body.fastest_fall {
+        if !movement.on_ground() && is_out_of_the_world(physics, feet) {
             feet = self.plan.start;
             movement = CharacterMovement::standing(&body, feet);
         }
@@ -903,6 +903,12 @@ impl Playable for Cellar {
             &cellar.surroundings(&muffling, music.as_ref()),
         )
     }
+}
+
+fn is_out_of_the_world(physics: &PhysicsWorld, feet: Location) -> bool {
+    let margin = Fx::from_int(tuning::OUT_OF_THE_WORLD_CM);
+    let lowest = physics.lowest_solid();
+    lowest.is_some_and(|lowest| feet.z < lowest - margin)
 }
 
 fn put<T: Component>(world: &mut World, entity: Entity, component: T) {

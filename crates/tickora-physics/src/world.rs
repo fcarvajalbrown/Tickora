@@ -5,10 +5,10 @@ use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
 use tickora_core::noise::Location;
 use tickora_solver::body::{
-    body_apply_mass_from_shapes, body_get_angular_velocity, body_get_linear_velocity,
-    body_get_local_center, body_get_local_rotational_inertia, body_get_transform, body_is_awake,
-    body_set_angular_velocity, body_set_linear_velocity, body_set_mass_data, create_body,
-    destroy_body,
+    body_apply_mass_from_shapes, body_compute_aabb, body_get_angular_velocity,
+    body_get_linear_velocity, body_get_local_center, body_get_local_rotational_inertia,
+    body_get_transform, body_is_awake, body_set_angular_velocity, body_set_linear_velocity,
+    body_set_mass_data, create_body, destroy_body,
 };
 use tickora_solver::geometry::SurfaceMaterial;
 use tickora_solver::id::{BodyId, ShapeId};
@@ -321,6 +321,16 @@ impl PhysicsWorld {
 
     pub fn level(&self) -> Option<&CollisionLevel> {
         self.level.as_ref()
+    }
+
+    pub fn lowest_solid(&self) -> Option<Fx> {
+        let placed = self.bodies.values();
+        let placed = placed.filter(|entry| entry.setup.mobility != Mobility::Dynamic);
+        let solid = self.level_bodies.iter().copied();
+        solid
+            .chain(placed.map(|entry| entry.id))
+            .map(|id| centimetres(body_compute_aabb(&self.solver, id).lower_bound).z)
+            .min()
     }
 
     pub fn part_name(&self, part: u32) -> Option<&str> {
