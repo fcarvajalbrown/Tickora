@@ -19,7 +19,7 @@ const ID: &str = "drop:";
 const AWAY_CM: i32 = 70;
 const ROOM_CM: i32 = 90;
 const HAND_CM: i32 = 100;
-const DEEPEST_CM: i32 = 400;
+const UNDER_THE_LOWEST_CM: i32 = 100;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Dropped {
@@ -64,10 +64,12 @@ pub fn place_to_drop(physics: &PhysicsWorld, feet: Location, forward: Location) 
     };
     let is_free = physics.line_trace(hand, ahead(ROOM_CM), &solid).is_none();
     let above = if is_free { ahead(AWAY_CM) } else { hand };
-    let below = Location::new(above.x, above.y, feet.z - Fx::from_int(DEEPEST_CM));
-    let floor = physics.line_trace(above, below, &solid);
-    let height = floor.map_or(feet.z, |hit| hit.at.z);
-    Location::new(above.x, above.y, height)
+    let floor = physics.lowest_solid().and_then(|lowest| {
+        let under = lowest.min(above.z) - Fx::from_int(UNDER_THE_LOWEST_CM);
+        let below = Location::new(above.x, above.y, under);
+        physics.line_trace(above, below, &solid)
+    });
+    floor.map_or(feet, |hit| Location::new(above.x, above.y, hit.at.z))
 }
 
 impl Objects {
