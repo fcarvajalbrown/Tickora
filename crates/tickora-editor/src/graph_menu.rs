@@ -1,5 +1,6 @@
-use tickora_project::graph::{Given, Is, Number, Step};
+use tickora_project::graph::{FULL_SPEED, Given, Is, Number, Step, USUAL_BLEND};
 use tickora_project::{Answers, Kind, Kinds, Level, ObjectId, Reading, Word};
+use tickora_script::machine::readings_of_a_machine;
 use tickora_script::wiring;
 
 use crate::fields::{shown_name, title};
@@ -73,6 +74,8 @@ fn title_with(name: &str, step: &Step) -> String {
         Step::Say(_) => "Show Words".to_string(),
         Step::Run(_) => "Run a Function".to_string(),
         Step::Cancel(_) | Step::CancelAll(_) => "Cancel the Waits of a Function".to_string(),
+        Step::Play { animation, .. } => format!("State: {animation}"),
+        Step::Blend(_) => "Blend Into the Next State".to_string(),
         Step::Unknown => "A box this version does not know".to_string(),
     }
 }
@@ -99,6 +102,7 @@ fn this_object(kinds: &Kinds) -> Actor {
     actions.dedup_by(|a, b| a.name == b.name);
     readings.sort_by(|a: &Reading, b| a.name.cmp(&b.name));
     readings.dedup_by(|a, b| a.name == b.name);
+    readings.extend(readings_of_a_machine());
     special(ME, actions, readings)
 }
 
@@ -214,6 +218,23 @@ fn plain(functions: &[String]) -> Vec<Offer> {
                 name: text("name"),
                 add: Number::Whole(1),
             },
+        },
+        Offer {
+            title: text("Play an Animation"),
+            about: text(
+                "A state of a state machine: it plays until the questions after it lead to another state",
+            ),
+            step: Step::Play {
+                animation: text("animation"),
+                is_loop: true,
+                speed: FULL_SPEED,
+                by_steps: false,
+            },
+        },
+        Offer {
+            title: text("Blend Into the Next State"),
+            about: text("How long one animation of a state machine goes over into the next"),
+            step: Step::Blend(USUAL_BLEND),
         },
     ];
     for function in functions {

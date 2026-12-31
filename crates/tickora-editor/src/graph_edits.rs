@@ -1,17 +1,19 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use tickora_core::rng::Rng;
-use tickora_project::ObjectId;
 use tickora_project::graph::{
-    EXITS, FARTHEST_PLACE, Function, Given, GraphBox, GraphFile, Is, LONGEST_NAME, LONGEST_SAID,
-    MOST_BOXES, Number, START, Step,
+    EXITS, FARTHEST_PLACE, FASTEST, Function, Given, GraphBox, GraphFile, Is, LONGEST_BLEND,
+    LONGEST_NAME, LONGEST_SAID, MOST_BOXES, Number, START, Step,
 };
+use tickora_project::{Hundredths, ObjectId};
 
 pub const COLUMN: i64 = 220;
 pub const ROW: i64 = 120;
 pub const COPIED: &str = "copied";
 const OF_ME: &str = "this object";
 const OF_ALL: &str = "all objects";
+const YES: &str = "yes";
+const NO: &str = "no";
 
 const WAYS: [(Is, &str); 6] = [
     (Is::Equal, "is"),
@@ -63,6 +65,10 @@ pub enum Slot {
     To,
     Missing,
     Add,
+    Animation,
+    Repeats,
+    Speed,
+    InStep,
 }
 
 impl Act {
@@ -99,12 +105,32 @@ impl Slot {
             Slot::To => "value",
             Slot::Missing => "if never set",
             Slot::Add => "add",
+            Slot::Animation => "plays",
+            Slot::Repeats => "repeats",
+            Slot::Speed => "speed %",
+            Slot::InStep => "in step",
         }
     }
 }
 
 pub fn whose_waits() -> [&'static str; 2] {
     [OF_ME, OF_ALL]
+}
+
+pub fn yes_or_no() -> [&'static str; 2] {
+    [YES, NO]
+}
+
+fn flag(text: &str) -> Result<bool, String> {
+    match text {
+        YES => Ok(true),
+        NO => Ok(false),
+        _ => Err(format!("{text:?} is neither yes nor no")),
+    }
+}
+
+fn flag_shown(flag: bool) -> String {
+    if flag { YES } else { NO }.to_string()
 }
 
 pub fn ways() -> &'static [(Is, &'static str)] {
@@ -192,7 +218,8 @@ pub fn slots(step: &Step) -> Vec<Slot> {
         Step::Check { .. } => vec![Slot::Name, Slot::Is, Slot::To, Slot::Missing],
         Step::Set { .. } => vec![Slot::Name, Slot::To],
         Step::Add { .. } => vec![Slot::Name, Slot::Add],
-        Step::Wait(_) => vec![Slot::Seconds],
+        Step::Wait(_) | Step::Blend(_) => vec![Slot::Seconds],
+        Step::Play { .. } => vec![Slot::Animation, Slot::Repeats, Slot::Speed, Slot::InStep],
         Step::Say(_) => vec![Slot::Said],
         Step::Run(_) => vec![Slot::Function],
         Step::Cancel(_) | Step::CancelAll(_) => vec![Slot::Function, Slot::Of],
@@ -201,7 +228,11 @@ pub fn slots(step: &Step) -> Vec<Slot> {
 
 pub fn shown(step: &Step, slot: Slot) -> String {
     match (step, slot) {
-        (Step::Wait(seconds), Slot::Seconds) => seconds.to_string(),
+        (Step::Wait(seconds) | Step::Blend(seconds), Slot::Seconds) => seconds.to_string(),
+        (Step::Play { animation, .. }, Slot::Animation) => animation.clone(),
+        (Step::Play { is_loop, .. }, Slot::Repeats) => flag_shown(*is_loop),
+        (Step::Play { speed, .. }, Slot::Speed) => speed.to_string(),
+        (Step::Play { by_steps, .. }, Slot::InStep) => flag_shown(*by_steps),
         (Step::Say(said), Slot::Said) => said.clone(),
         (Step::Do { object, .. } | Step::Ask { object, .. }, Slot::Object) => object.clone(),
         (Step::Do { action, .. }, Slot::Does) => action.clone(),
@@ -253,6 +284,23 @@ pub fn put(step: &Step, slot: Slot, text: &str) -> Result<Step, String> {
                 return Err(format!("{text} is no length of time in seconds"));
             }
             *seconds = read;
+        }
+        (Step::Blend(seconds), Slot::Seconds) => {
+            let read = number(text)?;
+            if !(Hundredths::ZERO..=LONGEST_BLEND).contains(&read.hundredths()) {
+                return Err(format!("A blend lasts from 0 to {LONGEST_BLEND} seconds"));
+            }
+            *seconds = read;
+        }
+        (Step::Play { animation, .. }, Slot::Animation) => *animation = kept_name(text)?,
+        (Step::Play { is_loop, .. }, Slot::Repeats) => *is_loop = flag(text)?,
+        (Step::Play { by_steps, .. }, Slot::InStep) => *by_steps = flag(text)?,
+        (Step::Play { speed, .. }, Slot::Speed) => {
+            let read = number(text)?;
+            if !(Hundredths::whole(1)..=FASTEST).contains(&read.hundredths()) {
+                return Err(format!("A speed is from 1 to {FASTEST} percent"));
+            }
+            *speed = read;
         }
         (Step::Say(said), Slot::Said) => {
             if text.len() > LONGEST_SAID {

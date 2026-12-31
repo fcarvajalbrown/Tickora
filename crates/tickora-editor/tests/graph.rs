@@ -731,6 +731,56 @@ fn a_box_whose_object_is_gone_says_so_and_undo_clears_it() {
 }
 
 #[test]
+fn a_state_machine_is_drawn_with_the_mouse_and_undone_step_by_step() {
+    let empty = r#"{"format": "tickora-graph 0", "functions": {"door_scare": {}}, "places": {"door_scare": {"start": [0, 0]}}}"#;
+    let mut desk = Desk::with_the_panel("states", Some(empty));
+    let ground = desk.rect("Graph ground");
+    let start = desk.rect("Box Start").min;
+    let zoom = desk.panel().zoom();
+    let at = |x: f32, y: f32| start + vec2(x, y + ENTRY) * zoom;
+    desk.pick(
+        "Exit of Start",
+        at(200.0, 0.0),
+        "play an",
+        "Play an Animation",
+    );
+    desk.fill("State: animation: plays", "walk");
+    desk.key(Modifiers::NONE, Key::Enter);
+    desk.choose("State: walk: in step", "yes");
+    let speed = "This object: Speed?";
+    desk.pick("Exit of State: walk", at(420.0, 0.0), "object speed", speed);
+    desk.pick(
+        &format!("Exit yes of {speed}"),
+        at(640.0, 0.0),
+        "blend",
+        "Blend Into the Next State",
+    );
+    assert_eq!(desk.panel().refused(), None);
+    let graph = desk.graph();
+    let machine = &graph.functions[SCARE];
+    assert!(machine.is_a_state_machine());
+    let first = machine.next("start", None).unwrap();
+    let Step::Play {
+        animation,
+        by_steps,
+        ..
+    } = &machine.boxes[first].step
+    else {
+        panic!("{:?}", machine.boxes[first]);
+    };
+    assert_eq!((animation.as_str(), *by_steps), ("walk", true));
+    let asks = machine.next(first, None).unwrap();
+    let blend = machine.next(asks, Some("yes")).unwrap();
+    assert!(matches!(machine.boxes[blend].step, Step::Blend(_)));
+    assert_eq!(desk.steps().len(), 5);
+    desk.click_at(ground.left_top() + vec2(30.0, 30.0), Modifiers::NONE);
+    for _ in 0..5 {
+        desk.undo();
+    }
+    assert!(desk.graph().functions[SCARE].boxes.is_empty());
+}
+
+#[test]
 fn a_box_that_ran_is_lit_for_half_a_second_and_a_wait_shows_what_is_left() {
     let pair = |id: &str| (SCARE.to_string(), id.to_string());
     let run = |ran: &[&str], waits: &[(&str, u32)]| BoxesRun {

@@ -38,6 +38,7 @@ const WIRE_WIDE: f32 = 1.8;
 const WIRE_REACH: f32 = 40.0;
 const GLOW: u8 = 5;
 const PALE: f32 = 0.45;
+const ACCENT_OF_A_STATE: f32 = 0.45;
 const FAR_APART: f32 = 100.0;
 const LETTERS_OF_TROUBLE: f32 = 320.0;
 
@@ -367,6 +368,10 @@ impl SnarlViewer<Shown> for Viewer<'_> {
         let shown = &snarl[node];
         let fill = match shown.step {
             None => self.look.colors.accent,
+            Some(Step::Play { .. }) => {
+                let accent = self.look.colors.accent;
+                default.fill.lerp_to_gamma(accent, ACCENT_OF_A_STATE)
+            }
             Some(_) => default.fill,
         };
         default.fill(self.color(shown, fill))

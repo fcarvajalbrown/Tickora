@@ -1,6 +1,6 @@
 use egui::{Rect, RichText, Ui, vec2};
 use tickora_core::path::AssetPath;
-use tickora_project::graph::Step;
+use tickora_project::graph::{FASTEST, LONGEST_BLEND, Step};
 use tickora_project::{Hundredths, Type, Unit, Value};
 
 use crate::details::{Details, words};
@@ -214,6 +214,10 @@ impl Pen<'_> {
                 let all = graph_edits::whose_waits().map(str::to_string);
                 listed(ui, place, label, &now, all)
             }
+            Part::Repeats | Part::InStep => {
+                let all = graph_edits::yes_or_no().map(str::to_string);
+                listed(ui, place, label, &now, all)
+            }
             Part::Is => {
                 let all = graph_edits::ways().iter();
                 listed(ui, place, label, &now, all.map(|(_, it)| it.to_string()))
@@ -238,6 +242,22 @@ impl Pen<'_> {
                 },
                 Unit::Seconds,
                 Value::Fixed(seconds.hundredths()),
+            ),
+            Step::Blend(seconds) => (
+                Type::Fixed {
+                    min: Hundredths::ZERO,
+                    max: LONGEST_BLEND,
+                },
+                Unit::Seconds,
+                Value::Fixed(seconds.hundredths()),
+            ),
+            Step::Play { speed, .. } if part == Part::Speed => (
+                Type::Fixed {
+                    min: Hundredths::whole(1),
+                    max: FASTEST,
+                },
+                Unit::Percent,
+                Value::Fixed(speed.hundredths()),
             ),
             _ => (Type::Text, Unit::None, Value::Text(now)),
         };
