@@ -502,8 +502,6 @@ Step 15. **Item** and **Meter** are two panels beside Details. *Window > Item* o
 
 An exit follows an arrival that gets another name, in every level and in the same step, for the person and for an agent: `exits_that_follow` in `crates/tickora-project/src/ways.rs`. Its level and its arrival were chosen from lists before. An exit in an old level drawn with letters stays as it is, and the list of warnings says that it arrives nowhere.
 
-The panel Meter says beside *On Screen* and *Effects* that the game does not show them yet, because step 11 is not finished.
-
 ### Choices left open
 
 Each was taken by the recommended way. None is decided. HPL3 describes all items in one text file, `config/Inventory.cfg` (see "HPL3" above). The research in `docs/` says nothing of a panel for items or of any of these six.

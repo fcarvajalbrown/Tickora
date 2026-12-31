@@ -202,7 +202,7 @@ pub(crate) fn parts(whole: &Row) -> Vec<Part> {
         entry(
             "on_screen",
             "On Screen",
-            "When the player sees it. The game does not show it yet",
+            "When the player sees it, as a bar in the top left corner",
             choice(&ON_SCREEN),
             whole.get("on_screen"),
             Value::Text("never".to_string()),
@@ -246,7 +246,7 @@ pub(crate) fn parts(whole: &Row) -> Vec<Part> {
             rows: whole.rows(SHOWS, |at, row| effect(at, row, whole)),
             asks_for_words: false,
             why_not: None,
-            note: Some("The game does not show or play these yet"),
+            note: None,
         }),
     ]
 }
@@ -358,5 +358,32 @@ mod tests {
             Meter::read(text.as_bytes()).unwrap_or_else(|error| panic!("{error}: {text}"));
         }
         assert!(new_row(&meter, MARKS, Some(" ")).is_err());
+    }
+}
+
+#[cfg(test)]
+mod panel_words {
+    use super::*;
+
+    #[test]
+    fn the_panel_does_not_deny_what_the_game_shows_and_plays() {
+        let mut said = Vec::new();
+        for part in parts(&Row::of(&Json::parse("{}").unwrap())) {
+            match part {
+                Part::Section(section) => {
+                    said.extend(section.entries.into_iter().map(|it| it.help))
+                }
+                Part::Rows(rows) => {
+                    said.extend(
+                        rows.note
+                            .into_iter()
+                            .chain(rows.why_not)
+                            .map(str::to_string),
+                    );
+                }
+            }
+        }
+        let denials: Vec<&String> = said.iter().filter(|it| it.contains("does not")).collect();
+        assert!(denials.is_empty(), "{denials:?}");
     }
 }
