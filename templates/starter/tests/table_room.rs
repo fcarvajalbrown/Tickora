@@ -82,7 +82,7 @@ fn the_scenario_of_the_table_room_passes() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR"));
     let run = Process::new(env!("CARGO_BIN_EXE_starter-game-mcp"))
         .current_dir(folder)
-        .args(["scenario", LEVEL])
+        .args(["scenario", "scenarios/table_room.json"])
         .output()
         .expect("the scenario runner starts");
     let report = String::from_utf8_lossy(&run.stdout);

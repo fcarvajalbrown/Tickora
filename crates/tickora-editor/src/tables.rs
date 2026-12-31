@@ -201,7 +201,8 @@ mod tests {
         };
         let one = written("", "meshes/a.obj", z_up).unwrap();
         let two = written(&one, "meshes/b.glb", z_up).unwrap();
-        assert!(two.contains("\"unit_cm\": 2.54") && two.contains("meshes/a.obj"));
+        let plain: String = two.split_whitespace().collect();
+        assert!(plain.contains("\"unit_cm\":2.54") && two.contains("meshes/a.obj"));
         let back = written(&two, "meshes/a.obj", Reading::default()).unwrap();
         assert!(!back.contains("meshes/a.obj") && back.contains("meshes/b.glb"));
         assert!(written("[", "meshes/a.obj", z_up).is_err());
