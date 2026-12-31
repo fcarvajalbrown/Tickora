@@ -17,14 +17,14 @@ const LEVELS: [&str; 5] = [
     "hanging_room",
 ];
 const SOLID: [(&str, Option<&str>, f64, f64); 6] = [
-    ("drawer", None, 3.0, 200_000.0),
-    ("lid", None, 1.0, 200_000.0),
-    ("lift", None, 0.1, 200_000.0),
-    ("loose_thing", Some("box"), 1.0, 200_000.0),
+    ("drawer", None, 3.0, 5_000.0),
+    ("lid", None, 1.0, 5_000.0),
+    ("lift", None, 0.1, 5_000.0),
+    ("loose_thing", Some("box"), 1.0, 5_000.0),
     ("loose_thing", Some("barrel"), 1.0, 500.0),
-    ("loose_thing", Some("ball"), 1.0, 200_000.0),
+    ("loose_thing", Some("ball"), 1.0, 5_000.0),
 ];
-const LONGEST: f64 = 200_000.0;
+const LONGEST: f64 = 5_000.0;
 const TICKS: u64 = 120;
 
 struct Room {
@@ -84,7 +84,13 @@ impl Room {
 fn a_solid_thing_of_a_wrong_size_is_refused_when_its_level_is_read() {
     let room = Room::copied("wrong-sizes");
     for (kind, shape, shortest, _) in SOLID {
-        for wrong in [shortest - 0.01, LONGEST + 0.01, 0.01, 10_000_000.0] {
+        for wrong in [
+            shortest - 0.01,
+            LONGEST + 0.01,
+            0.01,
+            200_000.0,
+            10_000_000.0,
+        ] {
             for axis in 0..3 {
                 let mut size = [50.0; 3];
                 size[axis] = wrong;
@@ -107,7 +113,7 @@ fn a_solid_thing_of_a_wrong_size_is_refused_when_its_level_is_read() {
 fn a_barrel_too_long_and_thin_to_build_is_refused_by_name() {
     let room = Room::copied("thin-barrels");
     let barrel = ("loose_thing", Some("barrel"));
-    for size in [[1.0, 1.0, 100_000.0], [100_000.0, 100_000.0, 1.0]] {
+    for size in [[1.0, 1.0, 5_000.0], [5_000.0, 5_000.0, 5.0]] {
         let (file, id, opened) = room.opened_with(barrel, size);
         let wanted = format!(
             "{file}: {id}: \"size\" makes a barrel the physics cannot build, it is too large or too long and thin; sides from 1 to 500 cm always build"

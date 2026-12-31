@@ -4,7 +4,7 @@ use crate::engine_kinds::{
 };
 use crate::kind::{Answers, Kind, Type, Unit, Value};
 use crate::number::Hundredths;
-use tickora_core::limits::{LONGEST_SOLID_SIDE_CM, SMALLEST_SOLID_SIDE_HUNDREDTHS_OF_CM};
+use tickora_core::limits::{LONGEST_MOVING_SIDE_CM, SMALLEST_SOLID_SIDE_HUNDREDTHS_OF_CM};
 
 const WILL_NOT_MOVE: &str = "It will not move.";
 
@@ -100,7 +100,7 @@ pub(crate) fn lift() -> Result<Kind, String> {
     )?
     .has(
         "size",
-        solid_size(SMALLEST_SOLID_SIDE_HUNDREDTHS_OF_CM, LONGEST_SOLID_SIDE_CM),
+        solid_size(SMALLEST_SOLID_SIDE_HUNDREDTHS_OF_CM, LONGEST_MOVING_SIDE_CM),
         Unit::Centimetres,
         box_of(160, 160, 10),
         "Full size of the platform: depth, width, thickness",

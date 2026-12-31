@@ -7,7 +7,9 @@ use crate::light_kind::light_box;
 use crate::machine_kinds::{ladder, ledge, lever, lift, wheel};
 use crate::number::Hundredths;
 use crate::text_file::MATERIAL_ENDING;
-use tickora_core::limits::{LONGEST_SOLID_SIDE_CM, THINNEST_LOOSE_PART_CM, THINNEST_LOOSE_WALL_CM};
+use tickora_core::limits::{
+    LONGEST_MOVING_SIDE_CM, THINNEST_LOOSE_PART_CM, THINNEST_LOOSE_WALL_CM,
+};
 
 pub const MODELS: [&str; 2] = [".glb", ".gltf"];
 pub const SOUNDS: [&str; 5] = [".wav", ".ogg", ".oga", ".mp3", ".flac"];
@@ -617,7 +619,10 @@ fn loose_thing() -> Result<Kind, String> {
     )?
     .has(
         "size",
-        solid_size(in_hundredths(THINNEST_LOOSE_PART_CM), LONGEST_SOLID_SIDE_CM),
+        solid_size(
+            in_hundredths(THINNEST_LOOSE_PART_CM),
+            LONGEST_MOVING_SIDE_CM,
+        ),
         Unit::Centimetres,
         box_of(30, 30, 30),
         "Full size of that outline: depth, width, height. A barrel and a ball stand in it",
@@ -721,7 +726,10 @@ fn drawer() -> Result<Kind, String> {
     )?
     .has(
         "size",
-        solid_size(in_hundredths(THINNEST_LOOSE_WALL_CM), LONGEST_SOLID_SIDE_CM),
+        solid_size(
+            in_hundredths(THINNEST_LOOSE_WALL_CM),
+            LONGEST_MOVING_SIDE_CM,
+        ),
         Unit::Centimetres,
         box_of(50, 45, 16),
         "Full size of the open box: depth, width, height",
@@ -739,7 +747,7 @@ fn drawer() -> Result<Kind, String> {
 fn lid() -> Result<Kind, String> {
     let lid = working("lid", "A lid the player lifts by hand; let go too early it falls shut")?
         .needs("model", Type::asset(&MODELS), Unit::None, "The lid, its origin in the middle of the edge with the hinge, lying along the forward arrow")?
-        .has("size", solid_size(in_hundredths(THINNEST_LOOSE_PART_CM), LONGEST_SOLID_SIDE_CM), Unit::Centimetres, box_of(50, 80, 4), "Full size: depth from the hinge, width, thickness")?
+        .has("size", solid_size(in_hundredths(THINNEST_LOOSE_PART_CM), LONGEST_MOVING_SIDE_CM), Unit::Centimetres, box_of(50, 80, 4), "Full size: depth from the hinge, width, thickness")?
         .has("opens_to", between(5.0, 170.0), Unit::Degrees, amount(100.0), "How far it turns; past 90 it stays open")?;
     moving_part(lid, 6.0, "It was lifted")
 }
