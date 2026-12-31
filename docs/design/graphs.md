@@ -85,6 +85,7 @@ What a run on GitHub has shown stands in "What the tests show" below, and nowher
 | It moves only the box under the pointer when its own list is empty | Places are set by us each frame, for all chosen boxes |
 | A wire let go on a box beside its pin is dropped | We look for the box under the pointer and wire it |
 | Ctrl and a drag takes wires away without asking the viewer (`draw_inputs`, `draw_outputs`) | After each release our file is compared with the library's wires |
+| A wire takes clicks from the boxes and pins above it (`show_snarl`) | While the pointer is on a box or a pin the wire has no place for the pointer. It is found by the id the library makes from its two pins |
 | Every box is laid out each frame | Off the screen and at small sizes our part of a box is only its size |
 | Letters above normal size are stretched, not drawn again (`crisp_magnified_text` scales the style, not the places) | Nothing. Above zoom 1 letters are less sharp |
 | Fields inside a moved layer tell a screen reader places in the graph, not on the screen; that is egui, not the library | Boxes and pins are named a second time at their true place. Fields are not |
@@ -100,7 +101,20 @@ What a run on GitHub has shown stands in "What the tests show" below, and nowher
 
 ### What the tests show
 
-Nothing yet: the panel was written while nothing could be built on this computer, and its first run on GitHub is not read. The time of 300 boxes on the library is not known; the test fails a release build above 4 ms.
+Run 52984528728, on GitHub's computers, Windows and Linux: the lint is clean, and 10 of the 13 tests of `tests/graph.rs` passed. The three that failed found two faults of the panel, both mended since and not run again yet:
+
+- **A short drag from a pin opened no list.** The panel asked for 8 points of movement where egui calls 6 a drag. It asks egui now. The boxes are also 10 narrower, so that two of them side by side leave room for a wire.
+- **A wire under the pointer took the click, also where it lies behind a box or ends at a pin.** So a right click on a pin with two wires cut one of them, and a click on a box could miss it. The library puts its wires above everything for clicks (`show_snarl` in `src/ui.rs`). While the pointer is on a box or a pin, the panel takes the place away from the wire (`leave_the_pointer_to_the_box`). `a_box_with_a_wire_behind_it_is_chosen_and_its_wire_is_not_cut` is new for it.
+
+**300 boxes cost 2.4 to 2.9 ms a frame**, measured on GitHub's computers in a release build and without the graphics card: only layout and shapes, the median of 200 frames, less the time of a frame without boxes. On Linux 2.39 ms with all boxes fitted (zoom 0.14) and 2.56 ms at zoom 1. The test fails above 4 ms. The drawing of our own that was thrown away cost 1.4 and 1.0 ms there. Nothing was measured on a GTX 1080.
+
+**The pictures** (`graph-panel-Linux`), looked at once by the agent that built it. Titles, lists, pins, wires and the words of a mistake read well. Beside Unreal's Blueprint editor these are worse:
+
+- every kind of box has the same grey head; Unreal gives events, actions and questions a colour each
+- a box has no picture of its object's kind
+- a pin of the order is a round dot; Unreal draws an arrow for order and dots for values
+- at zoom 0.14 the boxes are plain grey bars and nothing tells one from another
+- a wire that leads back to an earlier row runs behind the boxes between, and is hard to follow
 
 **Not built:** from G15 the boxes in `tickora_describe_kind`, the box in `tickora_object_events`, and the count of ten repairs by an agent. A function is removed by a button, and renamed only in the file. The *point at it* button of the Details panel is not beside the object of a box.
 
