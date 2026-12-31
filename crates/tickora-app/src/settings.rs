@@ -64,6 +64,7 @@ pub enum Field {
     FrameLimit,
     Sensitivity,
     InvertY,
+    HoldToCrouch,
     HeadMovement,
     ColourBlind,
     Subtitles,
@@ -75,7 +76,7 @@ pub enum Field {
 }
 
 impl Field {
-    pub const ALL: [Field; 16] = [
+    pub const ALL: [Field; 17] = [
         Field::Volume,
         Field::Brightness,
         Field::ViewWidth,
@@ -84,6 +85,7 @@ impl Field {
         Field::FrameLimit,
         Field::Sensitivity,
         Field::InvertY,
+        Field::HoldToCrouch,
         Field::HeadMovement,
         Field::ColourBlind,
         Field::Subtitles,
@@ -122,6 +124,7 @@ impl Field {
             Field::FrameLimit => "Frame limit",
             Field::Sensitivity => "Mouse sensitivity",
             Field::InvertY => "Invert Y",
+            Field::HoldToCrouch => "Hold to crouch",
             Field::HeadMovement => "Head movement",
             Field::ColourBlind => "Colour-blind mode",
             Field::Subtitles => "Subtitles",
@@ -182,6 +185,7 @@ pub struct Settings {
     pub frame_limit: u32,
     pub sensitivity: f64,
     pub invert_y: bool,
+    pub hold_to_crouch: bool,
     pub head_movement: u32,
     pub colour_blind: ColourBlind,
     pub subtitles: Subtitles,
@@ -201,6 +205,7 @@ impl Default for Settings {
             frame_limit: 0,
             sensitivity: 1.0,
             invert_y: false,
+            hold_to_crouch: false,
             head_movement: HEAD_STEPS,
             colour_blind: ColourBlind::default(),
             subtitles: Subtitles::default(),
@@ -213,7 +218,7 @@ impl Default for Settings {
 impl Stored for Settings {
     fn to_text(&self) -> String {
         let mut text = format!(
-            "volume={}\nbrightness={}\nfullscreen={}\nvsync={}\nframe_limit={}\nsensitivity={}\ninvert_y={}\nhead_bob={}\ncolour_blind={}\nsubtitles={}\ntext_size={}\n",
+            "volume={}\nbrightness={}\nfullscreen={}\nvsync={}\nframe_limit={}\nsensitivity={}\ninvert_y={}\nhold_to_crouch={}\nhead_bob={}\ncolour_blind={}\nsubtitles={}\ntext_size={}\n",
             self.volume,
             self.brightness,
             self.fullscreen,
@@ -221,6 +226,7 @@ impl Stored for Settings {
             self.frame_limit,
             self.sensitivity,
             self.invert_y,
+            self.hold_to_crouch,
             self.head_movement,
             colour_blind_name(self.colour_blind),
             self.subtitles.name(),
@@ -253,6 +259,7 @@ impl Stored for Settings {
             "frame_limit" => listed(value, &FRAME_LIMITS, &mut self.frame_limit),
             "sensitivity" => within(value, SENSITIVITY.0, SENSITIVITY.1, &mut self.sensitivity),
             "invert_y" => flag(value, &mut self.invert_y),
+            "hold_to_crouch" => flag(value, &mut self.hold_to_crouch),
             "head_bob" => within(value, 0, HEAD_STEPS, &mut self.head_movement),
             "colour_blind" => {
                 let mut kinds = ColourBlind::ALL.into_iter();
@@ -464,6 +471,7 @@ impl Chosen {
                 self.sensitivity_of_the_start = None;
             }
             Field::InvertY => kept.invert_y = !kept.invert_y,
+            Field::HoldToCrouch => kept.hold_to_crouch = !kept.hold_to_crouch,
             Field::HeadMovement => {
                 let next = kept.head_movement.saturating_add_signed(direction);
                 kept.head_movement = next.min(HEAD_STEPS);
@@ -509,6 +517,7 @@ impl Chosen {
             Field::FrameLimit => now.frame_limit.to_string(),
             Field::Sensitivity => format!("{:.1}", now.sensitivity),
             Field::InvertY => switch(now.invert_y),
+            Field::HoldToCrouch => switch(now.hold_to_crouch),
             Field::HeadMovement => now.head_movement.to_string(),
             Field::ColourBlind => {
                 let label = colour_blind_label(now.colour_blind);
