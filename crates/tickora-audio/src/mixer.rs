@@ -9,6 +9,7 @@ use tickora_core::rng::Rng;
 use crate::bank::{Attenuation, Envelope, SoundBank, SoundDef, SoundId, Source};
 use crate::capture::BlockSummary;
 use crate::component::{Listener, PlaySound, SoundEmitter, audio_rng};
+use crate::ears::{Direction, Ears, Head, Turning, rounded};
 use crate::echo::{Echo, Echoes, carried};
 use crate::format::{AudioFormat, MAX_SAMPLE};
 use crate::graph::{Levels, MixGraph, SubmixId};
@@ -35,6 +36,7 @@ pub struct Surroundings<'a> {
     pub occluder: Option<&'a dyn Occluder>,
     pub echo: Option<Echo>,
     pub music: Option<MusicCue<'a>>,
+    pub head_pitch: Fx,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -84,6 +86,7 @@ struct Voice {
     sent: i64,
     occlusion: i64,
     muffle: Muffle,
+    head: Option<Box<Head>>,
 }
 
 #[derive(Clone, Copy)]
@@ -123,6 +126,7 @@ impl Voice {
             sent: 0,
             occlusion: 0,
             muffle: Muffle::default(),
+            head: None,
         };
         if let Origin::At(_) = origin {
             voice.end = Some(voice.one_shot_length(def, rate));
@@ -378,6 +382,18 @@ pub fn spatial_gains(
     pan_gains(pan).map(|channel| mul_fx(channel, gain))
 }
 
+fn part_way(from: i64, to: i64, index: usize, samples: usize) -> i64 {
+    if from == to {
+        to
+    } else {
+        from + (to - from) * (index as i64 + 1) / samples as i64
+    }
+}
+
+fn mixed(panned: i64, worn: i64, share: i64) -> i64 {
+    panned - mul_fx(panned, share) + mul_fx(worn, share)
+}
+
 pub struct Mixer {
     format: AudioFormat,
     bank: Arc<SoundBank>,
@@ -390,6 +406,10 @@ pub struct Mixer {
     echoes: Echoes,
     music: MusicPlayer,
     music_feeds: SubmixId,
+    ears: Ears,
+    headphones: bool,
+    worn: i64,
+    ringing: Vec<(SubmixId, Vec<[i64; 2]>)>,
 }
 
 impl Mixer {
@@ -414,6 +434,10 @@ impl Mixer {
             echoes: Echoes::new(format.sample_rate(), samples),
             music: MusicPlayer::new(format.sample_rate()),
             music_feeds,
+            ears: Ears::new(format.sample_rate()),
+            headphones: false,
+            worn: 0,
+            ringing: Vec::new(),
         })
     }
 
@@ -440,6 +464,7 @@ impl Mixer {
 
     pub fn set_levels(&mut self, levels: Levels) {
         self.graph.set_levels(levels);
+        self.headphones = levels.headphones;
     }
 
     pub fn voices(&self) -> usize {
@@ -469,6 +494,16 @@ impl Mixer {
             .map(|(_, listener)| *listener);
         let samples = self.format.samples_per_tick() as usize;
         let mut buses = vec![vec![[0i64; 2]; samples]; self.graph.len()];
+        for (submix, tail) in self.ringing.drain(..) {
+            for (into, from) in buses[submix.0 as usize].iter_mut().zip(tail) {
+                into[0] += from[0];
+                into[1] += from[1];
+            }
+        }
+        let worn_from = self.worn;
+        let worn_to = if self.headphones { UNITY } else { 0 };
+        self.worn = worn_to;
+        let is_worn = worn_from + worn_to > 0;
         let voices = self.voices.len() as u32;
         let rate = self.format.sample_rate();
         for voice in &mut self.voices {
@@ -537,18 +572,30 @@ impl Mixer {
                     submix: def.submix,
                 }));
             }
+            let aim = match (positional && is_worn, listener, location) {
+                (true, Some(listener), Some(location)) => {
+                    let near = distance_gain(&def.attenuation, Some(&listener), Some(location));
+                    let loudness = mul_fx(mul_fx(near, voice.gain.raw()), duck(occlusion_to));
+                    let direction = Direction::of(&listener, around.head_pitch, location);
+                    Some(self.ears.aim(direction, loudness))
+                }
+                (true, ..) => voice.head.as_ref().map(|head| head.fading_out()),
+                _ => None,
+            };
+            let known = voice.head.take().filter(|head| !head.is_silent());
+            let mut head = aim
+                .filter(|aim| known.is_some() || !aim.is_silent())
+                .map(|aim| {
+                    let head = known.unwrap_or_else(|| Box::new(Head::facing(&aim)));
+                    (head.turning_to(&aim, samples), aim, head)
+                });
+            let mut heard = 0;
             let rates = voice.rates(def, rate);
             for (index, frame) in buses[def.submix.0 as usize].iter_mut().enumerate() {
                 if voice.finished() {
                     break;
                 }
-                let along = |from: i64, to: i64| {
-                    if from == to {
-                        to
-                    } else {
-                        from + (to - from) * (index as i64 + 1) / samples as i64
-                    }
-                };
+                let along = |from: i64, to: i64| part_way(from, to, index, samples);
                 let level = voice.level(&def.envelope);
                 let mut sides = voice.next(def, rates);
                 if positional && sides[0] != sides[1] {
@@ -561,15 +608,47 @@ impl Mixer {
                         .apply(sides[0], along(occlusion_from, occlusion_to));
                     sides = [value; 2];
                 }
-                frame[0] += mul_fx(sides[0], along(from[0], to[0]));
-                frame[1] += mul_fx(sides[1], along(from[1], to[1]));
+                let mut placed = [
+                    mul_fx(sides[0], along(from[0], to[0])),
+                    mul_fx(sides[1], along(from[1], to[1])),
+                ];
+                if let Some((turning, _, head)) = &mut head {
+                    let share = along(worn_from, worn_to);
+                    let worn = head.next(&self.ears, turning, sides[0]);
+                    placed = [0, 1].map(|ear| mixed(placed[ear], worn[ear], share));
+                }
+                frame[0] += placed[0];
+                frame[1] += placed[1];
                 if is_echoing {
                     let both = (sides[0] + sides[1]) / 2;
                     self.echoes
                         .send(index, mul_fx(both, along(sent_from, sent_to)));
                 }
                 voice.played += 1;
+                heard = index + 1;
             }
+            let Some((_, aim, mut head)) = head else {
+                continue;
+            };
+            if !voice.finished() {
+                head.settle(&aim);
+                voice.head = Some(head);
+                continue;
+            }
+            let mut tail = Vec::new();
+            for index in heard..heard + self.ears.ringing_samples() {
+                let share = part_way(worn_from, worn_to, index.min(samples - 1), samples);
+                let worn = head.next(&self.ears, &Turning::DONE, 0);
+                let worn = worn.map(|ear| mul_fx(ear, share));
+                match buses[def.submix.0 as usize].get_mut(index) {
+                    Some(frame) => {
+                        frame[0] += worn[0];
+                        frame[1] += worn[1];
+                    }
+                    None => tail.push(worn),
+                }
+            }
+            self.ringing.push((def.submix, tail));
         }
         for voice in self.voices.iter().filter(|voice| voice.finished()) {
             self.events.push(VoiceEvent::End {
@@ -598,6 +677,7 @@ impl Mixer {
             .map(|frame| {
                 frame.map(|value| {
                     let value = mul_fx(value, master_gain.raw());
+                    let value = if is_worn { rounded(value) } else { value };
                     if value.abs() > i64::from(MAX_SAMPLE) {
                         clipped += 1;
                     }
