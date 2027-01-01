@@ -168,13 +168,13 @@ fn the_sample_is_written_the_way_the_editor_writes_it() {
         "sparks",
         "stair_shape",
         "steam",
+        "stick_area",
         "trigger",
         "trolley",
-        "stick_area",
         "water",
-        "zoom_area",
         "wedge_shape",
         "wheel",
+        "zoom_area",
     ];
     assert_eq!(missing, not_shown_yet);
 }

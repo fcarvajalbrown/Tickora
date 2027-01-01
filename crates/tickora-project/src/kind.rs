@@ -801,7 +801,8 @@ mod tests {
                 "trolley",
                 "water",
                 "wedge_shape",
-                "wheel"
+                "wheel",
+                "zoom_area"
             ]
         );
         for kind in kinds.iter().chain([kinds.world()]) {

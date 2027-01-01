@@ -1,10 +1,13 @@
 use std::path::Path;
+use std::sync::Arc;
 
 use starter_game::cellar::Cellar;
 use starter_game::command::Command;
+use starter_game::level::Plan;
 use starter_game::look;
 use starter_game::parts::Outcome;
 use tickora_app::Place;
+use tickora_audio::component::audio_rng;
 use tickora_core::fx::Fx;
 use tickora_core::input::InputLog;
 use tickora_core::noise::Location;
@@ -318,4 +321,87 @@ fn the_view_comes_near_the_plate_looks_at_it_and_goes_back() {
     assert_eq!(look::view_width(play.cellar(), usual), usual);
     assert!(play.cellar().things().objects().near().is_none());
     play.runner = play.saved_and_loaded();
+}
+
+fn changed(changes: &[(&str, &str)]) -> Play {
+    let mut text = include_str!("../levels/socket_room.level.json").to_string();
+    for (from, to) in changes {
+        assert!(text.contains(from), "{from}");
+        text = text.replace(from, to);
+    }
+    let plan = Plan::read(text.as_bytes()).unwrap();
+    let cellar = Cellar::new(Arc::new(plan), audio_rng(SEED));
+    Play {
+        runner: Runner::new(cellar, SEED),
+        log: InputLog::new(),
+    }
+}
+
+#[test]
+fn a_look_or_an_action_brings_the_view_near_and_it_goes_back_by_itself() {
+    let looks = (
+        r#""prompt": "look at the plate""#,
+        r#""starts_by": "look", "lasts": 1, "look_time": 0.5"#,
+    );
+    let mut play = changed(&[looks]);
+    let near = |play: &Play| play.cellar().things().objects().near().is_some();
+    play.walks_to(340.0, 110.0);
+    play.faces([300.0, 400.0, 148.0]);
+    play.wait(60);
+    assert!(!near(&play));
+    play.faces([300.0, 4.0, 148.0]);
+    play.wait(20);
+    assert!(!near(&play));
+    play.wait(15);
+    assert!(near(&play));
+    play.wait(140);
+    assert_eq!(play.happened("went_back"), 1);
+    play.wait(120);
+    assert!(!near(&play));
+    play.faces([300.0, 400.0, 148.0]);
+    play.wait(5);
+    play.faces([300.0, 4.0, 148.0]);
+    play.wait(40);
+    assert!(near(&play));
+
+    let by_action = (
+        r#""prompt": "look at the plate""#,
+        r#""starts_by": "action""#,
+    );
+    let mut play = changed(&[by_action]);
+    play.wait(5);
+    play.console("act Plate zoom_in");
+    play.wait(40);
+    assert!(near(&play));
+    play.console("act Plate zoom_out");
+    play.wait(40);
+    assert!(!near(&play));
+}
+
+#[test]
+fn a_name_decides_what_fits_a_thing_keeps_its_turn_and_may_have_to_stay() {
+    let fits = r#""fits": "loose_thing-so30""#;
+    let by_name = r#""fits_named": "crate", "turns": false, "lets_out": false"#;
+    let mut play = changed(&[(fits, by_name)]);
+    play.walks_to(200.0, 300.0);
+    let before = play.thing("loose_thing-so30").place.turn;
+    play.lifts("loose_thing-so30");
+    play.carries_to_the_socket(125.0);
+    assert_eq!(play.socket_holds().as_deref(), Some("loose_thing-so30"));
+    play.wait(60);
+    let stuck = play.thing("loose_thing-so30").place.turn;
+    assert_ne!(stuck, tickora_physics::Rotation::default());
+    assert_ne!(stuck, before);
+    play.walks_to(400.0, 388.0);
+    play.faces([420.0, 465.0, 110.0]);
+    assert_eq!(play.prompt(), None);
+    play.says(Command::Use);
+    assert_eq!(play.cellar().holds(), None);
+
+    let mut play = changed(&[(fits, by_name)]);
+    play.console("act Socket switch_off");
+    play.walks_to(200.0, 300.0);
+    play.lifts("loose_thing-so30");
+    play.carries_to_the_socket(125.0);
+    assert_eq!(play.socket_holds(), None);
 }

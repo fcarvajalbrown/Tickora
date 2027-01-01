@@ -24,6 +24,7 @@ use tickora_project::graph::GraphFile;
 use tickora_project::{Hundredths, Kinds, Level, PARTICLE_PRESETS, Value};
 
 const RIGGING: [&str; 4] = ["rope", "rail", "cart", "trolley"];
+const STICK_AND_ZOOM: [&str; 2] = ["stick_area", "zoom_area"];
 const HEAD: &str = "mesh-head";
 const FLASK: &str = "mesh-flsk";
 const LIGHT: &str = "point_light-cld4";
@@ -268,8 +269,10 @@ fn the_ground_menu_adds_every_kind_that_games_play_where_the_click_was() {
     hands.choose(&["Add"]);
     hands.keep_picture("ground-menu");
     assert!(hands.shows("Ropes and Carts"));
+    assert!(hands.shows("Stick and Zoom"));
     for kind in Kinds::engine().iter() {
-        if PARTICLE_PRESETS.contains(&kind.name()) || RIGGING.contains(&kind.name()) {
+        let has_a_menu = [&PARTICLE_PRESETS[..], &RIGGING, &STICK_AND_ZOOM];
+        if has_a_menu.concat().contains(&kind.name()) {
             continue;
         }
         let name = tickora_editor::fields::title(kind.name());
