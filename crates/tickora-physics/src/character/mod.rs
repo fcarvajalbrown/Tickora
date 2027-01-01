@@ -1,4 +1,5 @@
 pub mod climb;
+mod fly;
 mod ground;
 mod motion;
 mod pushing;
