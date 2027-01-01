@@ -28,10 +28,11 @@ use crate::level::CollisionLevel;
 use crate::material::{CollisionProfile, PhysicalMaterial};
 use crate::query::Channel;
 use crate::shape::{Geometry, Placement, mass_of};
+use crate::tied::Tied;
 use crate::turn::Rotation;
 use crate::units::{centimetres, metres, plain, solver_plain, to_fx, to_metres, to_real};
 
-const TICK: Real = Real::from_raw(Real::ONE.raw() / 60);
+pub(crate) const TICK: Real = Real::from_raw(Real::ONE.raw() / 60);
 const SUBSTEPS: i32 = 4;
 const GRAVITY_CM: i32 = 981;
 const TOP_SPEED: Real = Real::from_int(50);
@@ -57,6 +58,7 @@ pub struct PhysicsWorld {
     pub(crate) solver: World,
     pub(crate) bodies: BTreeMap<Entity, Entry>,
     pub(crate) hung: BTreeMap<Entity, Hung>,
+    pub(crate) tied: BTreeMap<Entity, Tied>,
     pub(crate) materials: Vec<PhysicalMaterial>,
     pub(crate) level: Option<CollisionLevel>,
     pub(crate) level_print: u64,
@@ -81,6 +83,12 @@ fn filter(profile: &CollisionProfile) -> Filter {
         mask_bits: QUERY_BIT | bodies,
         group_index: 0,
     }
+}
+
+pub(crate) fn loose_filter(profile: &CollisionProfile) -> Filter {
+    let mut meets = filter(profile);
+    meets.category_bits |= LOOSE_BIT;
+    meets
 }
 
 fn owner_code(entity: Entity) -> u64 {
@@ -110,6 +118,7 @@ impl PhysicsWorld {
             solver,
             bodies: BTreeMap::new(),
             hung: BTreeMap::new(),
+            tied: BTreeMap::new(),
             materials: Vec::new(),
             level: None,
             level_print: 0,
@@ -118,7 +127,7 @@ impl PhysicsWorld {
         }
     }
 
-    fn surface(&mut self, material: &PhysicalMaterial) -> SurfaceMaterial {
+    pub(crate) fn surface(&mut self, material: &PhysicalMaterial) -> SurfaceMaterial {
         let known = self.materials.iter().position(|one| one == material);
         let index = known.unwrap_or_else(|| {
             self.materials.push(material.clone());
@@ -132,7 +141,12 @@ impl PhysicsWorld {
         }
     }
 
-    fn add_shape(&mut self, body: BodyId, def: &ShapeDef, geometry: &Geometry) -> ShapeId {
+    pub(crate) fn add_shape(
+        &mut self,
+        body: BodyId,
+        def: &ShapeDef,
+        geometry: &Geometry,
+    ) -> ShapeId {
         match geometry {
             Geometry::Sphere(ball) => create_sphere_shape(&mut self.solver, body, def, ball),
             Geometry::Capsule(capsule) => {
@@ -148,10 +162,11 @@ impl PhysicsWorld {
         setup: BodySetup,
         place: Placement,
     ) -> Result<(), PhysicsError> {
-        let mut meets = filter(&setup.profile);
-        if setup.mobility == Mobility::Dynamic {
-            meets.category_bits |= LOOSE_BIT;
-        }
+        let meets = if setup.mobility == Mobility::Dynamic {
+            loose_filter(&setup.profile)
+        } else {
+            filter(&setup.profile)
+        };
         self.spawn_meeting(entity, setup, place, meets)
     }
 
@@ -241,6 +256,7 @@ impl PhysicsWorld {
     }
 
     pub fn remove_body(&mut self, entity: Entity) -> bool {
+        self.untie_all_from(entity);
         let Some(entry) = self.bodies.remove(&entity) else {
             return false;
         };

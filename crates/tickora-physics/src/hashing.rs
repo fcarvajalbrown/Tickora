@@ -61,6 +61,10 @@ fn joint(hasher: &mut StateHasher, joint: &JointSim) {
                 [it.motor_speed, it.lower_translation, it.upper_translation],
             );
         }
+        JointUnion::Distance(it) => {
+            reals(hasher, [it.max_length, it.upper_impulse]);
+            reals(hasher, [it.lower_impulse, it.impulse]);
+        }
         _ => {}
     }
 }
@@ -169,6 +173,12 @@ impl PhysicsWorld {
         for (entity, hung) in &self.hung {
             hasher.write_u32(entity.index());
             let id = get_joint_full_id(&self.solver, hung.joint);
+            joint(hasher, get_joint_sim_ref(&self.solver, id));
+        }
+        for (entity, tied) in &self.tied {
+            hasher.write_u32(entity.index());
+            hasher.write_u32(tied.thing.index());
+            let id = get_joint_full_id(&self.solver, tied.joint);
             joint(hasher, get_joint_sim_ref(&self.solver, id));
         }
     }
