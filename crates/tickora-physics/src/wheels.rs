@@ -1,7 +1,7 @@
 use tickora_core::ecs::Entity;
 use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
-use tickora_solver::body::{body_apply_force, body_set_target_transform};
+use tickora_solver::body::{body_apply_force, body_set_mass_data, body_set_target_transform};
 use tickora_solver::types::ShapeDef;
 
 use crate::body::BodySetup;
@@ -9,8 +9,8 @@ use crate::error::PhysicsError;
 use crate::hung::{along, minus, plus, times};
 use crate::material::PhysicalMaterial;
 use crate::query::{Channel, QueryParams};
-use crate::shape::{Placed, Placement, Shape};
-use crate::units::metres;
+use crate::shape::{Placed, Placement, Shape, mass_of};
+use crate::units::{metres, to_real};
 use crate::world::{PhysicsWorld, TICK};
 
 const TICKS_PER_SECOND: Fx = Fx::from_int(60);
@@ -75,6 +75,10 @@ impl PhysicsWorld {
             let geometry = wheel.geometry().ok_or_else(flat)?;
             self.add_shape(id, &def, &geometry);
         }
+        let setup = &self.bodies[&entity].setup;
+        let flat = || PhysicsError::setup("has wheels and no volume of its own");
+        let mass = mass_of(&setup.shapes, to_real(setup.mass)).ok_or_else(flat)?;
+        body_set_mass_data(&mut self.solver, id, mass);
         Ok(())
     }
 
