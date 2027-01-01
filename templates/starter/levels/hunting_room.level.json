@@ -225,7 +225,6 @@
         "alert_sound": "audio/creature_alert.wav",
         "breath_sound": "audio/creature_breath.wav",
         "caught_sound": "audio/caught.wav",
-        "combs_places": 3,
         "combs_within": 900,
         "mind": "hunter",
         "moves_on_after": 20,
