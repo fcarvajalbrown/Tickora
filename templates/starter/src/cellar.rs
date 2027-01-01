@@ -10,7 +10,7 @@ use tickora_audio::component::{self as audio, Listener, PlaySound, SoundEmitter}
 use tickora_audio::{
     Block, Mixer, Mood, MusicCue, Occluder, Score, SoundId, Surroundings, TakeHistory,
 };
-use tickora_core::console::Line;
+use tickora_core::console::{IS_BUILT_IN, Line};
 use tickora_core::ecs::{Component, Entity, World};
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
@@ -520,6 +520,9 @@ impl Cellar {
     }
 
     fn hear_the_console(&mut self, line: Line) {
+        if !IS_BUILT_IN {
+            return;
+        }
         let words = line.words();
         let (name, rest) = words.split_first().expect("a line has a word");
         if let Some(ours) = OURS.iter().find(|order| order.name == name) {

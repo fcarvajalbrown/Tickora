@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use tickora_core::console::{Line, Word};
+use tickora_core::console::{IS_BUILT_IN, Line, Word};
 use tickora_core::ecs::World;
 use tickora_core::hash::StateHasher;
 use tickora_core::noise::Location;
@@ -100,6 +100,9 @@ impl Bent {
 }
 
 pub fn words_of_the_level() -> Vec<Word> {
+    if !IS_BUILT_IN {
+        return Vec::new();
+    }
     WORDS
         .iter()
         .map(|(name, takes, about)| Word::new(name, takes, about))
@@ -107,6 +110,9 @@ pub fn words_of_the_level() -> Vec<Word> {
 }
 
 pub fn words_of_the_scripts(scripts: &Scripts) -> Vec<Word> {
+    if !IS_BUILT_IN {
+        return Vec::new();
+    }
     let names = scripts.names().into_iter();
     let ours = names.filter_map(|name| {
         let short = name.strip_prefix(OF_A_SCRIPT)?;
@@ -194,6 +200,9 @@ impl Objects {
     }
 
     pub fn hear_the_console(&mut self, line: Line, here: Here, scripts: &Scripts) -> Asked {
+        if !IS_BUILT_IN {
+            return Asked::Nothing;
+        }
         let words = line.words();
         let Some((name, rest)) = words.split_first() else {
             return Asked::Nothing;
@@ -217,6 +226,9 @@ impl Objects {
         here: Here,
         scripts: &Scripts,
     ) -> Result<(String, Asked), String> {
+        if !IS_BUILT_IN {
+            return Err(String::new());
+        }
         let world = here.world;
         let plan = self.plan();
         let mut asked = Asked::Nothing;
@@ -420,6 +432,9 @@ impl Objects {
         scripts: &Scripts,
         meters: &Meters,
     ) -> Vec<String> {
+        if !IS_BUILT_IN {
+            return Vec::new();
+        }
         let plan = self.plan();
         let objects = |is_one: fn(&Row) -> bool| {
             let rows = plan.rows.iter().filter(|row| is_one(row));

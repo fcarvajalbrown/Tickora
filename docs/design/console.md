@@ -32,13 +32,14 @@ It is our own, after Quake, because it has to speak through the recorded inputs 
 
 ## Left out of a finished game
 
-`tools/package/package.py` builds with `TICKORA_CONSOLE=off` unless `tickora.json` has `"console": true`. Then `IS_BUILT_IN` is false when the program is compiled: the key does nothing and is not on the page of controls, and a recorded line is refused. The packer looks for the greeting of the console in both programs and stops when it finds it. With `"console": true` the `README.txt` of the package tells the player about it.
+`tools/package/package.py` builds with `TICKORA_CONSOLE=off` unless `tickora.json` has `"console": true`. Then `IS_BUILT_IN` is false when the program is compiled, and the compiler leaves out what stands behind it: the key does nothing and is not on the page of controls, and a recorded line is refused. The packer looks for the greeting of the console in both programs and stops when it finds it. With `"console": true` the `README.txt` of the package tells the player about it.
 
 A recording in which the console was used is therefore not read by a finished game without it.
 
 ## Limits
 
 - It is in English.
+- A command that a game adds in Rust has to begin with a look at `IS_BUILT_IN`, as `words` and `hear_the_console` of the starter do, or its words stay in the finished program, where nothing calls them.
 - It opens while the game is played, not in a menu or after the end.
 - In the editor's Play, Esc ends the game also while the console is open. The key that opened it closes it.
 - While time does not run as usual there is no sound.

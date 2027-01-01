@@ -119,12 +119,18 @@ impl Default for Console {
 }
 
 fn own_words() -> Vec<Word> {
+    if !IS_BUILT_IN {
+        return Vec::new();
+    }
     OWN.iter()
         .map(|(name, takes, about)| Word::new(name, takes, about))
         .collect()
 }
 
 fn all_words<G: Game>(game: &G) -> Vec<Word> {
+    if !IS_BUILT_IN {
+        return Vec::new();
+    }
     let mut words = own_words();
     words.extend(game.console_words());
     words.sort_by(|a, b| a.name.cmp(&b.name));
@@ -213,6 +219,9 @@ impl Console {
     }
 
     pub(crate) fn hear<G: Game>(&mut self, input: KeyInput, game: &mut G) -> bool {
+        if !IS_BUILT_IN {
+            return false;
+        }
         if !self.is_there() || !input.pressed || !game.running() {
             return false;
         }
@@ -260,6 +269,9 @@ impl Console {
     }
 
     fn open(&mut self) {
+        if !IS_BUILT_IN {
+            return;
+        }
         self.is_open = true;
         self.skips_text = true;
         if self.rows.is_empty() {
@@ -278,6 +290,9 @@ impl Console {
     }
 
     pub(crate) fn text(&mut self, text: &str) {
+        if !IS_BUILT_IN {
+            return;
+        }
         if !self.is_open() || std::mem::take(&mut self.skips_text) {
             return;
         }
@@ -316,6 +331,9 @@ impl Console {
     }
 
     fn complete<G: Game>(&mut self, game: &G) {
+        if !IS_BUILT_IN {
+            return;
+        }
         let (line, after) = self.line.split_at(self.caret);
         let after = after.to_string();
         let mut before = words(line);
@@ -356,6 +374,9 @@ impl Console {
     }
 
     fn enter<G: Game>(&mut self, game: &mut G) {
+        if !IS_BUILT_IN {
+            return;
+        }
         let line = std::mem::take(&mut self.line);
         self.write(String::new());
         self.recalled = None;
@@ -374,6 +395,9 @@ impl Console {
     }
 
     fn obey<G: Game>(&mut self, line: &str, game: &mut G) {
+        if !IS_BUILT_IN {
+            return;
+        }
         let words = words(line);
         let Some((name, rest)) = words.split_first() else {
             return;
@@ -397,6 +421,9 @@ impl Console {
         rest: &[String],
         game: &G,
     ) -> Result<String, String> {
+        if !IS_BUILT_IN {
+            return Ok(String::new());
+        }
         let usage = || {
             let word = own_words().into_iter().find(|word| word.name == name);
             format!("it is: {}", word.map_or(String::new(), |it| it.usage()))
@@ -507,6 +534,9 @@ impl Console {
     }
 
     pub(crate) fn draw<G: Game>(&self, picture: &mut Picture, game: &G, size: (u32, u32)) {
+        if !IS_BUILT_IN {
+            return;
+        }
         if !self.is_there() {
             return;
         }
@@ -526,6 +556,9 @@ impl Console {
     }
 
     fn draw_stats(&self, canvas: &mut Canvas, readout: Readout, scene: &Scene3) {
+        if !IS_BUILT_IN {
+            return;
+        }
         let readout = readout.count(scene);
         let memory = self.memory.as_ref().and_then(|memory| {
             let megabytes = memory.lock().unwrap_or_else(PoisonError::into_inner);
@@ -553,6 +586,9 @@ impl Console {
     }
 
     fn draw_rows(&self, canvas: &mut Canvas) {
+        if !IS_BUILT_IN {
+            return;
+        }
         let metrics = canvas.metrics();
         let face = metrics.face(metrics.small);
         let (line, edge) = (face.line as i32, face.size as i32);
