@@ -2,6 +2,7 @@ use std::io::Write;
 
 use serde_json::Value;
 use tickora_audio::{Block, Capture, Levels, Mixer, wav};
+use tickora_core::debugging::{Values, Watched};
 use tickora_core::ecs::World;
 use tickora_core::input::{InputCodec, InputLog};
 use tickora_core::save::Save;
@@ -72,6 +73,16 @@ pub trait Host {
     fn scene3(&self) -> Scene3;
 
     fn watched(&self) -> Option<Watcher> {
+        None
+    }
+
+    fn be_debugged(&mut self, _by: &Watched) {}
+
+    fn script(&self, _file: &str) -> Option<String> {
+        None
+    }
+
+    fn values(&self, _object: Option<&str>) -> Option<Values> {
         None
     }
 

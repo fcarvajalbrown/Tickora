@@ -62,12 +62,17 @@ fn path(text: &str) -> AssetPath {
     AssetPath::new(text).unwrap()
 }
 
+fn a_game_with_knocks(name: &str) -> Copy {
+    let game = a_copy_of_the_game(name);
+    for (file, text) in [(LEVEL, LEVEL_TEXT), (SCRIPT, TEXT), (GRAPH, DRAWN)] {
+        std::fs::write(game.0.join(file), text).unwrap();
+    }
+    game
+}
+
 impl Maker {
     fn new(name: &str) -> Maker {
-        let game = a_copy_of_the_game(name);
-        for (file, text) in [(LEVEL, LEVEL_TEXT), (SCRIPT, TEXT), (GRAPH, DRAWN)] {
-            std::fs::write(game.0.join(file), text).unwrap();
-        }
+        let game = a_game_with_knocks(name);
         let editor = Maker::open(&game.0);
         Maker { editor, game }
     }
@@ -467,4 +472,93 @@ fn an_agent_marks_a_line_steps_reads_and_changes_values_through_its_tools() {
     );
     let ran = told["ran"].as_array().unwrap();
     assert!(ran.iter().any(|row| row["function"] == "knock"));
+}
+
+struct Alone {
+    agent: Agent,
+    _game: Copy,
+}
+
+impl Alone {
+    fn new(name: &str) -> Alone {
+        let game = a_game_with_knocks(name);
+        let agent = Agent::start(&game.0);
+        let mut alone = Alone { agent, _game: game };
+        alone.begins_again();
+        alone
+    }
+
+    fn begins_again(&mut self) {
+        let start = json!({ "seed": SEED, "start": "knocks" });
+        self.agent.call("tickora_reset", start);
+    }
+
+    fn steps(&mut self, ticks: u64) -> Value {
+        self.agent.call("tickora_step", json!({ "ticks": ticks }))
+    }
+
+    fn debug(&mut self, order: &str, mut more: Value) -> Value {
+        more["game"] = json!("alone");
+        more["do"] = json!(order);
+        self.agent.call("tickora_debug", more)
+    }
+
+    fn goes(&mut self, order: &str) -> Value {
+        self.debug(order, json!({}))["now"]["line"].clone()
+    }
+}
+
+#[test]
+fn a_mark_ends_the_steps_of_an_agent_that_plays_alone_and_changes_no_hash() {
+    let mut alone = Alone::new("debug-alone");
+    let unmarked = alone.steps(100);
+    assert!(unmarked.get("stands_at").is_none(), "{unmarked}");
+
+    alone.begins_again();
+    let told = alone.debug("mark", json!({ "file": SCRIPT, "line": 6 }));
+    assert_eq!(told["marks"][0]["line"], 7);
+    let stopped = alone.steps(100);
+    let first = stopped["tick"].as_u64().unwrap();
+    assert!(first < 60, "{stopped}");
+    assert_eq!(stopped["stands_at"]["line"], 7);
+    assert_eq!(stopped["stands_at"]["function"], "knock");
+    assert_eq!(alone.goes("next_line"), 8);
+    assert_eq!(alone.goes("step_into"), 14);
+    assert_eq!(alone.goes("line_before"), 8);
+    assert_eq!(alone.goes("step_over"), 9);
+    let told = alone.debug("look", json!({ "object": "point_light-a" }));
+    assert_eq!(told["values"]["kept"]["knocks"], "2");
+    assert_eq!(told["values"]["readings"]["is_lit"], "no");
+    let told = alone.debug("look", json!({ "rows": 500 }));
+    let ran = told["ran"].as_array().unwrap();
+    assert!(ran.iter().any(|row| row["function"] == "knock"), "{told}");
+
+    let take = json!({ "file": SCRIPT, "line": 7 });
+    assert_eq!(alone.debug("take_away", take)["marks"], json!([]));
+    assert_eq!(alone.goes("step_over"), 10);
+    let told = alone.debug("step_over", json!({}));
+    assert_eq!(
+        (&told["stands"], &told["on_its_way"]),
+        (&json!(false), &json!(true))
+    );
+    let again = alone.steps(100 - first);
+    let second = again["tick"].as_u64().unwrap();
+    assert!(first < second && second < 100, "{again}");
+    assert_eq!(again["stands_at"]["line"], 7);
+    let ended = alone.steps(100 - second);
+    assert_eq!(ended, unmarked);
+}
+
+#[test]
+fn an_agent_that_plays_alone_stops_at_a_box_and_again_after_a_reset() {
+    let mut alone = Alone::new("debug-alone-box");
+    let mark = json!({ "file": GRAPH, "function": "drawn", "box": "set-aaaa" });
+    alone.debug("mark", mark);
+    for _ in 0..2 {
+        alone.begins_again();
+        let stopped = alone.steps(30);
+        assert_eq!(stopped["stands_at"]["box"], "set-aaaa", "{stopped}");
+        let told = alone.debug("step_over", json!({}));
+        assert_eq!(told["now"]["box"], "wait-bbbb");
+    }
 }

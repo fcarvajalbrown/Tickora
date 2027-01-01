@@ -10,6 +10,7 @@ default-run = "starter-game"
 alsa = ["tickora-app/alsa"]
 controllers = ["tickora-app/controllers"]
 editor = ["dep:tickora-editor"]
+live-debugging = ["tickora-objects/live-debugging"]
 
 [[bin]]
 name = "starter-game-editor"

@@ -1,17 +1,27 @@
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
-use tickora_core::debugging::{Mark, Order};
-use tickora_link::{Debug, Debugging};
+use tickora_core::debugging::{Debugger, Mark, Order};
+use tickora_link::{Debug, Debugged, Debugging};
+use tickora_script::{STOPS_AT_MARKS, where_it_stops};
 
 use crate::desk::Desk;
 use crate::editing::from_json;
+use crate::session::Session;
 use crate::tools::{Args, only, tool, typed};
 
 const LOOK: &str = "look";
 const MARK: &str = "mark";
 const TAKE_AWAY: &str = "take_away";
 const SAY: &str = "say";
+const GAME: &str = "game";
+const IN_THE_EDITOR: &str = "editor";
+const ALONE: &str = "alone";
+const KEYS: [&str; 9] = [
+    "do", GAME, "file", "line", "function", "box", "say", "object", "rows",
+];
+const NO_MARKS: &str = "this server was built without marks: build it with --features live-debugging, as the .mcp.json of a new game does";
+const MOVED_BY_STEPS: &str = "the game you play alone moves only with tickora_step: give its ticks there, and a line of the console as one of its inputs";
 const MOST_ROWS_TOLD: u64 = 500;
 const USUAL_ROWS: u64 = 50;
 const ARRIVES_WITHIN: Duration = Duration::from_secs(2);
@@ -27,9 +37,10 @@ pub(crate) fn tools() -> Vec<Value> {
         .collect();
     vec![tool(
         "tickora_debug",
-        "Look into the game that plays in the 3D view of the open Tickora editor, as its Debugger panel does. look tells ran, the events and functions that ran, newest first, with object, tick and how often; values, what scripts keep, the items, the meters and with object its readings; marks; and now, where the game stands. mark makes the game stand still when a line of a script (file and line) or a box of a graph (file, function and box) is reached; take_away takes the mark back. A line where nothing runs gives the mark to the next one that does. While it stands: step_into, or next_line, its older name, goes to the next line or box, also into a function that is called; step_over goes to the next one with no more callers than now, past what is called, unless a mark is in there; line_before goes back by one, next_tick lets one sixtieth of a second pass, go_on runs to the next mark. stand_still stops it at once. The tick in which a mark is reached is finished before the game stands, so now has the values at that line, and values those at the end of the tick. say gives a line of the developer console, such as \"value bangs 3\" or \"act door-n7qe open\"; it is recorded, and done in the next tick. Marks are kept for the person too, outside the levels.",
+        "Look into the game that plays in the 3D view of the open Tickora editor, as its Debugger panel does. look tells ran, the events and functions that ran, newest first, with object, tick and how often; values, what scripts keep, the items, the meters and with object its readings; marks; and now, where the game stands. mark makes the game stand still when a line of a script (file and line) or a box of a graph (file, function and box) is reached; take_away takes the mark back. A line where nothing runs gives the mark to the next one that does. While it stands: step_into, or next_line, its older name, goes to the next line or box, also into a function that is called; step_over goes to the next one with no more callers than now, past what is called, unless a mark is in there; line_before goes back by one, next_tick lets one sixtieth of a second pass, go_on runs to the next mark. stand_still stops it at once. The tick in which a mark is reached is finished before the game stands, so now has the values at that line, and values those at the end of the tick. say gives a line of the developer console, such as \"value bangs 3\" or \"act door-n7qe open\"; it is recorded, and done in the next tick. Marks are kept for the person too, outside the levels. With game \"alone\" all this is about the game you play yourself with tickora_step, without an editor: mark and take_away change its marks, which stay through tickora_reset, tickora_step ends at them, step_into, step_over, line_before and go_on walk through the tick in which it stands, and past its end the next tickora_step goes on to where they lead. There ran is listed only while it has a mark, and stand_still, next_tick and say are not needed.",
         json!({
             "do": { "type": "string", "enum": all, "default": LOOK },
+            "game": { "type": "string", "enum": [IN_THE_EDITOR, ALONE], "default": IN_THE_EDITOR, "description": "Which game: the one that plays in the editor, or the one you play alone with tickora_step." },
             "file": text("With mark and take_away: the script or graph, such as levels/cellar.rhai."),
             "line": { "type": "integer", "minimum": 1, "description": "With mark and take_away: the line of the script, from 1." },
             "function": text("With a box: the function of the graph."),
@@ -103,19 +114,95 @@ fn is_still_going(told: &Value, what: &Debug) -> bool {
     }
 }
 
-fn debug(desk: &mut Desk, args: &Args) -> Result<Value, String> {
-    only(
-        args,
-        &[
-            "do", "file", "line", "function", "box", "say", "object", "rows",
-        ],
-    )?;
+struct Wanted {
+    what: Debug,
+    about: Option<String>,
+    rows: usize,
+}
+
+fn wanted(args: &Args) -> Result<Wanted, String> {
+    only(args, &KEYS)?;
+    let game: Option<String> = typed(args, GAME)?;
+    let game = game.as_deref().unwrap_or(IN_THE_EDITOR);
+    if ![IN_THE_EDITOR, ALONE].contains(&game) {
+        return Err(format!("game is {IN_THE_EDITOR:?} or {ALONE:?}"));
+    }
     let what = asked(args)?;
-    let about: Option<String> = typed(args, "object")?;
     let rows: u64 = typed(args, "rows")?.unwrap_or(USUAL_ROWS);
     if !(1..=MOST_ROWS_TOLD).contains(&rows) {
         return Err(format!("rows is from 1 to {MOST_ROWS_TOLD}"));
     }
+    Ok(Wanted {
+        what,
+        about: typed(args, "object")?,
+        rows: usize::try_from(rows).unwrap_or(usize::MAX),
+    })
+}
+
+fn shown(mut told: Value, about: Option<&str>, rows: usize) -> Value {
+    if let Some(told) = told.as_object_mut() {
+        told.remove("ok");
+    }
+    if let Some(ran) = told["ran"].as_array_mut() {
+        if let Some(about) = about {
+            ran.retain(|row| row["object"] == about);
+        }
+        ran.truncate(rows);
+    }
+    told
+}
+
+pub(crate) fn is_alone(args: &Args) -> bool {
+    args.get(GAME).is_some_and(|game| game == ALONE)
+}
+
+pub(crate) fn stands_at(debugger: &Debugger) -> Option<Value> {
+    let told = Debugged {
+        now: Some(debugger.now()?),
+        ..Debugged::default()
+    };
+    Some(from_json(&told.to_json())["now"].take())
+}
+
+pub(crate) fn alone(session: &Session, args: &Args) -> Result<Value, String> {
+    let Wanted { what, about, rows } = wanted(args)?;
+    let host = session.live()?;
+    let mut debugger = session.debugger().borrow_mut();
+    match what {
+        Debug::Look => {}
+        Debug::Order(Order::Stand | Order::NextTick) | Debug::Say(_) => {
+            return Err(MOVED_BY_STEPS.to_string());
+        }
+        Debug::Mark(_) | Debug::Order(_) if !STOPS_AT_MARKS => {
+            return Err(NO_MARKS.to_string());
+        }
+        Debug::Mark(mark) => {
+            let text = host.script(&mark.file);
+            let text = text.ok_or_else(|| {
+                format!("{} is no script or graph of the game you play", mark.file)
+            })?;
+            debugger.mark(where_it_stops(&mark, &text)?);
+        }
+        Debug::TakeAway(mark) if debugger.take_away(&mark) => {}
+        Debug::TakeAway(_) => return Err("there is no such mark".to_string()),
+        Debug::Order(order) => debugger.follow(order),
+    }
+    let told = Debugged {
+        is_playing: true,
+        stands: debugger.stands(),
+        is_on_its_way: debugger.is_on_its_way(),
+        ticks: host.tick(),
+        now: debugger.now(),
+        ran: debugger.rows(),
+        marks: debugger.marks().iter().cloned().collect(),
+        values: host.values(about.as_deref()),
+        answer: None,
+    };
+    Ok(shown(from_json(&told.to_json()), about.as_deref(), rows))
+}
+
+fn debug(desk: &mut Desk, args: &Args) -> Result<Value, String> {
+    let Wanted { what, about, rows } = wanted(args)?;
     let open = desk.project()?;
     if !open.is_linked() {
         return Err(NO_EDITOR.to_string());
@@ -131,16 +218,7 @@ fn debug(desk: &mut Desk, args: &Args) -> Result<Value, String> {
         std::thread::sleep(LOOKS_EVERY);
         told = from_json(&open.debug(&asked)?);
     }
-    if let Some(told) = told.as_object_mut() {
-        told.remove("ok");
-    }
-    if let Some(ran) = told["ran"].as_array_mut() {
-        if let Some(about) = &about {
-            ran.retain(|row| row["object"] == about.as_str());
-        }
-        ran.truncate(usize::try_from(rows).unwrap_or(usize::MAX));
-    }
-    Ok(told)
+    Ok(shown(told, about.as_deref(), rows))
 }
 
 #[cfg(test)]

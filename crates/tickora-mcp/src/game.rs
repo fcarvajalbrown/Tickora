@@ -1,6 +1,7 @@
 use serde_json::{Map, Value, json};
 use tickora_assets::AssetSet;
 use tickora_audio::{AudioFormat, Block, Capture, Levels, Mixer};
+use tickora_core::debugging::{Values, Watched};
 use tickora_core::ecs::World;
 use tickora_core::input::{InputCodec, InputLog};
 use tickora_core::save::Save;
@@ -247,6 +248,16 @@ pub trait Playable: Sim<Input: InputCodec + Words> + Sized + 'static {
         None
     }
 
+    fn be_watched(&mut self, _by: Option<&Watched>) {}
+
+    fn script(&self, _file: &str) -> Option<&str> {
+        None
+    }
+
+    fn values(&self, _object: Option<&str>) -> Option<Values> {
+        None
+    }
+
     fn overlay(
         &self,
         _tick: u64,
@@ -274,6 +285,8 @@ pub struct GameHost<P: Playable> {
     capture: Capture,
     loaded: Option<Save>,
     watcher: Watcher,
+    debugger: Option<Watched>,
+    is_debugged: bool,
 }
 
 impl<P: Playable> GameHost<P> {
@@ -291,7 +304,25 @@ impl<P: Playable> GameHost<P> {
             capture: Capture::new(AudioFormat::DEFAULT),
             loaded: None,
             watcher: Watcher::default(),
+            debugger: None,
+            is_debugged: false,
         }
+    }
+
+    fn begin_debugging(&mut self) -> Option<Watched> {
+        let debugger = self.debugger.as_ref()?;
+        let looks = debugger.borrow().looks_at_lines();
+        let by = looks.then(|| debugger.clone());
+        if by.is_some() || self.is_debugged {
+            self.runner.sim_mut().be_watched(by.as_ref());
+            self.is_debugged = by.is_some();
+        }
+        match &by {
+            Some(by) => by.borrow_mut().begin_tick(),
+            None if debugger.borrow().stands() => debugger.borrow_mut().let_go(),
+            None => {}
+        }
+        by
     }
 
     pub fn sim(&self) -> &P {
@@ -333,7 +364,11 @@ impl<P: Playable> Host for GameHost<P> {
         for input in inputs {
             self.log.push(self.runner.tick(), input);
         }
+        let debugger = self.begin_debugging();
         self.runner.step(&self.log);
+        if let Some(debugger) = debugger {
+            debugger.borrow_mut().end_tick();
+        }
         if let Some(glance) = self.runner.sim().glance() {
             self.watcher.look(glance);
         }
@@ -410,6 +445,18 @@ impl<P: Playable> Host for GameHost<P> {
         let mut watcher = self.watcher.clone();
         watcher.minds = Some(minds);
         Some(watcher)
+    }
+
+    fn be_debugged(&mut self, by: &Watched) {
+        self.debugger = Some(by.clone());
+    }
+
+    fn script(&self, file: &str) -> Option<String> {
+        self.runner.sim().script(file).map(str::to_string)
+    }
+
+    fn values(&self, object: Option<&str>) -> Option<Values> {
+        self.runner.sim().values(object)
     }
 
     fn overlay(&self, size: (u32, u32)) -> Vec<PixelRect> {

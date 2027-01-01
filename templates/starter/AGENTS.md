@@ -7,7 +7,7 @@ Read `README.md` for the files. This page is about the loop: **step, look, liste
 The program `starter-game-mcp` runs the same rules as the window. `.mcp.json` registers it as an MCP server. Build it once before a client starts it, or the client may give up while cargo compiles:
 
 ```
-cargo build --release --target-dir target/mcp --bin starter-game-mcp
+cargo build --release --target-dir target/mcp --features live-debugging --bin starter-game-mcp
 ```
 
 It has its own target folder so that a running server does not lock your other builds on Windows. The server reads the code and the art when it starts: restart it after changing them. A level is read again at each `tickora_reset`.
@@ -20,7 +20,7 @@ Several objects change in one step: `tickora_set_object`, `tickora_copy_objects`
 
 To add a level, `tickora_new_level` makes an empty one, or a copy with `copy_of`, and `tickora_copy_objects` brings walls and lamps over from another. It needs a `start`. Put an `arrival` with a name in it, and in the other level an `exit` whose `set` has `leads_to`, the level file, and `arrives_at`, that name. `tickora_list_objects` warns of a way that leads nowhere. Save, `tickora_reset` with `start`, and walk through. `tickora_undo` and saving take a new level away again.
 
-1. **Step.** `tickora_reset` with a seed, then `tickora_step` with inputs. 60 ticks are one second. The same seed and inputs always give the same game.
+1. **Step.** `tickora_reset` with a seed, then `tickora_step` with inputs. 60 ticks are one second. The same seed and inputs always give the same game. When a function does not do what you expect, mark a line of it: `tickora_debug` with `{"game": "alone", "do": "mark", "file": "levels/cellar.rhai", "line": 3}`. `tickora_step` then ends where the line is reached and tells its values; `step_into`, `step_over` and `go_on` lead on.
 2. **Look.** `tickora_screenshot` draws what the player sees. Give it `location` and `rotation` to look from anywhere. Open the picture and judge it; a number about a picture is not a look.
 3. **Listen.** `tickora_listen` describes the sound of the ticks so far in words and lists each sound with its distance and level.
 4. **Prove.** `tickora_export_scenario` saves what you just did as a file in `scenarios/`. Add what must be true to its `expect` list, then `tickora_run_scenario`. To come back to a moment without replaying, `tickora_save_game` and `tickora_load_game`.

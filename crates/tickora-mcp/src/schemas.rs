@@ -3,7 +3,8 @@ use tickora_audio::listen::analysis::band_names;
 
 pub fn output(tool: &str) -> Option<Value> {
     Some(match tool {
-        "tickora_step" | "tickora_state_hash" | "tickora_reset" => hashes(),
+        "tickora_step" => stepped(),
+        "tickora_state_hash" | "tickora_reset" => hashes(),
         "tickora_list_components" => components(),
         "tickora_query" => query(),
         "tickora_get_entity" => entity_components(),
@@ -111,6 +112,12 @@ fn hashes() -> Value {
         }),
         &[],
     )
+}
+
+fn stepped() -> Value {
+    let mut schema = hashes();
+    schema["properties"]["stands_at"] = moment();
+    schema
 }
 
 fn saved_game() -> Value {
@@ -912,24 +919,33 @@ fn playing() -> Value {
     )
 }
 
-fn debugged() -> Value {
-    let named = || json!({ "type": "object", "additionalProperties": text() });
-    let place = || {
-        json!({
-            "file": text(),
-            "line": nullable(count()),
-            "function": nullable(text()),
-            "box": nullable(text()),
-        })
-    };
-    let mut now = place();
+fn named_texts() -> Value {
+    json!({ "type": "object", "additionalProperties": text() })
+}
+
+fn place_of_a_line_or_box() -> Value {
+    json!({
+        "file": text(),
+        "line": nullable(count()),
+        "function": nullable(text()),
+        "box": nullable(text()),
+    })
+}
+
+fn moment() -> Value {
+    let mut now = place_of_a_line_or_box();
     now["tick"] = count();
     now["object"] = text();
     now["event"] = nullable(text());
     now["who"] = nullable(text());
-    now["called_by"] = list(object(place(), &[]));
-    now["locals"] = named();
-    now["kept"] = named();
+    now["called_by"] = list(object(place_of_a_line_or_box(), &[]));
+    now["locals"] = named_texts();
+    now["kept"] = named_texts();
+    object(now, &[])
+}
+
+fn debugged() -> Value {
+    let named = named_texts;
     let ran = object(
         json!({
             "tick": count(),
@@ -952,9 +968,9 @@ fn debugged() -> Value {
             "stands": flag(),
             "on_its_way": flag(),
             "ticks": count(),
-            "now": nullable(object(now, &[])),
+            "now": nullable(moment()),
             "ran": list(ran),
-            "marks": list(object(place(), &[])),
+            "marks": list(object(place_of_a_line_or_box(), &[])),
             "values": nullable(values),
             "said": nullable(text()),
             "refused": nullable(text()),

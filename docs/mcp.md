@@ -230,7 +230,7 @@ Every action of the editor, by where it is, beside the tool that does the same. 
 | *Creature Minds*, *Only the Chosen Creature* and their panel | `minds` of `tickora_screenshot`, and `tickora_creatures`, for the game the agent plays itself. It does not look into the game that a person plays |
 | *Icons* | `marks` in the answer: the pixel of each object without a model |
 | *Play*, *Stop* | `tickora_play` |
-| *Debugger*, and marks in the *Script* panel | `tickora_debug`, see [live-debugging.md](design/live-debugging.md) |
+| *Debugger*, and marks in the *Script* and *Graph* panels | `tickora_debug`, see [live-debugging.md](design/live-debugging.md). With `"game": "alone"` it marks the game the agent plays itself, and `tickora_step` ends at a mark |
 | *Play in Window* | `tickora_play` with `"in": "window"`. The person is asked |
 
 ### On purpose only a person

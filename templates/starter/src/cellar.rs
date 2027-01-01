@@ -17,6 +17,7 @@ use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
 use tickora_core::input::{InputEvent, InputLog};
 use tickora_core::noise::{self, Location, Noise};
+use tickora_core::path::AssetPath;
 use tickora_core::rng::Rng;
 use tickora_core::save::{Parts, SaveError};
 use tickora_core::sim::Sim;
@@ -1146,6 +1147,25 @@ impl Playable for Cellar {
 
     fn minds(&self) -> Option<Vec<CreatureMind>> {
         Some(Cellar::minds(self))
+    }
+
+    fn be_watched(&mut self, by: Option<&Watched>) {
+        Cellar::be_watched(self, by);
+    }
+
+    fn script(&self, file: &str) -> Option<&str> {
+        let file = AssetPath::new(file).ok()?;
+        let here = self.plan.project().script(&file);
+        here.or_else(|| {
+            let levels = self.levels.files().into_iter();
+            levels
+                .filter_map(|level| self.levels.get(level.as_str()))
+                .find_map(|plan| plan.project().script(&file))
+        })
+    }
+
+    fn values(&self, object: Option<&str>) -> Option<Values> {
+        Some(Cellar::values(self, object))
     }
 
     fn picture(&self, tick: u64) -> Scene3 {

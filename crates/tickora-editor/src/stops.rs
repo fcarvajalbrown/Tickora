@@ -6,8 +6,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use tickora_core::debugging::{Mark, Spot};
 use tickora_core::path::AssetPath;
-use tickora_project::graph::GraphFile;
-use tickora_script::lines_that_run;
+use tickora_script::{has_box, where_it_stops};
 
 use crate::open::OpenProject;
 
@@ -16,7 +15,6 @@ pub const FILE: &str = "marks.json";
 const FORMAT: &str = "tickora-editor-marks 0";
 const IGNORE_FILE: &str = ".gitignore";
 const IGNORE_ALL: &str = "*\n";
-const NO_LINE: &str = "Nothing runs on that line or below it, so the game cannot stop there";
 
 #[derive(Serialize, Deserialize)]
 struct Written {
@@ -85,16 +83,6 @@ fn moved(text: &str, line: usize, words: &str) -> Option<usize> {
     nearest.or_else(|| words_of(text, line).map(|_| line))
 }
 
-fn has_box(text: &str, function: &str, id: &str) -> bool {
-    match GraphFile::read(text) {
-        Ok((graph, _)) => {
-            let function = graph.functions.get(function);
-            function.is_some_and(|function| function.boxes.contains_key(id))
-        }
-        Err(_) => true,
-    }
-}
-
 impl Stops {
     pub fn writes_files(&mut self) {
         self.writes = true;
@@ -155,20 +143,10 @@ impl Stops {
     }
 
     pub fn put(&mut self, mark: &Mark, text: &str) -> Result<Mark, String> {
-        let (mark, words) = match &mark.spot {
-            Spot::Line(line) => {
-                let lines = lines_that_run(text)
-                    .ok_or("The script has a mistake, so its lines cannot be marked yet")?;
-                let line = *lines.range(line..).next().ok_or(NO_LINE)?;
-                let words = words_of(text, line).unwrap_or_default();
-                (Mark::line(&mark.file, line), words)
-            }
-            Spot::Box { function, id } => {
-                if !has_box(text, function, id) {
-                    return Err(format!("{} has no box {id} in {function}", mark.file));
-                }
-                (mark.clone(), "")
-            }
+        let mark = where_it_stops(mark, text)?;
+        let words = match mark.spot {
+            Spot::Line(line) => words_of(text, line).unwrap_or_default(),
+            Spot::Box { .. } => "",
         };
         self.marks.insert(mark.clone(), words.to_string());
         self.save();

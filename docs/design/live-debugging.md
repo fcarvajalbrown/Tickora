@@ -46,7 +46,17 @@ Marks are kept in `work/editor/debugger/marks.json` of the project, which git le
 
 ## For agents
 
-`tickora_debug`, with `do`: `look`, `mark`, `take_away`, `stand_still`, `go_on`, `step_into`, `step_over`, `line_before`, `next_tick`, `say`. `next_line` is the older name of `step_into` and still works. It looks into the game in the editor's 3D view, so `tickora_play` comes first. The game an agent plays alone, with `tickora_step`, has no marks yet.
+`tickora_debug`, with `do`: `look`, `mark`, `take_away`, `stand_still`, `go_on`, `step_into`, `step_over`, `line_before`, `next_tick`, `say`. `next_line` is the older name of `step_into` and still works. It looks into the game in the editor's 3D view, so `tickora_play` comes first.
+
+With `"game": "alone"` the same tool is about the game that the agent plays itself with `tickora_step`, without an editor:
+
+1. `{"game": "alone", "do": "mark", "file": "levels/cellar.rhai", "line": 7}`. The marks are the server's own, stay through `tickora_reset` and are gone when it ends.
+2. `tickora_step` ends after the tick in which a mark is reached. `stands_at` tells the line or box, its function and values, and who called; `tick` tells how far it came.
+3. `step_into`, `step_over`, `line_before` and `go_on` walk through that tick. Past its end, the next `tickora_step` goes on to where they lead. `look` has the values.
+
+`tickora_reset`, `tickora_load_session` and `tickora_load_game` begin without a stop, and a scenario never stops. `stand_still`, `next_tick` and `say` are refused there: the game moves only with `tickora_step`, and a line of the console is one of its inputs.
+
+The server needs the feature `live-debugging`, which `.mcp.json` of a new game asks for. Without it `mark` is refused with the reason. A game made earlier adds `live-debugging = ["tickora-objects/live-debugging"]` under `[features]`, `"--features", "live-debugging"` in its `.mcp.json`, and `be_watched`, `script` and `values` of `Playable`, as `cellar.rs` of the starter has them.
 
 ## What it costs
 
@@ -67,13 +77,16 @@ Marks are kept in `work/editor/debugger/marks.json` of the project, which git le
 
 Hashes are the same in all of them.
 
+**The game an agent plays alone** was not measured. Without a mark, `GameHost::step` asks once a tick whether there is one and hands no debugger to the game. Built with `live-debugging` the server has Rhai's `debugging` as the editor's program has, so the third row of the table is what to expect of it.
+
 ## In the Graph panel
 
 `GraphPanel::show` takes the marks of the function from `Stops::boxes_of` and the place of the stop from `Play::stands_at`, and `graph_view.rs` draws both. A right click leaves a wish that `do_as_the_debugger_wishes` follows, as for a click beside a line. A box of a graph that belongs to another level than the open one is only named in the status line.
 
 ## Limits
 
-- Only Play in the 3D view. Play in Window is another program.
+- Play in the 3D view and the game an agent plays alone. Play in Window is another program, see below.
+- Marks of the game an agent plays alone stay at their line number when the script changes; those in the editor follow their line.
 - A function called straight, `louder(1)`, is not in *What Ran*; one called with `run` is. *Next Line* goes into both.
 - There is no step out of a function; a mark after the call does it.
 - A call that runs more than 1,000 lines cannot be stepped over in its tick: the rest is not written down, so *Step Over* stops in a later tick.
@@ -81,6 +94,22 @@ Hashes are the same in all of them.
 - A script with a mistake cannot be marked until it is mended. While the game goes on with the script from before a mistake, a mark counts in that older text.
 - A game in Rust of its own has to hand the debugger on, as `be_watched` and `values` of the starter do. Without it the panel stays empty.
 - While the game stands there is no sound.
+
+## Play in Window
+
+It is not reached yet. `apart.rs` starts the editor's own program with `--game` and a copy of the project, so the game in the window does have `debugging`. But between the two there is only this: the standard input, whose end tells the game to stop (`leash.rs` of `tickora-app` throws away what it reads), a file for what the game prints, and the recording. Nothing goes to the game while it runs, and nothing comes back.
+
+What it would take:
+
+| Part | Work |
+| --- | --- |
+| A line to the game | Marks, orders, `value` and `act`, one JSON object a line, through the standard input that is there. `Debugging` of `tickora-link` writes and reads them already. `Leash` has to keep its lines, and `window.rs` to follow them once a frame |
+| A line back | `Debugged` of `tickora-link` is written but never read: a reader for moments, rows and values. The standard output is the file of messages now, so a pipe or a local connection of its own |
+| The panel | It reads `Play` straight. It needs one trait that `Play` and `Apart` both have, and the editor's game keeps a copy of what the other program told last |
+| The window | While it stands it gives the mouse back and keeps drawing, and the editor comes to the front |
+| Who decides | `tickora-app` does not know `tickora-link`. Either it does from then on, or the editor's program wraps the run. That is a question of structure, so it is Felipe's |
+
+The rest, `Running::be_watched` and a game that stands while frames go on, is there. This is about the size of the link of agents to the game in the 3D view, not a small piece, so it was left.
 
 ## Next step
 

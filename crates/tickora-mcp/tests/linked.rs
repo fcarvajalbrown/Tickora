@@ -739,6 +739,20 @@ fn an_agent_looks_into_the_running_game_of_the_editor_and_only_there() {
     let mut agent = Agent::with_a_saved_project(&folder);
     let alone = agent.refused("tickora_debug", json!({}));
     assert!(alone.contains("tickora_play"), "{alone}");
+    let told = agent.done("tickora_debug", json!({ "game": "alone" }));
+    assert_eq!(
+        (&told["playing"], &told["stands"], &told["now"]),
+        (&json!(true), &json!(false), &Value::Null)
+    );
+    for wrong in [
+        json!({ "game": "alone", "do": "mark", "file": "levels/main.rhai", "line": 1 }),
+        json!({ "game": "alone", "do": "take_away", "file": "levels/main.rhai", "line": 1 }),
+        json!({ "game": "alone", "do": "next_tick" }),
+        json!({ "game": "alone", "do": "say", "say": "value a 1" }),
+        json!({ "game": "theirs" }),
+    ] {
+        agent.refused("tickora_debug", wrong);
+    }
     let _stand = Stand::open(&folder.path());
     let told = agent.done("tickora_debug", json!({ "rows": 2 }));
     assert_eq!(told["now"], Value::Null);

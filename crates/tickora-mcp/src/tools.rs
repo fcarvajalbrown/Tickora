@@ -11,7 +11,7 @@ use crate::host::Host;
 use crate::jsonrpc::RpcError;
 use crate::registry::Registry;
 use crate::session::Session;
-use crate::{base64, creatures, editing, hearing, paths, saved, scenario, schemas, shot};
+use crate::{base64, creatures, debugging, editing, hearing, paths, saved, scenario, schemas, shot};
 
 pub const MAX_STEP_TICKS: u64 = 100_000;
 pub const DEFAULT_QUERY_LIMIT: u64 = 100;
@@ -62,7 +62,7 @@ fn described(session: &Session) -> Value {
     let mut tools = vec![
         tool(
             "tickora_step",
-            "Advance the simulation. The inputs are applied on the first stepped tick only, then the remaining ticks run with no input. Returns the tick and the hashes after the last tick.",
+            "Advance the simulation. The inputs are applied on the first stepped tick only, then the remaining ticks run with no input. Returns the tick and the hashes after the last tick. It ends earlier, after the tick in which a mark is reached that tickora_debug set with game \"alone\"; stands_at is then only there and tells the line or box, its function and values, and who called. The next call goes on from there.",
             json!({
                 "ticks": { "type": "integer", "minimum": 1, "maximum": MAX_STEP_TICKS, "default": 1 },
                 "inputs": { "type": "array", "items": input, "default": [] },
@@ -227,6 +227,7 @@ pub fn call(session: &mut Session, params: &Map<String, Value>) -> Result<Value,
         "tickora_save_game" => save_game(session, args).map(plain),
         "tickora_load_game" => load_game(session, args).map(plain),
         "tickora_export_scenario" => export_scenario(session, args).map(plain),
+        "tickora_debug" if debugging::is_alone(args) => debugging::alone(session, args).map(plain),
         _ => editing::call(session.desk_mut(), name, args)
             .ok_or_else(|| RpcError::invalid_params(format!("unknown tool {name}")))?,
     };
@@ -298,12 +299,18 @@ fn step(session: &mut Session, args: &Args) -> Result<Value, String> {
         return Err(format!("ticks must be from 1 to {MAX_STEP_TICKS}"));
     }
     let inputs: Vec<Value> = typed(args, "inputs")?.unwrap_or_default();
-    let host = session.host_mut();
-    host.step(&inputs)?;
+    session.host_mut().step(&inputs)?;
     for _ in 1..ticks {
-        host.step(&[])?;
+        if session.debugger().borrow().stands() {
+            break;
+        }
+        session.host_mut().step(&[])?;
     }
-    Ok(hashes(session))
+    let mut stepped = hashes(session);
+    if let Some(stands_at) = debugging::stands_at(&session.debugger().borrow()) {
+        stepped["stands_at"] = stands_at;
+    }
+    Ok(stepped)
 }
 
 fn list_components(session: &Session) -> Value {
