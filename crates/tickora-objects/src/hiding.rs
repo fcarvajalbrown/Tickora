@@ -255,6 +255,9 @@ impl Objects {
     }
 
     pub fn eye_of_the_player(&self, standing: Location) -> Location {
+        if let Some(near) = self.eye_near(standing) {
+            return near;
+        }
         let plan = self.plan();
         let hidden = self.hidden();
         let spot = hidden.and_then(|hidden| Some((hidden, spot(&plan, &hidden.spot)?.1)));
@@ -272,6 +275,9 @@ impl Objects {
     }
 
     pub fn turn_to_where_he_looks_out(&self, tuning: &MoverTuning, mover: &mut Mover) {
+        if self.turn_to_what_is_near(tuning, mover) {
+            return;
+        }
         let plan = self.plan();
         let hidden = self.hidden().filter(|hidden| !hidden.comes_out);
         let Some((_, spot)) = hidden.and_then(|hidden| spot(&plan, &hidden.spot)) else {

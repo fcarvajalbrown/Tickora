@@ -170,7 +170,9 @@ fn the_sample_is_written_the_way_the_editor_writes_it() {
         "steam",
         "trigger",
         "trolley",
+        "stick_area",
         "water",
+        "zoom_area",
         "wedge_shape",
         "wheel",
     ];

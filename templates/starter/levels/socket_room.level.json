@@ -1,0 +1,289 @@
+{
+  "format": "tickora-level 0",
+  "name": "Socket room",
+  "world": {
+    "bloom_strength": 2,
+    "bloom_threshold": 1.95,
+    "bloom_tint": [1, 0.95, 0.86],
+    "bloom_width": 1.5,
+    "exposure": 0.75,
+    "fog_density": 0.85,
+    "fog_end": 2200,
+    "fog_start": 250,
+    "grain": 0.08,
+    "saturation": 0.8,
+    "vignette": 0.35,
+    "white_point": 1.137
+  },
+  "objects": [
+    {
+      "id": "box_shape-so01",
+      "kind": "box_shape",
+      "name": "Floor",
+      "folder": "Room",
+      "at": [450, 250, -20],
+      "set": {
+        "material": "materials/slate.material.json",
+        "size": [900, 500, 20]
+      }
+    },
+    {
+      "id": "box_shape-so02",
+      "kind": "box_shape",
+      "name": "Ceiling",
+      "folder": "Room",
+      "at": [450, 250, 300],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [940, 540, 20]
+      }
+    },
+    {
+      "id": "box_shape-so03",
+      "kind": "box_shape",
+      "name": "Left wall",
+      "folder": "Room",
+      "at": [450, -10, 0],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [940, 20, 300]
+      }
+    },
+    {
+      "id": "box_shape-so04",
+      "kind": "box_shape",
+      "name": "Right wall",
+      "folder": "Room",
+      "at": [450, 510, 0],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [940, 20, 300]
+      }
+    },
+    {
+      "id": "box_shape-so05",
+      "kind": "box_shape",
+      "name": "Wall behind the start",
+      "folder": "Room",
+      "at": [-10, 250, 0],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [20, 500, 300]
+      }
+    },
+    {
+      "id": "box_shape-so06",
+      "kind": "box_shape",
+      "name": "Wall at the end",
+      "folder": "Room",
+      "at": [910, 250, 0],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [20, 500, 300]
+      }
+    },
+    {
+      "id": "box_shape-so07",
+      "kind": "box_shape",
+      "name": "Wall left of the gate",
+      "folder": "Room",
+      "at": [600, 82.5, 0],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [20, 165, 300]
+      }
+    },
+    {
+      "id": "box_shape-so08",
+      "kind": "box_shape",
+      "name": "Wall right of the gate",
+      "folder": "Room",
+      "at": [600, 417.5, 0],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [20, 165, 300]
+      }
+    },
+    {
+      "id": "box_shape-so09",
+      "kind": "box_shape",
+      "name": "Wall over the gate",
+      "folder": "Room",
+      "at": [600, 250, 208],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [20, 170, 92]
+      }
+    },
+    {
+      "id": "box_shape-so10",
+      "kind": "box_shape",
+      "name": "Plinth of the socket",
+      "folder": "Socket",
+      "at": [420, 465, 0],
+      "set": {
+        "material": "materials/slate.material.json",
+        "size": [70, 70, 90]
+      }
+    },
+    {
+      "id": "box_shape-so11",
+      "kind": "box_shape",
+      "name": "Plate on the wall",
+      "folder": "Plate",
+      "at": [300, 2, 130],
+      "set": {
+        "material": "materials/iron.material.json",
+        "size": [50, 4, 40]
+      }
+    },
+    {
+      "id": "box_shape-so12",
+      "kind": "box_shape",
+      "name": "Crate on the plate",
+      "folder": "Plate",
+      "at": [300, 5, 152],
+      "set": {
+        "material": "materials/bone.material.json",
+        "size": [10, 2, 10]
+      }
+    },
+    {
+      "id": "box_shape-so13",
+      "kind": "box_shape",
+      "name": "Plinth on the plate",
+      "folder": "Plate",
+      "at": [300, 5, 136],
+      "set": {
+        "material": "materials/bone.material.json",
+        "size": [18, 2, 12]
+      }
+    },
+    {
+      "id": "door-so20",
+      "kind": "door",
+      "name": "Gate",
+      "at": [600, 250, 0],
+      "set": {
+        "height": 208,
+        "locked": true,
+        "locked_text": "It is held from somewhere else.",
+        "model": "meshes/wide_door.glb",
+        "open_sound": "audio/door_open.wav",
+        "opens_to": 100,
+        "shut_sound": "audio/door_close.wav",
+        "swing_time": 1.5,
+        "width": 170
+      }
+    },
+    {
+      "id": "exit-so21",
+      "kind": "exit",
+      "name": "Way out",
+      "at": [870, 250, 105],
+      "set": {
+        "size": [40, 200, 210]
+      }
+    },
+    {
+      "id": "loose_thing-so30",
+      "kind": "loose_thing",
+      "name": "Crate",
+      "folder": "Things",
+      "at": [260, 380, 0],
+      "turn": [0, 25, 0],
+      "set": {
+        "hard_hit_sound": "audio/thud_hard.wav",
+        "hit_sound": "audio/thud_soft.wav",
+        "model": "meshes/loose_crate.glb",
+        "physical_material": "wood",
+        "size": [40, 40, 40],
+        "weight": 9
+      }
+    },
+    {
+      "id": "loose_thing-so31",
+      "kind": "loose_thing",
+      "name": "Stone",
+      "folder": "Things",
+      "at": [360, 330, 0],
+      "set": {
+        "hard_hit_sound": "audio/thud_stone.wav",
+        "hit_sound": "audio/thud_stone.wav",
+        "model": "meshes/stone.glb",
+        "physical_material": "stone",
+        "size": [20, 11, 9],
+        "weight": 3
+      }
+    },
+    {
+      "id": "point_light-so40",
+      "kind": "point_light",
+      "name": "Lamp of the room",
+      "folder": "Lights",
+      "at": [330, 250, 225],
+      "set": {
+        "attenuation_radius": 700,
+        "color": [1, 0.78, 0.5],
+        "hangs": true,
+        "intensity": 1.1
+      }
+    },
+    {
+      "id": "point_light-so41",
+      "kind": "point_light",
+      "name": "Lamp behind the gate",
+      "folder": "Lights",
+      "at": [750, 250, 225],
+      "set": {
+        "attenuation_radius": 700,
+        "color": [1, 0.78, 0.5],
+        "hangs": true,
+        "intensity": 1.1
+      }
+    },
+    {
+      "id": "start-so50",
+      "kind": "start",
+      "name": "Start",
+      "at": [120, 250, 0]
+    },
+    {
+      "id": "stick_area-so60",
+      "kind": "stick_area",
+      "name": "Socket",
+      "folder": "Socket",
+      "at": [420, 465, 110],
+      "set": {
+        "fits": "loose_thing-so30",
+        "in_sound": "audio/thud_hard.wav",
+        "loudness": 30,
+        "out_sound": "audio/wood_slide.wav",
+        "size": [60, 60, 80]
+      },
+      "on": [
+        {
+          "when": "went_in",
+          "run": "opens_the_gate"
+        },
+        {
+          "when": "came_out",
+          "run": "shuts_the_gate"
+        }
+      ]
+    },
+    {
+      "id": "zoom_area-so70",
+      "kind": "zoom_area",
+      "name": "Plate",
+      "folder": "Plate",
+      "at": [300, 4, 148],
+      "turn": [0, 90, 0],
+      "set": {
+        "distance": 75,
+        "prompt": "look at the plate",
+        "size": [60, 20, 50]
+      }
+    }
+  ]
+}

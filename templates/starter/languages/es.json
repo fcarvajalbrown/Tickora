@@ -89,8 +89,6 @@
     "Crouch": "Agacharse",
     "Developer console": "Consola de desarrollo",
 
-    "Developer console": "Consola de desarrollo",
-
     "PACK": "MOCHILA",
     "Nothing.": "Nada.",
     "Combine": "Combinar",
@@ -137,6 +135,9 @@
     "climb": "subir",
     "hide": "esconderse",
     "come out": "salir del escondite",
+    "step back": "dar un paso atrás",
+    "look at the plate": "mirar la placa",
+    "It is held from somewhere else.": "Algo la sujeta desde otro lado.",
     "turn": "girar",
     "start the lift": "poner en marcha el elevador",
     "take hold": "agarrar",

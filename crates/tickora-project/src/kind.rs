@@ -796,6 +796,7 @@ mod tests {
                 "stair_shape",
                 "start",
                 "steam",
+                "stick_area",
                 "trigger",
                 "trolley",
                 "water",

@@ -112,6 +112,30 @@ pub(crate) fn acts_at_once(kind: &str, setting: &str) -> bool {
         "lever" => &["locked_text", "loudness", "springs_back", "sticks"],
         "lift" => &["called_by", "gain", "loudness", "speed"],
         "water" => &OF_EVERY_WATER,
+        "stick_area" => &[
+            "fits",
+            "fits_named",
+            "in_sound",
+            "lets_out",
+            "loudness",
+            "out_sound",
+            "size",
+            "time",
+            "turns",
+        ],
+        "zoom_area" => &[
+            "distance",
+            "lasts",
+            "look_distance",
+            "look_time",
+            "looks_around",
+            "prompt",
+            "size",
+            "starts_by",
+            "time",
+            "view_width",
+            "walking_leaves",
+        ],
         "rope" => &[
             "by_hand",
             "color",
@@ -236,8 +260,10 @@ pub(crate) fn moves_at_once(kind: &str) -> bool {
             | PARTICLES
             | "path_node"
             | "sound"
+            | "stick_area"
             | "trigger"
             | "water"
+            | "zoom_area"
     )
 }
 

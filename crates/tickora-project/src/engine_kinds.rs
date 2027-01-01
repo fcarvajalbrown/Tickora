@@ -1,4 +1,5 @@
 use crate::animated_kind::animated_mesh;
+use crate::area_kinds::{stick_area, zoom_area};
 use crate::breaking_kind::breakable;
 use crate::echo_kind::{MUSIC_FILES, echo_zone};
 use crate::hiding_kinds::{hiding_spot, no_go_area, path_node, with_a_path};
@@ -1605,6 +1606,8 @@ pub(crate) fn all() -> Result<Kinds, String> {
         rail()?,
         cart()?,
         trolley()?,
+        stick_area()?,
+        zoom_area()?,
         Kind::new("prefab", "A ready-made group of objects; no game draws or plays it yet").needs(
             "file",
             Type::asset(&[".prefab.json"]),

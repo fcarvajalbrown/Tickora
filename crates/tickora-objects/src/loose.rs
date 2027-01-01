@@ -188,6 +188,20 @@ impl LoosePlan {
         Location::new(at.x + up.x, at.y + up.y, at.z + up.z)
     }
 
+    pub fn setup_held_fast(&self) -> BodySetup {
+        BodySetup {
+            material: self.setup.material.clone(),
+            ..BodySetup::fixed(self.setup.shapes.clone())
+        }
+    }
+
+    pub fn stands_when_its_middle_is(&self, middle: Location, turn: Rotation) -> Location {
+        let up = turn
+            .axes()
+            .turn(Location::new(Fx::ZERO, Fx::ZERO, self.half.z));
+        Location::new(middle.x - up.x, middle.y - up.y, middle.z - up.z)
+    }
+
     pub fn half(&self) -> Location {
         self.half
     }
@@ -230,11 +244,20 @@ impl LoosePlan {
     }
 
     fn put_down(&self, entity: Entity, physics: &mut PhysicsWorld) -> Result<(), PhysicsError> {
+        self.put_at(entity, physics, self.place)
+    }
+
+    pub fn put_at(
+        &self,
+        entity: Entity,
+        physics: &mut PhysicsWorld,
+        place: Placement,
+    ) -> Result<(), PhysicsError> {
         match &self.wheels {
             Some(wheels) => {
-                physics.spawn_on_wheels(entity, self.setup.clone(), self.place, wheels)?;
+                physics.spawn_on_wheels(entity, self.setup.clone(), place, wheels)?;
             }
-            None => physics.spawn_body(entity, self.setup.clone(), self.place)?,
+            None => physics.spawn_body(entity, self.setup.clone(), place)?,
         }
         physics.listen_to(entity)
     }

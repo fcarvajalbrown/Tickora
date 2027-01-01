@@ -295,6 +295,8 @@ fn the_ground_menu_adds_every_kind_that_games_play_where_the_click_was() {
         ("trigger", vec!["Add", "Trigger"]),
         ("echo_zone", vec!["Add", "Echo Zone"]),
         ("water", vec!["Add", "Water"]),
+        ("stick_area", vec!["Add", "Stick and Zoom", "Stick Area"]),
+        ("zoom_area", vec!["Add", "Stick and Zoom", "Zoom Area"]),
         ("rope", vec!["Add", "Ropes and Carts", "Rope"]),
         ("rail", vec!["Add", "Ropes and Carts", "Rail"]),
         ("cart", vec!["Add", "Ropes and Carts", "Cart"]),

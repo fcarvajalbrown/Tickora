@@ -35,7 +35,9 @@ fn area_size(object: &Object, source: Source) -> Option<Vec3> {
             | "no_go_area"
             | "particles"
             | "trigger"
+            | "stick_area"
             | "water"
+            | "zoom_area"
     ) {
         return None;
     }

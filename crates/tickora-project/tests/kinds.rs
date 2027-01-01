@@ -358,6 +358,8 @@ fn an_object_of_a_name_the_engine_took_says_what_to_rename() {
         ("trigger", r#""size": 3"#, kind("trigger")),
         ("echo_zone", r#""ring": "long""#, kind("echo_zone")),
         ("water", r#""waves": "high""#, kind("water")),
+        ("stick_area", r#""time": "high""#, kind("stick_area")),
+        ("zoom_area", r#""distance": "high""#, kind("zoom_area")),
         ("rope", r#""length": "high""#, kind("rope")),
         ("rail", r#""gauge": "high""#, kind("rail")),
         ("cart", r#""weight": "high""#, kind("cart")),

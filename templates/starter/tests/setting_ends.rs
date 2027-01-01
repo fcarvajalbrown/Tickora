@@ -13,7 +13,7 @@ use tickora_core::save::Save;
 use tickora_core::sim::{Origin, Runner};
 use tickora_project::{Hundredths, Kinds, Type};
 
-const LEVELS: [&str; 9] = [
+const LEVELS: [&str; 10] = [
     "workshop",
     "machine_room",
     "small_room",
@@ -23,6 +23,7 @@ const LEVELS: [&str; 9] = [
     "breaking_room",
     "flooded_room",
     "rail_room",
+    "socket_room",
 ];
 const QUIET: [&str; 3] = ["mesh", "start", "arrival"];
 const ONE_OF_EACH_IN: (&str, [&str; 4]) = ("rail_room", ["rope", "rail", "cart", "trolley"]);

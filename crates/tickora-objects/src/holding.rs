@@ -240,7 +240,14 @@ impl Objects {
                 );
                 return true;
             }
+            Body::Loose(_) if !self.may_be_taken_out(world, id) => {
+                self.note(row, None, "cannot be taken out of where it is held");
+                return true;
+            }
             Body::Loose(loose) => {
+                if self.take_out(world, physics, id).is_err() {
+                    return false;
+                }
                 let far = times(gaze_of(eye), Fx::from_int(REACH_CM));
                 let far = Location::new(eye.at.x + far.x, eye.at.y + far.y, eye.at.z + far.z);
                 let hit = physics.line_trace(eye.at, far, &QueryParams::on(Channel::Characters));
@@ -651,6 +658,7 @@ impl Objects {
         }
         self.follow_the_pieces(world, physics);
         self.lay_the_broken(world, physics);
+        self.hold_what_sticks(world, physics)?;
         Ok(())
     }
 

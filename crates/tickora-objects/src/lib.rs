@@ -49,6 +49,7 @@ pub mod shine;
 mod shown;
 mod sound;
 mod stages;
+mod stick;
 mod table;
 mod trace;
 mod trigger;
@@ -56,6 +57,7 @@ mod volume;
 pub mod waiting;
 mod water;
 pub mod way;
+mod zoom;
 
 pub use airborne::Emitting;
 pub use animation::{AnimationLayer, AnimationState, ticks_of_seconds};
@@ -98,6 +100,7 @@ pub use shine::Shine;
 pub use shown::SHOWN;
 pub use sound::{Playing, SoundState, ticks_of_samples};
 pub use stages::{Arriving, Ending, Functions, Heard, Objects, Room, Seen, Setup};
+pub use stick::StickState;
 pub use table::{LONGEST_TEXT, MOST_ENTRIES};
 pub use tickora_play::Prompt;
 pub use tickora_play::minds::{
@@ -108,3 +111,4 @@ pub use tickora_script::{Hands, Kept, Thing, check};
 pub use trace::{Entry, MOST_KEPT};
 pub use trigger::TriggerState;
 pub use water::{Filled, WaterState, WetStep};
+pub use zoom::{Near, ZoomState};

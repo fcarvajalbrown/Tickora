@@ -11,13 +11,15 @@ use crate::uses::{self, Function, Thing, Use, What};
 use crate::words::{CANCELS, IS_CREATURE, IS_PLAYER, SETTING, WORDS};
 use crate::{Language, graph_uses};
 
-const PLAYS_WITHOUT_AN_END: [&str; 10] = [
+const PLAYS_WITHOUT_AN_END: [&str; 12] = [
     "point_light",
     "spot_light",
     "save_place",
     "checkpoint",
     "echo_zone",
+    "stick_area",
     "water",
+    "zoom_area",
     "rope",
     "rail",
     "cart",

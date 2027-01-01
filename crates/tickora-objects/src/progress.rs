@@ -25,7 +25,7 @@ use crate::waiting::Call;
 use crate::way::Solids;
 use crate::{
     animation, cart, crank, creature, door, exit, hung, item, key, lamp, lift, note, oil, rail,
-    rope, saving, sound, trigger, water,
+    rope, saving, sound, stick, trigger, water,
 };
 
 pub const PROGRESS_VERSION: u32 = 1;
@@ -90,6 +90,8 @@ pub struct ObjectProgress {
     pub asleep: Option<bool>,
     #[serde(skip_serializing_if = "is_usual")]
     pub rails: Vec<String>,
+    #[serde(skip_serializing_if = "is_usual")]
+    pub holds: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -211,9 +213,11 @@ fn done_with(plan: &Plan, world: &World, row: &Row) -> Option<ObjectProgress> {
         Body::Rope(_) => rope::keep(world, row, &mut done),
         Body::Rail => rail::keep(world, row, &mut done),
         Body::Cart(cart) => cart::keep(plan, world, row, cart, &mut done),
+        Body::Stick(_) => stick::keep(world, row, &mut done),
         Body::Loose(_)
         | Body::Climb(_)
         | Body::Spot(_)
+        | Body::Zoom(_)
         | Body::NoGo(_)
         | Body::Node(_)
         | Body::Particles
@@ -250,10 +254,12 @@ fn lay_one(world: &mut World, physics: &mut PhysicsWorld, row: &Row, done: &Obje
         Body::Water(plan) => water::lay(world, row, plan, done),
         Body::Rope(plan) => rope::lay(world, row, plan, done),
         Body::Rail => rail::lay(world, row, done),
+        Body::Stick(_) => stick::lay(world, row, done),
         Body::Cart(_) => {}
         Body::Loose(_)
         | Body::Climb(_)
         | Body::Spot(_)
+        | Body::Zoom(_)
         | Body::NoGo(_)
         | Body::Node(_)
         | Body::Particles

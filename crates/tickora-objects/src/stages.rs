@@ -44,9 +44,10 @@ use crate::trace::{Entry, Trace};
 use crate::trigger::TriggerState;
 use crate::waiting::{Call, CalledBy, MOST_PUT_OFF, MOST_WAITING, ticks};
 use crate::way::Solids;
+use crate::zoom::{ZOOMED, Zoomed};
 use crate::{
     animation, cart, crank, creature, door, exit, hung, item, key, lamp, lift, note, oil, rail,
-    rope, saving, sound, trigger, water,
+    rope, saving, sound, stick, trigger, water, zoom,
 };
 
 const CREATURE: &str = "creature";
@@ -151,6 +152,7 @@ struct State {
     held: Option<Held>,
     climbed: Option<Climbed>,
     hidden: Option<Hidden>,
+    zoomed: Option<Zoomed>,
     sounds_going_on: Vec<u32>,
     airborne: Airborne,
     broken: Vec<Broken>,
@@ -271,6 +273,7 @@ impl Objects {
             Body::SavePlace(plan) => saving::act_used(self, world, row, plan),
             Body::Lift(plan) => lift::act_used(self, world, row, plan),
             Body::Spot(plan) => hiding::act_used(self, row, plan),
+            Body::Zoom(plan) => zoom::act_used(self, row, plan),
             Body::Loose(_)
             | Body::Hung(_)
             | Body::Climb(_)
@@ -285,6 +288,7 @@ impl Objects {
             | Body::Rope(_)
             | Body::Cart(_)
             | Body::Rail
+            | Body::Stick(_)
             | Body::Particles
             | Body::Other => {
                 self.note(row, None, "cannot be used");
@@ -413,6 +417,7 @@ impl Objects {
                         physics.remove_body(entity);
                     }
                 }
+                Body::Loose(_) if self.slides_into_its_place(world, &row.id) => {}
                 Body::Loose(plan) => plan.stand(row, physics)?,
                 Body::Lift(plan) => plan.stand(row, physics)?,
                 Body::Cart(plan) => plan.stand(world, row, physics)?,
@@ -490,6 +495,7 @@ impl Objects {
                 Body::Trigger(plan) => trigger::look(self, world, row, plan, seen),
                 Body::Exit(plan) => exit::look(self, world, row, plan, seen),
                 Body::Water(plan) => water::look(self, world, row, plan, seen),
+                Body::Zoom(plan) => zoom::look(self, world, row, plan, seen),
                 Body::Checkpoint(plan) => saving::look(self, world, row, plan, seen),
                 _ => {}
             }
@@ -685,6 +691,9 @@ impl Objects {
         if let Some(hidden) = &state.hidden {
             hidden.hash_into(hasher);
         }
+        if let Some(zoomed) = &state.zoomed {
+            zoomed.hash_into(hasher);
+        }
         if !state.sounds_going_on.is_empty() {
             hash_text(hasher, SOUNDS_GOING_ON);
             for left in &state.sounds_going_on {
@@ -725,6 +734,9 @@ impl Objects {
         }
         if let Some(hidden) = &state.hidden {
             parts.put(HIDES, hidden)?;
+        }
+        if let Some(zoomed) = &state.zoomed {
+            parts.put(ZOOMED, zoomed)?;
         }
         if !state.sounds_going_on.is_empty() {
             parts.put(SOUNDS_GOING_ON, &state.sounds_going_on)?;
@@ -767,6 +779,7 @@ impl Objects {
             held: parts.take_if_there(HELD)?,
             climbed: parts.take_if_there(CLIMBS)?,
             hidden: parts.take_if_there(HIDES)?,
+            zoomed: parts.take_if_there(ZOOMED)?,
             sounds_going_on: parts.take_if_there(SOUNDS_GOING_ON)?.unwrap_or_default(),
             airborne: parts.take_if_there(AIRBORNE)?.unwrap_or_default(),
             broken: parts.take_if_there(BROKEN)?.unwrap_or_default(),
@@ -792,6 +805,11 @@ impl Objects {
         if hidden.is_some_and(|hidden| !hiding::is_a_spot(&self.plan, hidden)) {
             let gone = "the place the player hides in is gone";
             return Err(SaveError::misfit(HIDES, gone));
+        }
+        let zoomed = self.state.zoomed.as_ref();
+        if zoomed.is_some_and(|zoomed| !zoom::is_an_area(&self.plan, zoomed)) {
+            let gone = "the area the view is near to is gone";
+            return Err(SaveError::misfit(ZOOMED, gone));
         }
         self.told = Told::default();
         Ok(())
@@ -915,6 +933,14 @@ impl Objects {
 
     pub(crate) fn climbed_mut(&mut self) -> &mut Option<Climbed> {
         &mut self.state.climbed
+    }
+
+    pub(crate) fn zoomed(&self) -> Option<&Zoomed> {
+        self.state.zoomed.as_ref()
+    }
+
+    pub(crate) fn zoomed_mut(&mut self) -> &mut Option<Zoomed> {
+        &mut self.state.zoomed
     }
 
     pub(crate) fn hidden(&self) -> Option<&Hidden> {
@@ -1044,6 +1070,7 @@ impl Objects {
         let crossing = self.state.crossing.take()?;
         self.close_the_note(world);
         self.state.hidden = None;
+        self.state.zoomed = None;
         self.state.saves_on_arrival = false;
         let what = format!("the player goes to {}", crossing.into);
         self.enter(name_of(&Thing::Level), None, None, what);
@@ -1162,6 +1189,7 @@ impl Objects {
         self.close_note();
         self.state.on_screen = None;
         self.state.crossing = None;
+        self.state.zoomed = None;
         self.told.wanted.clear();
         self.state.ending = Some(Ending {
             won,
@@ -1331,6 +1359,14 @@ impl Objects {
                 let changed = saving::save_now(self, world, row);
                 self.note_action(row, action, changed);
             }
+            Body::Stick(_) => {
+                let changed = stick::act(world, row);
+                self.note_action(row, action, changed);
+            }
+            Body::Zoom(_) => {
+                let changed = zoom::act(self, row, action);
+                self.note_action(row, action, changed);
+            }
             Body::Spot(_) => {
                 let changed = hiding::act(self, row);
                 self.note_action(row, action, changed);
@@ -1407,6 +1443,8 @@ impl Objects {
             (_, Body::Lift(_)) => lift::answer(world, row, reading),
             ("is_broken", Body::Loose(_)) => Some(self.is_broken(&row.id)),
             ("is_open", Body::Hung(_)) => world.get::<HungState>(entity).map(|it| it.open),
+            ("is_full", _) => stick::is_full(world, row),
+            ("is_near", _) => Some(self.zooms_in_on() == Some(row.id.as_str())),
             ("is_occupied", Body::Spot(_)) => Some(self.hides_in() == Some(row.id.as_str())),
             ("is_occupied", _) => world
                 .get::<TriggerState>(entity)

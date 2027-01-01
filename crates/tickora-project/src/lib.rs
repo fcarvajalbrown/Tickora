@@ -1,6 +1,7 @@
 #![doc = include_str!("../README.md")]
 
 pub mod animated_kind;
+mod area_kinds;
 pub mod backup;
 mod both;
 mod breaking_kind;
@@ -49,6 +50,7 @@ mod wire;
 mod write;
 
 pub use animated_kind::{ANIMATED_MESH, ANIMATIONS, AnimationWords};
+pub use area_kinds::{STICK_AREA, ZOOM_AREA};
 pub use backup::{BACKUP_FOLDER, Backup, Backups, By, Why};
 pub use both::{Clash, Keep};
 pub use command::{Command, Edit, Field, Refusal};

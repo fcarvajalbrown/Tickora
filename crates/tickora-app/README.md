@@ -222,6 +222,10 @@ The same keys and frame times give the same hashes in a window and here.
 
 `pictures::play_in_pictures` finds such a picture before a player does: it plays a game with a bot, asks about every tick and draws those around each change. [Making a game](../../docs/making-a-game.md#10-see-that-every-picture-can-be-drawn) shows it.
 
+## The developer console
+
+Every game has one, opened by the key left of 1 (`Game::opens_console`), with the commands about time, drawing and the log. A game adds commands about its world by `console_words`, which lists them, `console_line`, which turns a typed line into an input of its own, and `console_answers`. `console_follows` completes names and `console_lines` draws ways and areas. A host that is no window passes typed letters to `Running::text`. A build with `TICKORA_CONSOLE=off` has none of it. `docs/design/console.md` says why.
+
 ## Command line
 
 | Option | Effect |

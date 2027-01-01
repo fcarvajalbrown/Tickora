@@ -19,6 +19,8 @@ use crate::placing;
 const TALLEST_LIST: f32 = 420.0;
 const ROPES_AND_CARTS: &str = "Ropes and Carts";
 const RIGGING: [&str; 4] = ["rope", "rail", "cart", "trolley"];
+const STICK_AND_ZOOM: &str = "Stick and Zoom";
+const AREAS: [&str; 2] = ["stick_area", "zoom_area"];
 const OBJECT: [&[Act]; 6] = [
     &[Act::GoTo],
     &[
@@ -199,6 +201,9 @@ impl EditorApp {
         let (rigging, others): (Vec<&Kind>, Vec<&Kind>) = others
             .into_iter()
             .partition(|kind| RIGGING.contains(&kind.base()));
+        let (areas, others): (Vec<&Kind>, Vec<&Kind>) = others
+            .into_iter()
+            .partition(|kind| AREAS.contains(&kind.base()));
         for kind in others {
             let name = title(kind.name());
             let add = |file: Option<AssetPath>| Order::Add {
@@ -230,6 +235,7 @@ impl EditorApp {
         }
         for (name, kinds) in [
             (ROPES_AND_CARTS.to_string(), rigging),
+            (STICK_AND_ZOOM.to_string(), areas),
             (title(PARTICLES), airborne),
         ] {
             ui.menu_button(name, |ui| {

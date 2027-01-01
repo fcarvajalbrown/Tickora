@@ -12,7 +12,7 @@ use tickora_core::save::SaveError;
 use tickora_physics::PhysicsWorld;
 use tickora_project::{
     ANIMATED_MESH, CART, HIDING_SPOT, Hundredths, Kind, Line, NO_GO_AREA, Object, ObjectId,
-    PARTICLES, PATH_NODE, RAIL, ROPE, TROLLEY, Type, Value, WATER,
+    PARTICLES, PATH_NODE, RAIL, ROPE, STICK_AREA, TROLLEY, Type, Value, WATER, ZOOM_AREA,
 };
 use tickora_script::{Kept, Thing};
 
@@ -41,9 +41,11 @@ use crate::rounds::{NodePlan, RoundState, has_nodes};
 use crate::saving::{CheckpointPlan, CheckpointState, SavePlacePlan, SavePlaceState};
 use crate::sound::{SoundPlan, SoundState};
 use crate::stages::Setup;
+use crate::stick::{StickPlan, StickState};
 use crate::trigger::{TriggerPlan, TriggerState};
 use crate::volume::Volume;
 use crate::water::{WaterPlan, WaterState};
+use crate::zoom::{ZoomPlan, ZoomState};
 
 pub const MOST_WORKING_OBJECTS: usize = 1_000;
 const PLACED: &str = "component placed";
@@ -93,6 +95,8 @@ pub(crate) enum Body {
     Water(Box<WaterPlan>),
     Rope(Box<RopePlan>),
     Cart(Box<CartPlan>),
+    Stick(Box<StickPlan>),
+    Zoom(Box<ZoomPlan>),
     Rail,
     Particles,
     Other,
@@ -239,6 +243,8 @@ impl Row {
             CART => Body::Cart(Box::new(CartPlan::new(&row))),
             TROLLEY => Body::Loose(LoosePlan::trolley(&row)),
             RAIL => Body::Rail,
+            STICK_AREA => Body::Stick(Box::new(StickPlan::new(object, &row))),
+            ZOOM_AREA => Body::Zoom(Box::new(ZoomPlan::new(object, &row))),
             _ => Body::Other,
         };
         row
@@ -305,6 +311,8 @@ impl Row {
             }
             Body::SavePlace(_) => drop(world.insert(entity, SavePlaceState::default())?),
             Body::Checkpoint(_) => drop(world.insert(entity, CheckpointState::default())?),
+            Body::Stick(_) => drop(world.insert(entity, StickState::default())?),
+            Body::Zoom(_) => drop(world.insert(entity, ZoomState::default())?),
             Body::Climb(_)
             | Body::Spot(_)
             | Body::NoGo(_)
@@ -551,6 +559,12 @@ impl Plan {
             world.register::<tickora_physics::Lift>();
             world.register::<LiftState>();
             world.register::<tickora_physics::Body>();
+        }
+        if rows.iter().any(|row| matches!(row.body, Body::Stick(_))) {
+            world.register::<StickState>();
+        }
+        if rows.iter().any(|row| matches!(row.body, Body::Zoom(_))) {
+            world.register::<ZoomState>();
         }
         if rows.iter().any(|row| matches!(row.body, Body::Water(_))) {
             world.register::<WaterState>();

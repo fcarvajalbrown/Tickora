@@ -160,7 +160,8 @@ impl Objects {
         if self.bent().flies {
             return self.fly(world, physics, body, (movement, feet), input);
         }
-        if self.stays_hidden(world, movement, input)
+        if self.stays_near(world, movement, input)
+            || self.stays_hidden(world, movement, input)
             || self.climb(world, physics, body, (&mut *movement, &mut *feet), input)
         {
             return CharacterStep::default();

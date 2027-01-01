@@ -717,7 +717,8 @@ impl Game for Window {
         let mut canvas = Canvas::new(width, height).with(letters);
         self.write(&mut canvas);
         let mut scene = look::scene(cellar, self.stage.ticks(), eye);
-        scene.camera.fov = self.front.settings.view_width().into();
+        let usual = self.front.settings.view_width().into();
+        scene.camera.fov = look::view_width(cellar, usual);
         Picture {
             display: self.front.settings.display(),
             ..Picture::new(scene, canvas.rects)

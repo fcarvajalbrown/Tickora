@@ -119,7 +119,8 @@ pub fn scene(cellar: &Cellar, tick: u64, eye: Eye) -> Scene3 {
             *axis += by * eye.movement;
         }
     }
-    let camera = PerspectiveCamera::new(at, facing, FIELD_OF_VIEW).expect("the eye is finite");
+    let camera = PerspectiveCamera::new(at, facing, view_width(cellar, FIELD_OF_VIEW))
+        .expect("the eye is finite");
     let plan = cellar.plan();
     let mut scene = plan.empty_scene(camera);
     scene.indirect = bounced_light(cellar, at, tick);
@@ -600,4 +601,11 @@ pub fn debug_lines(cellar: &Cellar, show: Show) -> Vec<Lines> {
         lines.extend(tickora_level::minds::lines(&watcher, None));
     }
     lines
+}
+
+pub fn view_width(cellar: &Cellar, usual: f64) -> f64 {
+    let near = cellar.things().objects().near();
+    near.map_or(usual, |near| {
+        usual + (near.view_width.to_f64() - usual) * near.share.to_f64()
+    })
 }

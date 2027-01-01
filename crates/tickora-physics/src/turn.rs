@@ -128,6 +128,19 @@ impl Rotation {
         Rotation::from_solver(normalize_quat(turned))
     }
 
+    pub fn towards(&self, other: Rotation, share: Fx) -> Rotation {
+        let along = self.x * other.x + self.y * other.y + self.z * other.z + self.w * other.w;
+        let side = if along < Fx::ZERO { -Fx::ONE } else { Fx::ONE };
+        let between = |from: Fx, to: Fx| from + (to * side - from) * share;
+        let mixed = Rotation {
+            x: between(self.x, other.x),
+            y: between(self.y, other.y),
+            z: between(self.z, other.z),
+            w: between(self.w, other.w),
+        };
+        Rotation::from_solver(normalize_quat(mixed.to_solver()))
+    }
+
     pub fn back(&self) -> Rotation {
         Rotation::from_solver(conjugate(self.to_solver()))
     }
