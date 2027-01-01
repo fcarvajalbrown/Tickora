@@ -125,6 +125,18 @@ impl Objects {
         let Some(item) = items.get(&name) else {
             return;
         };
+        if let Some((area, takes_it)) = self.item_wanted_near(&name) {
+            self.about_an_item(&name, "is used on what is near");
+            self.sound_an_item(&items, &name, at);
+            if takes_it {
+                self.take_away_carried(world, &name, 1);
+            }
+            self.close_the_screen();
+            if let Some(row) = self.plan().row(&area) {
+                self.raise(row, "item_used", Some(Thing::Player));
+            }
+            return;
+        }
         if item.gives.is_empty() && item.run.is_empty() {
             self.say(OF_NO_USE);
             return;

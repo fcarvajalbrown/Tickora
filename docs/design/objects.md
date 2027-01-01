@@ -875,12 +875,15 @@ A box the view comes near to. Its arrow points to where the view comes from.
 | `time` | seconds, 0 to 10 | 0.6 | There, and back again |
 | `walking_leaves` | yes or no | yes | A walking key takes him back |
 | `lasts` | seconds, 0 to 600 | 0 | Then it goes back by itself. 0 is never |
+| `uses_by` | `crosshair`, `pointer`, `nothing` | `crosshair` | How he uses what is in the box: what the middle of the view is on, or a pointer that mouse and right stick move over a still view |
+| `item` | name of an item | none | The item of his pack that he can use here |
+| `takes_it` | yes or no | no | That item is then gone from the pack |
 
 | | |
 | --- | --- |
-| Events | `came_near`, `went_back` |
+| Events | `came_near`, `item_used`, `went_back` |
 | Actions, reading | `zoom_in`, `zoom_out`, `is_near` |
-| State | of the player: which area, how near, and whether he goes back |
+| State | of the player: which area, how near, whether he goes back, and where the pointer is |
 
 ### Water
 
@@ -1215,7 +1218,7 @@ This is one table in `Kinds`. The editor's lists, the script's words, the boxes 
 | `wheel` | `grabbed`, `let_go`, `tried_locked`, `turned`, `fully_open`, `fully_shut` | `lock`, `unlock`, `open`, `shut` | `is_held`, `is_locked`, `is_open`, `is_shut`, `percent_open` |
 | `water` | `entered`, `left`, `went_under`, `came_up`, `full`, `low` | `rise`, `sink`, `stop` | `percent_full`, `is_rising`, `is_sinking`, `is_occupied`, `is_under` |
 | `stick_area` | `went_in`, `came_out` | `let_out` | `is_full` |
-| `zoom_area` | `came_near`, `went_back` | `zoom_in`, `zoom_out` | `is_near` |
+| `zoom_area` | `came_near`, `item_used`, `went_back` | `zoom_in`, `zoom_out` | `is_near` |
 | `rope` | `grabbed`, `let_go`, `pulled`, `cut`, `dropped` | `cut`, `drop` | `is_held`, `is_pulled`, `is_cut`, `is_loaded` |
 | `rail` | `passed`, `switched` | `switch_over`, `set_straight`, `set_aside` | `is_aside` |
 | `cart` | `grabbed`, `let_go`, `started`, `stopped`, `bumped`, `reached_end` | `brake`, `release`, `shove_ahead`, `shove_back` | `is_held`, `is_moving`, `is_braked`, `is_ridden`, `speed` |

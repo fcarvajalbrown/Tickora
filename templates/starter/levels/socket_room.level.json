@@ -160,6 +160,50 @@
       }
     },
     {
+      "id": "box_shape-so14",
+      "kind": "box_shape",
+      "name": "Board of the switches",
+      "folder": "Switchboard",
+      "at": [470, 2, 105],
+      "set": {
+        "material": "materials/iron.material.json",
+        "size": [110, 4, 85]
+      }
+    },
+    {
+      "id": "box_shape-so15",
+      "kind": "box_shape",
+      "name": "Ledge of the switchboard",
+      "folder": "Switchboard",
+      "at": [470, 12, 105],
+      "set": {
+        "material": "materials/timber.material.json",
+        "size": [90, 16, 3]
+      }
+    },
+    {
+      "id": "box_shape-so16",
+      "kind": "box_shape",
+      "name": "Button",
+      "folder": "Switchboard",
+      "at": [508, 5, 150],
+      "set": {
+        "material": "materials/bone.material.json",
+        "size": [9, 3, 9]
+      }
+    },
+    {
+      "id": "box_shape-so17",
+      "kind": "box_shape",
+      "name": "Holder of the fuse",
+      "folder": "Switchboard",
+      "at": [470, 5, 147],
+      "set": {
+        "material": "materials/slate.material.json",
+        "size": [13, 2, 36]
+      }
+    },
+    {
       "id": "door-so20",
       "kind": "door",
       "name": "Gate",
@@ -184,6 +228,30 @@
       "set": {
         "size": [40, 200, 210]
       }
+    },
+    {
+      "id": "lever-so33",
+      "kind": "lever",
+      "name": "Lever of the switchboard",
+      "folder": "Switchboard",
+      "at": [440, 9, 150],
+      "turn": [0, 90, 0],
+      "set": {
+        "back_sound": "audio/lamp.wav",
+        "frame": "meshes/lever_plate.glb",
+        "model": "meshes/lever_handle.glb",
+        "pull_sound": "audio/lamp.wav"
+      },
+      "on": [
+        {
+          "when": "pulled",
+          "run": "darkens_the_room"
+        },
+        {
+          "when": "pushed_back",
+          "run": "lights_the_room"
+        }
+      ]
     },
     {
       "id": "loose_thing-so30",
@@ -217,6 +285,19 @@
       }
     },
     {
+      "id": "loose_thing-so32",
+      "kind": "loose_thing",
+      "name": "Glass fuse",
+      "folder": "Switchboard",
+      "at": [482, 12, 108],
+      "set": {
+        "hit_sound": "audio/thud_soft.wav",
+        "model": "meshes/bottle.glb",
+        "size": [9, 9, 31],
+        "weight": 2
+      }
+    },
+    {
       "id": "point_light-so40",
       "kind": "point_light",
       "name": "Lamp of the room",
@@ -239,7 +320,8 @@
         "attenuation_radius": 700,
         "color": [1, 0.78, 0.5],
         "hangs": true,
-        "intensity": 1.1
+        "intensity": 1.1,
+        "lit": false
       }
     },
     {
@@ -273,6 +355,45 @@
       ]
     },
     {
+      "id": "stick_area-so61",
+      "kind": "stick_area",
+      "name": "Socket of the fuse",
+      "folder": "Switchboard",
+      "at": [470, 14, 166],
+      "set": {
+        "fits": "loose_thing-so32",
+        "in_sound": "audio/lock_turn.wav",
+        "size": [20, 20, 24]
+      },
+      "on": [
+        {
+          "when": "went_in",
+          "run": "gives_the_button_power"
+        },
+        {
+          "when": "came_out",
+          "run": "takes_its_power"
+        }
+      ]
+    },
+    {
+      "id": "trigger-so62",
+      "kind": "trigger",
+      "name": "Button of the switchboard",
+      "folder": "Switchboard",
+      "at": [508, 8, 154.5],
+      "set": {
+        "prompt": "press",
+        "size": [11, 6, 11]
+      },
+      "on": [
+        {
+          "when": "used",
+          "run": "presses_the_button"
+        }
+      ]
+    },
+    {
       "id": "zoom_area-so70",
       "kind": "zoom_area",
       "name": "Plate",
@@ -283,6 +404,21 @@
         "distance": 75,
         "prompt": "look at the plate",
         "size": [60, 20, 50]
+      }
+    },
+    {
+      "id": "zoom_area-so71",
+      "kind": "zoom_area",
+      "name": "Switchboard",
+      "folder": "Switchboard",
+      "at": [470, 10, 148],
+      "turn": [0, 90, 0],
+      "set": {
+        "distance": 75,
+        "prompt": "look at the switchboard",
+        "size": [30, 120, 90],
+        "uses_by": "pointer",
+        "view_width": 80
       }
     }
   ]

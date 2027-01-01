@@ -24,8 +24,8 @@ pub use tickora_objects::Wanted;
 use tickora_objects::console::{Asked, Here};
 use tickora_objects::way::Muffling;
 use tickora_objects::{
-    Arrival, Arriving, CreatureMind, Crossing, Glance, Journal, MeterStates, OnScreen, Pack, Page,
-    PageRead, Placed, Progress, Shelf, Standpoint, Walk, Who, Words, place_to_drop,
+    Arrival, Arriving, CreatureMind, Crossing, Glance, Journal, Mark, MeterStates, OnScreen, Pack,
+    Page, PageRead, Placed, Progress, Shelf, Standpoint, Walk, Who, Words, place_to_drop,
 };
 use tickora_physics::{
     Axes, CharacterInput, CharacterMovement, CharacterTuning, Eye, Passenger, PhysicsWorld, Struck,
@@ -272,13 +272,22 @@ impl Cellar {
     }
 
     pub fn prompt(&self) -> Option<Prompt> {
-        self.things
-            .prompt(&self.world, &self.physics, &self.looks())
+        self.things.prompt(&self.world, &self.physics, &self.aims())
     }
 
     fn looks(&self) -> things::Player {
         let mover = self.player::<Mover>();
-        let [pitch, yaw] = [mover.pitch, mover.yaw].map(|turn| Fx::from_ratio(turn.into(), 100));
+        self.looks_along(mover.yaw, mover.pitch)
+    }
+
+    fn aims(&self) -> things::Player {
+        let mover = self.player::<Mover>();
+        let [yaw, pitch] = self.things.objects().aims_beside_the_view();
+        self.looks_along(mover.yaw + yaw, mover.pitch + pitch)
+    }
+
+    fn looks_along(&self, yaw: i32, pitch: i32) -> things::Player {
+        let [pitch, yaw] = [pitch, yaw].map(|turn| Fx::from_ratio(turn.into(), 100));
         let at = self.eye();
         let movement = self.player::<CharacterMovement>();
         let floor = movement.floor;
@@ -315,6 +324,15 @@ impl Cellar {
         let objects = self.things.objects();
         !self.player::<CharacterMovement>().on_ground()
             && objects.is_in_water(&self.world, *self.player())
+    }
+
+    pub fn look_turns_the_view(&self) -> bool {
+        let objects = self.things.objects();
+        !objects.is_handling() && !objects.has_a_pointer()
+    }
+
+    pub fn mark_near(&self) -> Option<Mark> {
+        self.things.objects().mark_near(&self.world)
     }
 
     pub fn outcome(&self) -> Outcome {
@@ -482,6 +500,11 @@ impl Cellar {
             self.things.objects_mut().move_hand(yaw, pitch);
             return;
         }
+        if let Command::Look { yaw, pitch } = command
+            && self.things.objects_mut().move_the_pointer(yaw, pitch)
+        {
+            return;
+        }
         let mover = self.edit::<Mover>(self.player);
         match command {
             Command::Move { forward, right } => {
@@ -595,7 +618,7 @@ impl Cellar {
     }
 
     fn move_what_he_holds(&mut self, command: Command) {
-        let view = self.looks().view;
+        let view = self.aims().view;
         let (objects, physics) = (self.things.objects_mut(), &mut self.physics);
         let world = &mut self.world;
         match command {
@@ -629,7 +652,7 @@ impl Cellar {
     }
 
     fn use_nearby(&mut self) {
-        let player = self.looks();
+        let player = self.aims();
         if self.climbs_or_lets_go(&player) {
             return;
         }
@@ -714,7 +737,7 @@ impl Cellar {
             crouching: mover.crouching && !stands_up_to_jump,
             jumping: self.jumps,
         };
-        let view = self.looks().view;
+        let view = self.aims().view;
         let physics = &mut self.physics;
         let objects = self.things.objects_mut();
         let speed = body.speed(movement.size, input.running);

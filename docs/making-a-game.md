@@ -367,6 +367,7 @@ Play it first: `cargo run --release -- --start flooded_room`. Wade in, swim to t
 2. In *Details*, set `fits` to the loose thing, or `fits_named` to a word that all fitting things have in their name.
 3. Give the event `went_in` a function that opens something, and `came_out` one that shuts it. Take `lets_out` away if it has to stay.
 4. Put a *Zoom Area* on a plate, a dial or a picture, and turn its arrow towards the player. `distance` and `view_width` say how near the view comes.
+5. Put buttons (triggers with a *Prompt*), levers or a stick area inside the box of the zoom area, and he uses them while he is there. *Uses By* `pointer` gives him a pointer for small things close together. *Item* names an item of his pack that belongs there: run a function on `item_used`.
 
 **It worked when** the thing leaves your hand and sits straight, and when E at the plate brings the view near and E again takes it back.
 

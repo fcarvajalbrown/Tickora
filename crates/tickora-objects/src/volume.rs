@@ -6,6 +6,7 @@ use tickora_project::{Hundredths, Object};
 
 const STEP_CM: i32 = 30;
 const STEPS: i32 = 10;
+const A_LITTLE: Fx = Fx::ONE;
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Volume {
@@ -77,6 +78,14 @@ impl Volume {
         within(at.x, low.x - aside, high.x + aside)
             && within(at.y, low.y - aside, high.y + aside)
             && within(at.z, low.z - below, high.z + above)
+    }
+
+    pub fn holds(&self, at: Location) -> bool {
+        self.is_near(at, A_LITTLE, [A_LITTLE; 2])
+    }
+
+    pub fn meets(&self, other: &Volume) -> bool {
+        self.holds(other.nearest(self.middle)) || other.holds(self.nearest(other.middle))
     }
 
     pub fn point(&self, inside: Location) -> Location {

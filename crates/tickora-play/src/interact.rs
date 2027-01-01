@@ -7,7 +7,7 @@ use crate::grid::{Grid, Tile};
 use crate::mover::distance;
 
 pub const USE_REACH_CM: i32 = 130;
-const TANGENT_OF_THIRTY_DEGREES: Fx = Fx::from_raw(2_479_700_525);
+pub const TANGENT_OF_THIRTY_DEGREES: Fx = Fx::from_raw(2_479_700_525);
 const SAME_ASIDE_BITS: u32 = 22;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -90,6 +90,8 @@ pub struct View<'a> {
     pub eye: Location,
     pub gaze: Location,
     pub is_clear: &'a dyn Fn(Location, Location) -> bool,
+    pub reach: Fx,
+    pub most_aside: Fx,
 }
 
 fn way(from: Location, to: Location) -> Location {
@@ -112,12 +114,12 @@ impl View<'_> {
     fn reaches(&self, at: Location) -> bool {
         let height = at.z.min(self.eye.z).max(self.feet.z);
         let beside = Location::new(self.feet.x, self.feet.y, height);
-        length(way(beside, at)) <= Fx::from_int(USE_REACH_CM)
+        length(way(beside, at)) <= self.reach
     }
 
     fn aside(&self, at: Location) -> Option<Fx> {
         if at == self.eye {
-            return Some(TANGENT_OF_THIRTY_DEGREES);
+            return Some(self.most_aside);
         }
         let there = way(self.eye, at);
         let gaze = self.gaze;
@@ -128,7 +130,7 @@ impl View<'_> {
         let middle = along(self.eye, gaze, ahead);
         let aside = length(way(middle, at)) / ahead;
         let told_apart = aside.raw() >> SAME_ASIDE_BITS << SAME_ASIDE_BITS;
-        (aside <= TANGENT_OF_THIRTY_DEGREES).then(|| Fx::from_raw(told_apart))
+        (aside <= self.most_aside).then(|| Fx::from_raw(told_apart))
     }
 
     fn sees(&self, at: Location) -> bool {
@@ -205,6 +207,8 @@ mod tests {
             eye: point(0, 0, 170),
             gaze: point(1, 0, 0),
             is_clear,
+            reach: Fx::from_int(USE_REACH_CM),
+            most_aside: TANGENT_OF_THIRTY_DEGREES,
         }
     }
 

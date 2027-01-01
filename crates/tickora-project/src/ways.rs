@@ -16,9 +16,10 @@ const ARRIVAL: &str = "arrival";
 const CREATURE: &str = "creature";
 const LEADS_TO: &str = "leads_to";
 const ARRIVES_AT: &str = "arrives_at";
-pub const NAMES_AN_ITEM: [(&str, &str); 3] = [
+pub const NAMES_AN_ITEM: [(&str, &str); 4] = [
     ("item", "item"),
     ("door", "opens_with"),
+    ("zoom_area", "item"),
     ("loose_thing", "contains"),
 ];
 

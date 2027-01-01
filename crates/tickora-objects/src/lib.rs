@@ -111,4 +111,4 @@ pub use tickora_script::{Hands, Kept, Thing, check};
 pub use trace::{Entry, MOST_KEPT};
 pub use trigger::TriggerState;
 pub use water::{Filled, WaterState, WetStep};
-pub use zoom::{Near, ZoomState};
+pub use zoom::{Mark, Near, STEP_BACK, ZoomState};

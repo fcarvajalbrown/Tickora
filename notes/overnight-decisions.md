@@ -1882,7 +1882,7 @@ On `overnight/console`, `docs/design/console.md` and `docs/design/stick-and-zoom
 | The key | a. The one left of 1, as in Quake and Source (recommended). b. A function key, which no keyboard puts elsewhere | a; *Controls* changes it | Its key was not looked up | `Key::KEYS` in the starter |
 | A level that no exit leads to | a. It begins there anew, with a new recording (recommended: every level can be reached). b. Only joined levels | a | It loads any map anew | `begin_in` in `game.rs` of the starter |
 | What stuck things are | a. Solid and fixed in place (recommended: nothing shakes, others can stand on them). b. Held by a joint that gives a little | a | Without weight, set to its place | `setup_held_fast` in `loose.rs` |
-| Using things while the view is near | a. Not yet, only going back (taken: a small start). b. As the next piece: levers and buttons near the area, for keypads and dials (recommended as the next step) | a | SOMA draws screens to touch on such areas | `in_hand` in `hand.rs` |
+| Using things while the view is near | a. Only going back. b. Levers and buttons near the area, for keypads and dials (recommended) | b, built on `overnight/loose-ends`; see the last table | SOMA draws screens to touch on such areas | `in_hand` in `hand.rs` |
 | Where the two stand in the *Add* menu | a. Under *Stick and Zoom* (recommended: two more lines push the last ones off the screen). b. All areas under *Areas*, which moves seven known ones | a | Not looked up | `AREAS` in `menus.rs` of the editor |
 
 ## Plates, zoom and winch (open, for Felipe)
@@ -1891,5 +1891,8 @@ On `overnight/loose-ends`, `docs/design/fonts.md`, `docs/design/stick-and-zoom.m
 
 | Question | Options | Taken, and why | Amnesia | Undo |
 | --- | --- | --- | --- | --- |
-| How dark the plate behind words is | a. Three quarters black (recommended: white letters keep 4.5 to 1 over a white wall). b. As subtitles had it, 59 percent, about 3 to 1 there. c. A setting for the player | a, for every prompt, message and subtitle | No plate: white letters with a shadow | `BEHIND_WORDS` in `paint.rs` of `tickora-app` |
+| How dark the plate behind words is | a. Three quarters black (recommended: white letters keep 4.5 to 1 over a white wall). b. As subtitles had it, 59 percent, about 3 to 1 there. c. A setting for the player | a, for every prompt, message and subtitle | No plate: `DrawFont` in `LuxMessageHandler.cpp` writes plain white letters | `BEHIND_WORDS` in `paint.rs` of `tickora-app` |
 | The coal mine's prompts, hints and can count | a. The same plate (recommended: you asked for every game). b. As they were, with a plate under the prompt only | a | Not applicable | `plate` in `hud.rs` of the mine |
+| What a zoom area does when it says nothing about using | a. The middle of the view uses what is in the box (recommended: a maker puts a button there and it works). b. Nothing, until he sets it | a | SOMA's terminals have a switch for it, `Terminal_SetAllowInteraction` | The default of `uses_by` in `area_kinds.rs` |
+| The pointer | a. A small square that grows and turns yellow over a thing (recommended: plain, no picture needed). b. A hand, as Amnesia's icons | a | Its icons are pictures in the middle | `draw_the_mark` in `game.rs` of the starter |
+| An item of the pack near an area | a. The area names one item (recommended: no script). b. Any item, and the function is told which | a | Each pair of item and thing has its function | `item` of `zoom_area` |

@@ -420,7 +420,8 @@ impl Objects {
         };
         let row = &plan.rows[place];
         let may_be_held = !matches!(&row.body, Body::Loose(loose) if !loose.can_be_held);
-        let is_there = may_be_held && row.is_on(world) && !self.has_ended();
+        let comes_along = matches!(row.body, Body::Loose(_)) || !self.steps_back();
+        let is_there = may_be_held && comes_along && row.is_on(world) && !self.has_ended();
         let tuning = match &row.body {
             Body::Loose(loose) => loose.grab_tuning(),
             _ => GrabTuning::default(),

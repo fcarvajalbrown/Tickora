@@ -56,7 +56,7 @@ Test names are shortened where they are long; the file is always given. Paths un
 | 22 | Scripts on objects (ADR 0015) | Works | By clicks: `tickora-editor/tests/when.rs`: `a_person_makes_a_trigger_shut_a_door_put_out_a_lamp_and_play_a_sound`. As text: `starter/tests/things.rs`: `starting_again_runs_what_started_runs_and_can_be_saved` |
 | 23 | Area: climb | Works | The kinds `ladder` and `ledge`: `starter/tests/machine_room.rs`; `tickora-physics/tests/climbing.rs`; a ladder and a ledge in `rooms` (`rooms/tests/climbs.rs`). |
 | 24 | Area: stick | Works | The kind `stick_area`: `starter/tests/socket_room.rs`: `a_crate_snaps_into_the_socket_opens_the_gate_and_the_player_gets_out` |
-| 25 | Area: zoom | Works | The kind `zoom_area`: `starter/tests/socket_room.rs`: `the_view_comes_near_the_plate_looks_at_it_and_goes_back` |
+| 25 | Area: zoom | Works | The kind `zoom_area`: `starter/tests/socket_room.rs`: `the_view_comes_near_the_plate_looks_at_it_and_goes_back`, `a_pointer_presses_a_button_puts_a_fuse_in_and_pulls_a_lever_near_a_zoom_area` |
 | 26 | Area: hiding spot | Works | `tickora-objects/tests/hiding.rs`: `a_creature_does_not_find_a_player_it_did_not_see_hide`; `starter/tests/hiding_room.rs` |
 | 27 | Area: no-go for monsters | Works | `tickora-objects/tests/hiding.rs`: `no_creature_enters_a_no_go_area_though_it_hunts_through_it` |
 | 28 | Area: checkpoint | Works | `starter/tests/saving.rs`: `a_checkpoint_saves_once_and_a_save_place_each_time_it_is_used` |

@@ -160,7 +160,29 @@ pub(crate) fn zoom_area() -> Result<Kind, String> {
         amount(0.0),
         "After how long the view goes back by itself; 0 is never",
     )?
+    .has(
+        "uses_by",
+        Type::choice(&["crosshair", "pointer", "nothing"]),
+        Unit::None,
+        word("crosshair"),
+        "How he uses what is in the box while he is there. crosshair: what the middle of the view is on. pointer: mouse or right stick move a pointer over a still view. nothing: he only looks",
+    )?
+    .has(
+        "item",
+        Type::Text,
+        Unit::None,
+        nothing(),
+        "The item of his pack that he can use here, by the name of its file in items/",
+    )?
+    .has(
+        "takes_it",
+        Type::Flag,
+        Unit::None,
+        Value::Flag(false),
+        "Whether that item is gone from the pack after it",
+    )?
     .event("came_near", "The view has come near")?
+    .event("item_used", "He used the item from his pack while he was there")?
     .event("went_back", "The view is back with the player")?
     .action(
         "zoom_in",

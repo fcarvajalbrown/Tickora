@@ -1,19 +1,22 @@
 use std::path::Path;
 use std::sync::Arc;
+use std::time::Duration;
 
 use starter_game::cellar::Cellar;
 use starter_game::command::Command;
+use starter_game::game::Window;
 use starter_game::level::Plan;
 use starter_game::look;
 use starter_game::parts::Outcome;
-use tickora_app::Place;
+use tickora_app::pad::{Stick, Sticks};
+use tickora_app::{Game, Options, PadButton, PadInput, Place, advance};
 use tickora_audio::component::audio_rng;
 use tickora_core::fx::Fx;
 use tickora_core::input::InputLog;
 use tickora_core::noise::Location;
 use tickora_core::sim::{Loaded, Origin, Runner};
 use tickora_mcp::Playable;
-use tickora_objects::{Entry, Placed, StickState};
+use tickora_objects::{Entry, Pack, Placed, StickState};
 use tickora_physics::Body;
 use tickora_play::Mover;
 use tickora_render::{AdapterChoice, Renderer};
@@ -326,13 +329,17 @@ fn the_view_comes_near_the_plate_looks_at_it_and_goes_back() {
     play.runner = play.saved_and_loaded();
 }
 
-fn changed(changes: &[(&str, &str)]) -> Play {
+fn changed_text(changes: &[(&str, &str)]) -> String {
     let mut text = include_str!("../levels/socket_room.level.json").to_string();
     for (from, to) in changes {
         assert!(text.contains(from), "{from}");
         text = text.replace(from, to);
     }
-    let plan = Plan::read(text.as_bytes()).unwrap();
+    text
+}
+
+fn changed(changes: &[(&str, &str)]) -> Play {
+    let plan = Plan::read(changed_text(changes).as_bytes()).unwrap();
     let cellar = Cellar::new(Arc::new(plan), audio_rng(SEED));
     Play {
         runner: Runner::new(cellar, SEED),
@@ -407,4 +414,288 @@ fn a_name_decides_what_fits_a_thing_keeps_its_turn_and_may_have_to_stay() {
     play.lifts("loose_thing-so30");
     play.carries_to_the_socket(125.0);
     assert_eq!(play.socket_holds(), None);
+}
+
+const LEVER: &str = "lever-so33";
+const FUSE: &str = "loose_thing-so32";
+
+impl Play {
+    fn points_at(&mut self, at: [f64; 3]) {
+        let eye = self.cellar().eye();
+        let away = [
+            at[0] - eye.x.to_f64(),
+            at[1] - eye.y.to_f64(),
+            at[2] - eye.z.to_f64(),
+        ];
+        let yaw = (away[1].atan2(away[0]).to_degrees() * 100.0).round() as i32;
+        let pitch = away[2].atan2(away[0].hypot(away[1])).to_degrees();
+        let pitch = (pitch * 100.0).round() as i32;
+        let mover: Mover = *self.cellar().player();
+        let [beside, above] = self.cellar().things().objects().aims_beside_the_view();
+        self.says(Command::Look {
+            yaw: (yaw - mover.yaw - beside + 18_000).rem_euclid(36_000) - 18_000,
+            pitch: pitch - mover.pitch - above,
+        });
+    }
+
+    fn comes_near_the_switchboard(&mut self) {
+        self.walks_to(470.0, 110.0);
+        self.faces([470.0, 20.0, 150.0]);
+        assert_eq!(self.prompt().as_deref(), Some("look at the switchboard"));
+        self.says(Command::Use);
+        self.wait(45);
+    }
+
+    fn is_lit(&self, name: &str) -> bool {
+        let objects = self.cellar().things().objects();
+        let world = self.cellar().what_there_is();
+        objects.steady_brightness(world, name).unwrap() > Fx::ZERO
+    }
+}
+
+#[test]
+fn a_pointer_presses_a_button_puts_a_fuse_in_and_pulls_a_lever_near_a_zoom_area() {
+    let mut play = Play::new();
+    play.comes_near_the_switchboard();
+    assert!(play.cellar().mark_near().is_some());
+    play.picture("switchboard_near");
+    assert_eq!(play.prompt().as_deref(), Some("step back"));
+
+    play.points_at([508.0, 7.0, 154.0]);
+    assert_eq!(play.prompt().as_deref(), Some("press"));
+    play.picture("switchboard_button");
+    play.says(Command::Use);
+    play.wait(3);
+    assert!(!play.is_lit("point_light-so41"));
+    assert!(play.cellar().message().is_some());
+
+    let [x, y, z] = play.at(FUSE);
+    play.points_at([x, y, z + 20.0]);
+    assert_eq!(play.prompt().as_deref(), Some("pick up"));
+    play.says(Command::Use);
+    assert_eq!(play.cellar().holds(), Some(FUSE));
+    for height in 0..30 {
+        play.points_at([470.0, 20.0, 145.0 + f64::from(height)]);
+        play.wait(2);
+    }
+    assert_eq!(play.happened("went_in"), 1);
+    assert_eq!(play.cellar().holds(), None);
+    play.wait(40);
+    play.runner = play.saved_and_loaded();
+    play.points_at([508.0, 7.0, 154.0]);
+    play.says(Command::Use);
+    play.wait(3);
+    assert!(play.is_lit("point_light-so41"));
+
+    assert!(play.is_lit("point_light-so40"));
+    play.points_at([440.0, 12.0, 175.0]);
+    assert_eq!(play.prompt().as_deref(), Some("pull"));
+    play.says(Command::Use);
+    assert_eq!(play.cellar().holds(), Some(LEVER));
+    let aimed = play.cellar().things().objects().aims_beside_the_view();
+    for _ in 0..40 {
+        play.says(Command::Look {
+            yaw: 0,
+            pitch: -150,
+        });
+    }
+    let after = play.cellar().things().objects().aims_beside_the_view();
+    assert_eq!(aimed, after);
+    play.runner = play.saved_and_loaded();
+    play.says(Command::LetGo);
+    play.wait(20);
+    assert!(!play.is_lit("point_light-so40"));
+    play.picture("switchboard_done");
+
+    play.points_at([470.0, 7.0, 115.0]);
+    assert_eq!(play.prompt().as_deref(), Some("step back"));
+    play.says(Command::Use);
+    play.wait(45);
+    assert!(play.cellar().things().objects().near().is_none());
+    assert!(play.cellar().mark_near().is_none());
+    let mut again = Runner::new(room(), SEED);
+    again.run(&play.log, play.runner.tick());
+    assert_eq!(again.state_hash(), play.runner.state_hash());
+}
+
+const BY_THE_MIDDLE: (&str, &str) = (
+    r#""uses_by": "pointer","#,
+    r#""uses_by": "crosshair", "looks_around": 40,"#,
+);
+
+#[test]
+fn the_middle_of_the_view_uses_things_too_and_a_step_back_lets_go_of_a_lever() {
+    let mut play = changed(&[BY_THE_MIDDLE]);
+    play.comes_near_the_switchboard();
+    assert_eq!(play.prompt().as_deref(), Some("step back"));
+    play.points_at([508.0, 7.0, 154.0]);
+    play.wait(5);
+    assert_eq!(play.prompt().as_deref(), Some("press"));
+    play.says(Command::Use);
+    play.wait(2);
+    assert_eq!(play.happened("used"), 1);
+    play.points_at([440.0, 12.0, 175.0]);
+    play.says(Command::Use);
+    assert_eq!(play.cellar().holds(), Some(LEVER));
+    play.says(Command::Look {
+        yaw: 0,
+        pitch: -300,
+    });
+    play.says(FORWARD);
+    play.wait(5);
+    assert_eq!(play.cellar().holds(), None);
+    play.says(STAND);
+    play.wait(60);
+    assert!(play.cellar().things().objects().near().is_none());
+}
+
+#[test]
+fn an_area_where_he_only_looks_offers_nothing_but_the_way_back() {
+    let only_looks = (
+        BY_THE_MIDDLE.0,
+        r#""uses_by": "nothing", "looks_around": 40,"#,
+    );
+    let mut play = changed(&[only_looks]);
+    play.comes_near_the_switchboard();
+    play.points_at([508.0, 7.0, 154.0]);
+    play.wait(5);
+    assert_eq!(play.prompt().as_deref(), Some("step back"));
+    assert!(play.cellar().mark_near().is_none());
+}
+
+#[test]
+fn a_pointer_stays_in_the_picture_and_the_view_stands_still_under_it() {
+    let mut play = Play::new();
+    play.comes_near_the_switchboard();
+    let yaw = play.cellar().player::<Mover>().yaw;
+    for (way, most) in [(1, 3_800), (-1, -3_800)] {
+        for _ in 0..30 {
+            play.says(Command::Look {
+                yaw: 900 * way,
+                pitch: 900 * way,
+            });
+        }
+        let at = play.cellar().things().objects().aims_beside_the_view();
+        assert_eq!(at, [most, most / 38 * 20]);
+        assert_eq!(play.cellar().player::<Mover>().yaw, yaw);
+        play.saved_and_loaded();
+    }
+}
+
+fn changed_on_disk(changes: &[(&str, &str)]) -> Play {
+    let home = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join("socket-room");
+    for folder in ["levels", "items"] {
+        std::fs::create_dir_all(root.join(folder)).unwrap();
+        for entry in std::fs::read_dir(home.join(folder)).unwrap() {
+            let entry = entry.unwrap();
+            std::fs::copy(entry.path(), root.join(folder).join(entry.file_name())).unwrap();
+        }
+    }
+    std::fs::copy(home.join("tickora.json"), root.join("tickora.json")).unwrap();
+    std::fs::write(
+        root.join("levels/socket_room.level.json"),
+        changed_text(changes),
+    )
+    .unwrap();
+    let place = Place {
+        project: Some(&root),
+        start: Some(ROOM),
+    };
+    Play {
+        runner: Runner::new(Cellar::at(SEED, place).unwrap(), SEED),
+        log: InputLog::new(),
+    }
+}
+
+#[test]
+fn an_item_of_his_pack_is_used_on_what_the_area_shows_and_nowhere_else() {
+    let item = (
+        r#"    {
+      "id": "lever-so33","#,
+        r#"    {
+      "id": "item-so34",
+      "kind": "item",
+      "at": [200, 250, 0],
+      "set": {"item": "empty_flask", "model": "meshes/flask.glb"}
+    },
+    {
+      "id": "lever-so33","#,
+    );
+    let asks = (
+        BY_THE_MIDDLE.0,
+        r#""uses_by": "pointer", "item": "empty_flask", "takes_it": true,"#,
+    );
+    let mut play = changed_on_disk(&[item, asks]);
+    play.walks_to(140.0, 250.0);
+    play.faces([200.0, 250.0, 5.0]);
+    play.says(Command::Use);
+    play.wait(2);
+    let carried = |play: &Play| {
+        let world = play.cellar().what_there_is();
+        world.query::<Pack>()[0].1.count_of("empty_flask")
+    };
+    assert_eq!(carried(&play), 1);
+    play.says(Command::UseItem(0));
+    assert_eq!((carried(&play), play.happened("item_used")), (1, 0));
+    play.comes_near_the_switchboard();
+    play.says(Command::Pack);
+    play.says(Command::UseItem(0));
+    play.wait(2);
+    assert_eq!((carried(&play), play.happened("item_used")), (0, 1));
+    assert_eq!(play.cellar().on_screen(), None);
+}
+
+#[test]
+fn the_right_stick_of_a_controller_moves_the_pointer_and_its_button_presses() {
+    let mut play = Play::new();
+    play.comes_near_the_switchboard();
+    let origin = Origin {
+        game: "starter-game",
+        start: Some(ROOM),
+        seed: SEED,
+    };
+    let save = play.runner.save(origin, &play.log).unwrap();
+    let options = Options {
+        skip_menu: true,
+        ..Options::default()
+    };
+    let mut window = Window::new(SEED, &options);
+    window.focus(true);
+    window.stage_mut().load(room(), &save).unwrap();
+    let aims = |window: &Window| {
+        let objects = window.stage().sim().things().objects();
+        objects.aims_beside_the_view()
+    };
+    let yaw = window.stage().sim().player::<Mover>().yaw;
+    let pushed = |x: f32| Sticks {
+        look: Stick {
+            right: x,
+            ..Stick::default()
+        },
+        ..Sticks::default()
+    };
+    window.stage_mut().set_sticks(pushed(1.0));
+    let prompt = |window: &Window| {
+        let prompt = window.stage().sim().prompt();
+        prompt.map(|prompt| prompt.text.into_owned())
+    };
+    for _ in 0..300 {
+        advance(&mut window, Duration::from_millis(10), |_, _| {});
+        if prompt(&window).as_deref() != Some("step back") {
+            break;
+        }
+    }
+    window.stage_mut().set_sticks(pushed(0.0));
+    assert_ne!(aims(&window), [0, 0]);
+    assert_eq!(window.stage().sim().player::<Mover>().yaw, yaw);
+    let used = prompt(&window);
+    assert_eq!(used.as_deref(), Some("press"));
+    window.pad(PadInput {
+        button: PadButton::South,
+        pressed: true,
+        by_stick: false,
+    });
+    advance(&mut window, Duration::from_millis(100), |_, _| {});
+    assert!(window.stage().sim().message().is_some());
 }

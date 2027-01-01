@@ -13,7 +13,7 @@ use tickora_app::input::{Held, MouseLook};
 use tickora_app::journal_page::{JournalPage, Turned};
 use tickora_app::nav::{Nav, nav};
 use tickora_app::pack_page::{Asked, PackPage};
-use tickora_app::paint::{DIM, TEXT, centred, faded};
+use tickora_app::paint::{BEHIND_WORDS, DIM, TEXT, centred, faded};
 use tickora_app::report::{note, tell};
 use tickora_app::saves::{Kept, Older, Written};
 use tickora_app::settings::Chosen;
@@ -27,9 +27,12 @@ use tickora_app::{
 };
 use tickora_assets::AssetSet;
 use tickora_core::console::{IS_BUILT_IN, Line, Word};
+use tickora_core::fx::Fx;
+use tickora_core::noise::Location;
 use tickora_core::sim::Loaded;
 use tickora_mcp::Playable;
-use tickora_objects::{CreatureMind, Glance, OnScreen};
+use tickora_objects::{CreatureMind, Glance, OnScreen, STEP_BACK};
+use tickora_physics::Axes;
 use tickora_play::Mover;
 use tickora_project::Saving;
 use tickora_render::Lines;
@@ -707,7 +710,7 @@ impl Game for Window {
         eye.movement = self.front.settings.head_movement();
         let sway = self.head.aside_and_up(part, eye.movement);
         eye.at = look::beside(eye.at, eye.yaw, sway);
-        if cellar.outcome() == Outcome::Playing {
+        if cellar.outcome() == Outcome::Playing && cellar.look_turns_the_view() {
             let (yaw, pitch) = self.look.pending();
             let most = look::degrees(WALKER.max_pitch);
             eye.yaw += look::degrees(yaw);
@@ -1326,12 +1329,49 @@ pub fn words(canvas: &mut Canvas, cellar: &Cellar, hints: &Hints) {
         draw_all(canvas, &read_out(cellar, hints, height));
         return;
     }
+    draw_the_mark(canvas, cellar);
     if let Some(shown) = cellar.shown_meters() {
         shown.draw(canvas, &cellar.plan().meters);
     }
     let mut said = said_while_playing(cellar, hints, height);
     said.extend(read_out(cellar, hints, height));
     draw_all(canvas, &said);
+}
+
+fn draw_the_mark(canvas: &mut Canvas, cellar: &Cellar) {
+    let Some(mark) = cellar.mark_near() else {
+        return;
+    };
+    let mover = cellar.player::<Mover>();
+    let axes = |yaw: i32, pitch: i32| {
+        let [pitch, yaw] = [pitch, yaw].map(|turn| Fx::from_ratio(turn.into(), 100));
+        Axes::from_degrees(pitch, yaw, Fx::ZERO)
+    };
+    let view = axes(mover.yaw, mover.pitch);
+    let way = axes(mover.yaw + mark.yaw, mover.pitch + mark.pitch).forward;
+    let along = |axis: Location| {
+        let [x, y, z] = [way.x * axis.x, way.y * axis.y, way.z * axis.z];
+        (x + y + z).to_f64()
+    };
+    let half = f64::from(canvas.width) / 2.0;
+    let width = look::view_width(cellar, look::FIELD_OF_VIEW).to_radians() / 2.0;
+    let out = half / width.tan() / along(view.forward);
+    let x = half + along(view.right) * out;
+    let y = f64::from(canvas.height) / 2.0 - along(view.up) * out;
+    let is_on_a_thing = cellar
+        .prompt()
+        .is_some_and(|prompt| prompt.text != STEP_BACK);
+    let unit = canvas.metrics().unit as i32;
+    let (size, color) = if is_on_a_thing {
+        (unit / 110, LOOK.chosen)
+    } else {
+        (unit / 220, LOOK.text)
+    };
+    let (size, edge) = (size.max(1), (unit / 360).max(1));
+    for (reach, color) in [(size + edge, BEHIND_WORDS), (size, color)] {
+        let (x, y) = (x as i32, y as i32);
+        canvas.fill((x - reach, y - reach), (x + reach, y + reach), color);
+    }
 }
 
 struct Told {

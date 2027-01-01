@@ -125,6 +125,7 @@ pub(crate) fn acts_at_once(kind: &str, setting: &str) -> bool {
         ],
         "zoom_area" => &[
             "distance",
+            "item",
             "lasts",
             "look_distance",
             "look_time",
@@ -132,7 +133,9 @@ pub(crate) fn acts_at_once(kind: &str, setting: &str) -> bool {
             "prompt",
             "size",
             "starts_by",
+            "takes_it",
             "time",
+            "uses_by",
             "view_width",
             "walking_leaves",
         ],

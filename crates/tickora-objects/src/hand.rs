@@ -1,6 +1,8 @@
 use tickora_core::ecs::World;
+use tickora_core::fx::Fx;
+use tickora_core::noise::Location;
 use tickora_physics::Way;
-use tickora_play::interact::{Prompt, View, looked_at};
+use tickora_play::interact::{Prompt, TANGENT_OF_THIRTY_DEGREES, USE_REACH_CM, View, looked_at};
 
 use crate::plan::{Body, Plan, Row};
 use crate::stages::{Objects, Seen};
@@ -58,10 +60,72 @@ fn offer(objects: &Objects, world: &World, plan: &Plan, row: &Row) -> Option<Off
     }
 }
 
+fn pick(view: &View, offers: Vec<(String, Offer)>) -> Option<(String, Prompt)> {
+    let points = offers.iter().enumerate().flat_map(|(index, (_, offer))| {
+        let volumes = offer.volumes.iter();
+        volumes
+            .flat_map(|volume| volume.points_in_view(view.eye, view.gaze))
+            .map(move |at| (index, at))
+    });
+    let points: Vec<(usize, Location)> = points.collect();
+    let (id, offer) = offers.into_iter().nth(looked_at(view, points)?)?;
+    Some((id, offer.prompt))
+}
+
+fn is_used_from_near(row: &Row) -> bool {
+    match &row.body {
+        Body::Climb(_) | Body::Spot(_) | Body::Cart(_) | Body::Zoom(_) => false,
+        Body::Loose(it) => it.grab_tuning().way_to_move(it.weight) == Way::Lift,
+        _ => true,
+    }
+}
+
 impl Objects {
+    fn offers(
+        &self,
+        world: &World,
+        plan: &Plan,
+        counts: impl Fn(&Row) -> bool,
+    ) -> Vec<(String, Offer)> {
+        let placed = plan.rows.iter().filter(|row| counts(row));
+        let placed =
+            placed.filter_map(|row| Some((row.id.clone(), offer(self, world, plan, row)?)));
+        placed.chain(self.offers_of_dropped()).collect()
+    }
+
+    fn offers_near(&self, world: &World) -> Option<(Fx, Vec<(String, Offer)>)> {
+        let (shown, reach) = self.what_he_may_use_near()?;
+        let plan = self.plan();
+        let mut offers = self.offers(world, &plan, is_used_from_near);
+        offers.retain(|(_, offer)| offer.volumes.iter().any(|it| shown.meets(it)));
+        Some((reach, offers))
+    }
+
+    pub(crate) fn shows_something_to_use(&self, world: &World) -> bool {
+        self.offers_near(world)
+            .is_some_and(|(_, offers)| !offers.is_empty())
+    }
+
+    fn in_hand_near(&self, world: &World, seen: &Seen) -> Option<(String, Prompt)> {
+        let (reach, offers) = self.offers_near(world)?;
+        let view = View {
+            feet: seen.eye,
+            eye: seen.eye,
+            gaze: seen.gaze,
+            is_clear: seen.is_clear,
+            reach,
+            most_aside: zoom::POINTS_BESIDE_IT,
+        };
+        pick(&view, offers)
+    }
+
     pub fn in_hand(&self, world: &World, seen: &Seen) -> Option<(String, Prompt)> {
         if self.zooms_in_on().is_some() && !self.has_ended() && !self.is_reading() {
-            return self.step_back_prompt();
+            if self.in_his_hand().is_some() {
+                return None;
+            }
+            let used = self.in_hand_near(world, seen);
+            return used.or_else(|| self.step_back_prompt());
         }
         let is_busy = self.in_his_hand().is_some() || self.is_climbing();
         if self.has_ended() || self.is_reading() || is_busy {
@@ -71,25 +135,15 @@ impl Objects {
             return self.come_out_prompt();
         }
         let plan = self.plan();
-        let placed = plan.rows.iter();
-        let placed =
-            placed.filter_map(|row| Some((row.id.clone(), offer(self, world, &plan, row)?)));
-        let offers: Vec<(String, Offer)> = placed.chain(self.offers_of_dropped()).collect();
-        let (eye, gaze) = (seen.eye, seen.gaze);
-        let points = offers.iter().enumerate().flat_map(|(index, (_, offer))| {
-            let volumes = offer.volumes.iter();
-            volumes
-                .flat_map(move |volume| volume.points_in_view(eye, gaze))
-                .map(move |at| (index, at))
-        });
         let view = View {
             feet: seen.feet,
-            eye,
-            gaze,
+            eye: seen.eye,
+            gaze: seen.gaze,
             is_clear: seen.is_clear,
+            reach: Fx::from_int(USE_REACH_CM),
+            most_aside: TANGENT_OF_THIRTY_DEGREES,
         };
-        let (id, offer) = &offers[looked_at(&view, points)?];
-        Some((id.clone(), offer.prompt.clone()))
+        pick(&view, self.offers(world, &plan, |_| true))
     }
 
     pub fn use_looked_at(&mut self, world: &mut World, seen: &Seen) -> Option<String> {
