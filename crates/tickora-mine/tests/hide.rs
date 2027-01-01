@@ -14,7 +14,7 @@ use tickora_mine::{
 };
 
 const ALONE: &str = "######################\n#S..................L#\n###################.##\n#M..................G#\n######################\n";
-const PLACE: Tile = Tile { row: 1, column: 6 };
+const PLACE: Tile = Tile::new(1, 6);
 const EAST: Command = Command::Look {
     yaw: 9_000,
     pitch: 0,

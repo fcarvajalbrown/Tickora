@@ -1,0 +1,329 @@
+{
+  "format": "tickora-level 0",
+  "name": "Two floors",
+  "world": {
+    "bloom_strength": 2,
+    "bloom_threshold": 1.95,
+    "bloom_tint": [1, 0.95, 0.86],
+    "bloom_width": 1.5,
+    "exposure": 0.75,
+    "fog_density": 0.85,
+    "fog_end": 2200,
+    "fog_start": 250,
+    "grain": 0.08,
+    "saturation": 0.8,
+    "vignette": 0.35,
+    "white_point": 1.137
+  },
+  "objects": [
+    {
+      "id": "box_shape-tf01",
+      "kind": "box_shape",
+      "name": "Floor",
+      "folder": "Outside walls",
+      "at": [800, 400, -20],
+      "set": {
+        "material": "materials/slate.material.json",
+        "size": [1600, 800, 20]
+      }
+    },
+    {
+      "id": "box_shape-tf02",
+      "kind": "box_shape",
+      "name": "Ceiling",
+      "folder": "Outside walls",
+      "at": [800, 400, 600],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [1640, 840, 20]
+      }
+    },
+    {
+      "id": "box_shape-tf03",
+      "kind": "box_shape",
+      "name": "Left wall",
+      "folder": "Outside walls",
+      "at": [800, -10, 0],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [1640, 20, 600]
+      }
+    },
+    {
+      "id": "box_shape-tf04",
+      "kind": "box_shape",
+      "name": "Right wall",
+      "folder": "Outside walls",
+      "at": [800, 810, 0],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [1640, 20, 600]
+      }
+    },
+    {
+      "id": "box_shape-tf05",
+      "kind": "box_shape",
+      "name": "Near wall",
+      "folder": "Outside walls",
+      "at": [-10, 400, 0],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [20, 800, 600]
+      }
+    },
+    {
+      "id": "box_shape-tf06",
+      "kind": "box_shape",
+      "name": "Far wall",
+      "folder": "Outside walls",
+      "at": [1610, 400, 0],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [20, 800, 600]
+      }
+    },
+    {
+      "id": "box_shape-tf07",
+      "kind": "box_shape",
+      "name": "Upper floor",
+      "folder": "Upper floor",
+      "at": [350, 400, 280],
+      "set": {
+        "material": "materials/timber.material.json",
+        "size": [700, 800, 20]
+      }
+    },
+    {
+      "id": "box_shape-tf08",
+      "kind": "box_shape",
+      "name": "Far landing",
+      "folder": "Upper floor",
+      "at": [1500, 650, 280],
+      "set": {
+        "material": "materials/timber.material.json",
+        "size": [200, 300, 20]
+      }
+    },
+    {
+      "id": "box_shape-tf09",
+      "kind": "box_shape",
+      "name": "Bridge",
+      "folder": "Upper floor",
+      "at": [1050, 640, 280],
+      "set": {
+        "material": "materials/timber.material.json",
+        "size": [700, 160, 20]
+      }
+    },
+    {
+      "id": "box_shape-tf10",
+      "kind": "box_shape",
+      "name": "Rail of the upper floor",
+      "folder": "Rails",
+      "at": [695, 360, 300],
+      "set": {
+        "material": "materials/timber.material.json",
+        "size": [10, 400, 90]
+      }
+    },
+    {
+      "id": "box_shape-tf11",
+      "kind": "box_shape",
+      "name": "Left rail of the bridge",
+      "folder": "Rails",
+      "at": [1050, 565, 300],
+      "set": {
+        "material": "materials/timber.material.json",
+        "size": [700, 10, 90]
+      }
+    },
+    {
+      "id": "box_shape-tf12",
+      "kind": "box_shape",
+      "name": "Right rail of the bridge",
+      "folder": "Rails",
+      "at": [1050, 715, 300],
+      "set": {
+        "material": "materials/timber.material.json",
+        "size": [700, 10, 90]
+      }
+    },
+    {
+      "id": "box_shape-tf13",
+      "kind": "box_shape",
+      "name": "Wall downstairs",
+      "folder": "Rooms",
+      "at": [350, 400, 0],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [20, 800, 280]
+      }
+    },
+    {
+      "id": "box_shape-tf14",
+      "kind": "box_shape",
+      "name": "Wall upstairs",
+      "folder": "Rooms",
+      "at": [350, 400, 300],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [20, 800, 300]
+      }
+    },
+    {
+      "id": "box_shape-tf15",
+      "kind": "box_shape",
+      "name": "Doorway downstairs",
+      "folder": "Rooms",
+      "at": [350, 250, 0],
+      "set": {
+        "hole": true,
+        "size": [40, 120, 220]
+      }
+    },
+    {
+      "id": "box_shape-tf16",
+      "kind": "box_shape",
+      "name": "Doorway upstairs",
+      "folder": "Rooms",
+      "at": [350, 550, 300],
+      "set": {
+        "hole": true,
+        "size": [40, 120, 220]
+      }
+    },
+    {
+      "id": "creature-tf17",
+      "kind": "creature",
+      "name": "Walker",
+      "at": [1200, 400, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "alert_sound": "audio/creature_alert.wav",
+        "breath_sound": "audio/creature_breath.wav",
+        "mind": "hunter",
+        "path": "path_node-tf19",
+        "step_sound": "audio/creature_step_1.wav",
+        "step_sound_2": "audio/creature_step_2.wav",
+        "step_sound_3": "audio/creature_step_3.wav"
+      }
+    },
+    {
+      "id": "exit-tf18",
+      "kind": "exit",
+      "name": "Way out",
+      "at": [15, 150, 405],
+      "set": {
+        "size": [40, 160, 210]
+      }
+    },
+    {
+      "id": "path_node-tf19",
+      "kind": "path_node",
+      "name": "Hall",
+      "folder": "Round",
+      "at": [1200, 300, 0],
+      "set": {
+        "next": "path_node-tf20"
+      }
+    },
+    {
+      "id": "path_node-tf20",
+      "kind": "path_node",
+      "name": "Upstairs",
+      "folder": "Round",
+      "at": [550, 350, 300],
+      "set": {
+        "next": "path_node-tf21"
+      }
+    },
+    {
+      "id": "path_node-tf21",
+      "kind": "path_node",
+      "name": "Far landing",
+      "folder": "Round",
+      "at": [1500, 650, 300],
+      "set": {
+        "next": "path_node-tf22"
+      }
+    },
+    {
+      "id": "path_node-tf22",
+      "kind": "path_node",
+      "name": "Under the bridge",
+      "folder": "Round",
+      "at": [1000, 640, 0],
+      "set": {
+        "next": "path_node-tf19"
+      }
+    },
+    {
+      "id": "point_light-tf23",
+      "kind": "point_light",
+      "name": "Lamp of the hall",
+      "folder": "Lights",
+      "at": [1050, 300, 520],
+      "set": {
+        "attenuation_radius": 800,
+        "color": [1, 0.86, 0.68],
+        "intensity": 3
+      }
+    },
+    {
+      "id": "point_light-tf24",
+      "kind": "point_light",
+      "name": "Lamp downstairs",
+      "folder": "Lights",
+      "at": [520, 400, 240],
+      "set": {
+        "attenuation_radius": 800,
+        "color": [1, 0.86, 0.68],
+        "intensity": 3
+      }
+    },
+    {
+      "id": "point_light-tf25",
+      "kind": "point_light",
+      "name": "Lamp upstairs",
+      "folder": "Lights",
+      "at": [180, 300, 540],
+      "set": {
+        "attenuation_radius": 800,
+        "color": [1, 0.86, 0.68],
+        "intensity": 3
+      }
+    },
+    {
+      "id": "stair_shape-tf26",
+      "kind": "stair_shape",
+      "name": "Stairs up",
+      "folder": "Stairs",
+      "at": [900, 80, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "material": "materials/timber.material.json",
+        "size": [400, 160, 300],
+        "steps": 12
+      }
+    },
+    {
+      "id": "stair_shape-tf27",
+      "kind": "stair_shape",
+      "name": "Stairs at the far end",
+      "folder": "Stairs",
+      "at": [1510, 300, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "material": "materials/timber.material.json",
+        "size": [400, 180, 300],
+        "steps": 12
+      }
+    },
+    {
+      "id": "start-tf28",
+      "kind": "start",
+      "name": "Start",
+      "at": [150, 650, 0]
+    }
+  ]
+}

@@ -56,7 +56,7 @@ fn far_enough(region: &Region, person: &Person, from: Location, away_from: Locat
     };
     let gap = |tile: Tile| {
         let point = nodes.point(tile);
-        point.map_or(Fx::ZERO, |point| distance(point, away_from))
+        point.map_or(Fx::ZERO, |point| nodes.away(point, away_from))
     };
     let nearest = Fx::from_int(NEAREST_ON_ARRIVAL_CM);
     let found = nodes.nearest_where(here, |tile| gap(tile) >= nearest);

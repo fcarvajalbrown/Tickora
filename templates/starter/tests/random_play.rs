@@ -16,7 +16,7 @@ use tickora_core::sim::{Loaded, Origin, Runner};
 use tickora_objects::{CheckpointState, ItemState, KeyState, OilState, Pack, Placed};
 use tickora_play::Mover;
 
-const LEVELS: [&str; 9] = [
+const LEVELS: [&str; 10] = [
     "cellar",
     "workshop",
     "machine_room",
@@ -26,6 +26,7 @@ const LEVELS: [&str; 9] = [
     "store_room",
     "small_room",
     "graph_room",
+    "two_floors",
 ];
 const SEEDS: u64 = 6;
 const TICKS: u64 = 3_600;

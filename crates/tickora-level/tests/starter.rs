@@ -57,6 +57,7 @@ fn every_level_is_written_the_way_the_editor_writes_it() {
             "levels/small_room.level.json",
             "levels/stone_hall.level.json",
             "levels/store_room.level.json",
+            "levels/two_floors.level.json",
             "levels/workshop.level.json"
         ]
     );

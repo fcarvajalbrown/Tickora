@@ -6,7 +6,6 @@ use tickora_core::fx::Fx;
 use tickora_core::noise::{self, Hearing, Location, Noise};
 use tickora_physics::PhysicsWorld;
 use tickora_play::minds::{CreatureMind, Glance, Hidden, Maker, NoiseMade, Sensed, Sight};
-use tickora_play::mover::distance;
 use tickora_play::stalker::{Mode, Quarry, sees};
 use tickora_play::{Act, Nodes, Place, Tile};
 
@@ -267,7 +266,7 @@ fn sight(
     } else {
         tuning.sight_dark_cm
     };
-    let away_cm = distance(state.at, quarry.at);
+    let away_cm = around.away(state.at, quarry.at);
     let hidden = if state.asleep {
         Some(Hidden::Asleep)
     } else if sees(around, tuning, facing, state.at, quarry) {

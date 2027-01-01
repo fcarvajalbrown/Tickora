@@ -82,10 +82,10 @@ impl Region {
 
     fn has_a_side_without_room(&self, door: usize) -> bool {
         let (closes, sweeps) = (self.gates.closes(door), &self.swept[door]);
-        let grid = self.gates.all().grid();
-        let is_beside = |tile: &Tile| !grid.blocks_walking(*tile) && !closes.contains(tile);
+        let nodes = self.gates.all();
+        let is_beside = |tile: &Tile| !closes.contains(tile);
         let mut seen: BTreeSet<Tile> = BTreeSet::new();
-        for first in closes.iter().flat_map(|tile| tile.neighbours()) {
+        for first in closes.iter().flat_map(|tile| nodes.neighbours(*tile)) {
             if !is_beside(&first) || !seen.insert(first) {
                 continue;
             }
@@ -96,7 +96,7 @@ impl Region {
                     has_room = true;
                     continue;
                 }
-                let next = tile.neighbours().into_iter().filter(is_beside);
+                let next = nodes.neighbours(tile).filter(is_beside);
                 reached.extend(next.filter(|next| seen.insert(*next)));
             }
             if !has_room {
@@ -261,13 +261,8 @@ impl Points {
                     if !found.is_whole {
                         warn("the level is too large for it, so it keeps to a part".to_string());
                     }
-                    if let Some(at) = found.floors_above_each_other {
-                        let [x, y, z] = [at.x, at.y, at.z].map(Fx::floor_to_int);
-                        warn(format!(
-                            "two floors lie above each other here; the creature uses only one: {x}, {y}, {z}"
-                        ));
-                    }
-                    let nodes = Nodes::new(person.node_cm, &found.points)?;
+                    let apart = person.body.floors_apart();
+                    let nodes = Nodes::with_floors(person.node_cm, apart, &found.points)?;
                     points.regions.push(Region::new(nodes, plan, &person));
                     points.regions.len() - 1
                 }

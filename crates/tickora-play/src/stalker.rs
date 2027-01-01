@@ -314,8 +314,7 @@ impl Component for Stalker {
     fn hash_into(&self, hasher: &mut StateHasher) {
         hasher.write_len_prefixed(self.mode.name().as_bytes());
         for tile in [self.target, self.facing] {
-            hasher.write_i32(tile.row);
-            hasher.write_i32(tile.column);
+            tile.hash_into(hasher);
         }
         hasher.write_u32(self.timer);
         self.stride.hash_into(hasher);
@@ -329,6 +328,7 @@ impl Component for Stalker {
             ("mode", FieldValue::Text(self.mode.name().to_string())),
             ("target_row", int(self.target.row)),
             ("target_column", int(self.target.column)),
+            ("target_floor", int(self.target.floor.into())),
             ("facing_row", int(self.facing.row)),
             ("facing_column", int(self.facing.column)),
             ("timer", FieldValue::Int(i64::from(self.timer))),
@@ -351,7 +351,7 @@ pub fn sees(
     } else {
         tuning.sight_dark_cm
     };
-    if distance(from, quarry.at) > Fx::from_int(range) {
+    if place.away(from, quarry.at) > Fx::from_int(range) {
         return false;
     }
     let here = place.grid().tile_at(from.x, from.y);

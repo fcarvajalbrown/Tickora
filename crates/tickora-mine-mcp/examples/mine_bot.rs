@@ -512,9 +512,9 @@ fn write_dream() {
     );
 }
 
-const PROP_LIES_AT: Tile = Tile { row: 13, column: 5 };
-const CRACKED: Tile = Tile { row: 12, column: 2 };
-const WEAK: Tile = Tile { row: 12, column: 2 };
+const PROP_LIES_AT: Tile = Tile::new(13, 5);
+const CRACKED: Tile = Tile::new(12, 2);
+const WEAK: Tile = Tile::new(12, 2);
 
 fn roof_over(bot: &Bot, tile: Tile) -> u32 {
     let roofs = bot.mine().world().query::<Collapse>();

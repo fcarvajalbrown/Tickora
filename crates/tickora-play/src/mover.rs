@@ -169,9 +169,16 @@ pub fn slide(grid: &Grid, half_width_cm: i32, from: Location, velocity: [Fx; 2])
 }
 
 pub fn distance(a: Location, b: Location) -> Fx {
-    let dx = i128::from(b.x.raw()) - i128::from(a.x.raw());
-    let dy = i128::from(b.y.raw()) - i128::from(a.y.raw());
-    let length = (dx * dx + dy * dy).unsigned_abs().isqrt();
+    length([(a.x, b.x), (a.y, b.y)])
+}
+
+pub fn distance_with_height(a: Location, b: Location) -> Fx {
+    length([(a.x, b.x), (a.y, b.y), (a.z, b.z)])
+}
+
+fn length<const AXES: usize>(ends: [(Fx, Fx); AXES]) -> Fx {
+    let squares = ends.map(|(a, b)| (i128::from(b.raw()) - i128::from(a.raw())).pow(2));
+    let length = squares.into_iter().sum::<i128>().unsigned_abs().isqrt();
     Fx::from_raw(i64::try_from(length).unwrap_or(i64::MAX))
 }
 

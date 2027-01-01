@@ -62,7 +62,7 @@ fn creature_tuning() -> StalkerTuning {
 fn is_seen(game: &Game<Closures>, feet: Location) -> bool {
     let legend = Legend::new(&[Cell::open(b' '), Cell::wall(b'H')], b'H', 100).unwrap();
     let grid = Grid::parse(legend, "HHHHHHHHHHHHHH\nH            H\nHHHHHHHHHHHHHH").unwrap();
-    let tile = |column: i32| Tile { column, row: 1 };
+    let tile = |column: i32| Tile::new(1, column);
     let quarry = Quarry {
         at: grid.centre(tile(2)),
         lit: game.is_player_lit(feet),

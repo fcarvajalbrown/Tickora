@@ -1,11 +1,12 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::ops::Range;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
 
 use crate::grid::{Cell, Grid, Legend, Tile};
-use crate::mover::distance;
+use crate::mover::{distance, distance_with_height};
 
 const OPEN: u8 = b'.';
 const SHUT: u8 = b'#';
@@ -17,8 +18,25 @@ const MOST_WAYS_CLOSED: usize = 8;
 #[derive(Debug)]
 pub struct Nodes {
     grid: Grid,
-    points: Arc<BTreeMap<Tile, Location>>,
+    land: Arc<Land>,
+    open: Vec<bool>,
     worked_out: Mutex<WorkedOut>,
+}
+
+#[derive(Debug)]
+struct Land {
+    rows: i32,
+    columns: i32,
+    first_of_column: Vec<usize>,
+    spots: Vec<Spot>,
+    floors_apart: Fx,
+}
+
+#[derive(Debug)]
+struct Spot {
+    tile: Tile,
+    at: Location,
+    beside: [Option<usize>; 4],
 }
 
 #[derive(Debug, Default)]
@@ -76,8 +94,6 @@ impl Gates {
 
 #[derive(Debug)]
 struct Zones {
-    rows: i32,
-    columns: i32,
     zone_of: Vec<usize>,
     tiles: Vec<Vec<Tile>>,
 }
@@ -92,66 +108,121 @@ struct Flood {
 const CLOSED: usize = 0;
 const NOT_REACHED: u32 = u32::MAX;
 
-impl Zones {
-    fn of(grid: &Grid) -> Zones {
-        let (rows, columns) = (grid.rows(), grid.columns());
-        let mut zones = Zones {
-            rows,
-            columns,
-            zone_of: vec![CLOSED; ((rows + 2) * (columns + 2)) as usize],
-            tiles: Vec::new(),
-        };
-        let open: Vec<bool> = (-1..=rows)
-            .flat_map(|row| (-1..=columns).map(move |column| Tile::new(row, column)))
-            .map(|tile| grid.contains(tile) && !grid.blocks_walking(tile))
+impl Land {
+    fn new(grid: &Grid, floors_apart: Fx, columns: Vec<Vec<Location>>) -> Land {
+        let mut columns: Vec<(Tile, Vec<Location>)> = columns
+            .into_iter()
+            .map(|floors| (grid.tile_at(floors[0].x, floors[0].y), floors))
             .collect();
+        columns.sort_unstable_by_key(|(tile, _)| *tile);
+        let mut spots = Vec::new();
+        let mut first_of_column = Vec::new();
+        for (tile, mut floors) in columns {
+            floors.sort_unstable_by_key(|at| at.z);
+            first_of_column.resize(column_number(grid.columns(), tile) + 1, spots.len());
+            spots.extend(floors.into_iter().zip(0..).map(|(at, floor)| Spot {
+                tile: tile.on_floor(floor),
+                at,
+                beside: [None; 4],
+            }));
+        }
+        let cells = (grid.rows() * grid.columns()) as usize;
+        first_of_column.resize(cells + 1, spots.len());
+        let mut land = Land {
+            rows: grid.rows(),
+            columns: grid.columns(),
+            first_of_column,
+            spots,
+            floors_apart,
+        };
+        for index in 0..land.spots.len() {
+            let Spot { tile, at, .. } = land.spots[index];
+            let beside = tile.neighbours().map(|next| {
+                let nearest = land.nearest_in_height(land.column(next), at.z);
+                nearest.filter(|floor| land.is_on_one_floor(land.spots[*floor].at, at))
+            });
+            land.spots[index].beside = beside;
+        }
+        land
+    }
+
+    fn is_on_one_floor(&self, one: Location, other: Location) -> bool {
+        (one.z - other.z).abs() < self.floors_apart
+    }
+
+    fn column(&self, tile: Tile) -> Range<usize> {
+        self.columns_of_row(tile.row, tile.column..=tile.column)
+    }
+
+    fn columns_of_row(&self, row: i32, columns: std::ops::RangeInclusive<i32>) -> Range<usize> {
+        let (low, high) = (
+            (*columns.start()).max(0),
+            (*columns.end()).min(self.columns - 1),
+        );
+        if !(0..self.rows).contains(&row) || low > high {
+            return 0..0;
+        }
+        let first = column_number(self.columns, Tile::new(row, low));
+        let last = column_number(self.columns, Tile::new(row, high));
+        self.first_of_column[first]..self.first_of_column[last + 1]
+    }
+
+    fn index(&self, tile: Tile) -> Option<usize> {
+        self.column(tile).nth(tile.floor.into())
+    }
+
+    fn beside(&self, index: usize) -> impl Iterator<Item = usize> {
+        self.spots[index].beside.into_iter().flatten()
+    }
+
+    fn nearest_in_height(&self, floors: impl Iterator<Item = usize>, z: Fx) -> Option<usize> {
+        floors.min_by_key(|floor| (self.spots[*floor].at.z - z).abs())
+    }
+}
+
+fn column_number(columns: i32, tile: Tile) -> usize {
+    (tile.row * columns + tile.column) as usize
+}
+
+impl Zones {
+    fn of(land: &Land, open: &[bool]) -> Zones {
+        let mut zone_of = vec![CLOSED; open.len()];
         let mut waiting = Vec::new();
         let mut count = 0;
         for first in 0..open.len() {
-            if !open[first] || zones.zone_of[first] != CLOSED {
+            if !open[first] || zone_of[first] != CLOSED {
                 continue;
             }
             count += 1;
-            zones.zone_of[first] = count;
+            zone_of[first] = count;
             waiting.push(first);
             while let Some(index) = waiting.pop() {
-                for next in zones.beside(index) {
-                    if open[next] && zones.zone_of[next] == CLOSED {
-                        zones.zone_of[next] = count;
+                for next in land.beside(index) {
+                    if open[next] && zone_of[next] == CLOSED {
+                        zone_of[next] = count;
                         waiting.push(next);
                     }
                 }
             }
         }
         let mut tiles = vec![Vec::new(); count];
-        for tile in grid.tiles() {
-            if let Some(zone) = zones.zone(tile) {
-                tiles[zone - 1].push(tile);
+        for (spot, zone) in land.spots.iter().zip(&zone_of) {
+            if *zone != CLOSED {
+                tiles[zone - 1].push(spot.tile);
             }
         }
-        Zones { tiles, ..zones }
+        Zones { zone_of, tiles }
     }
 
-    fn beside(&self, index: usize) -> [usize; 4] {
-        let row = self.columns as usize + 2;
-        [index - row, index + 1, index + row, index - 1]
-    }
-
-    fn index(&self, tile: Tile) -> Option<usize> {
-        let is_inside =
-            (0..self.rows).contains(&tile.row) && (0..self.columns).contains(&tile.column);
-        is_inside.then(|| ((tile.row + 1) * (self.columns + 2) + tile.column + 1) as usize)
-    }
-
-    fn zone(&self, tile: Tile) -> Option<usize> {
-        let zone = self.zone_of[self.index(tile)?];
+    fn zone(&self, land: &Land, tile: Tile) -> Option<usize> {
+        let zone = self.zone_of[land.index(tile)?];
         (zone != CLOSED).then_some(zone)
     }
 }
 
 impl Flood {
-    fn from(goal: usize, zones: &Zones) -> Flood {
-        let mut steps = vec![NOT_REACHED; zones.zone_of.len()];
+    fn from(goal: usize, land: &Land) -> Flood {
+        let mut steps = vec![NOT_REACHED; land.spots.len()];
         steps[goal] = 0;
         Flood {
             steps,
@@ -164,12 +235,12 @@ impl Flood {
         self.reached[0]
     }
 
-    fn steps_to(&mut self, index: usize, zones: &Zones) -> Option<u32> {
+    fn steps_to(&mut self, index: usize, land: &Land, open: &[bool]) -> Option<u32> {
         while self.steps[index] == NOT_REACHED {
             let here = *self.reached.get(self.done)?;
             self.done += 1;
-            for next in zones.beside(here) {
-                if self.steps[next] == NOT_REACHED && zones.zone_of[next] != CLOSED {
+            for next in land.beside(here) {
+                if self.steps[next] == NOT_REACHED && open[next] {
                     self.steps[next] = self.steps[here] + 1;
                     self.reached.push(next);
                 }
@@ -183,7 +254,8 @@ impl Clone for Nodes {
     fn clone(&self) -> Nodes {
         Nodes {
             grid: self.grid.clone(),
-            points: Arc::clone(&self.points),
+            land: Arc::clone(&self.land),
+            open: self.open.clone(),
             worked_out: Mutex::default(),
         }
     }
@@ -199,11 +271,24 @@ impl Eq for Nodes {}
 
 impl Nodes {
     pub fn new(cell_cm: i32, points: &[Location]) -> Result<Nodes, String> {
+        Nodes::with_floors(cell_cm, Fx::MAX, points)
+    }
+
+    pub fn with_floors(
+        cell_cm: i32,
+        floors_apart: Fx,
+        points: &[Location],
+    ) -> Result<Nodes, String> {
         let index = |part: Fx| part.floor_to_int().div_euclid(i64::from(cell_cm)) as i32;
-        let cells: BTreeMap<(i32, i32), Location> = points
-            .iter()
-            .map(|at| ((index(at.x), index(at.y)), *at))
-            .collect();
+        let mut cells: BTreeMap<(i32, i32), Vec<Location>> = BTreeMap::new();
+        for at in points {
+            let floors = cells.entry((index(at.x), index(at.y))).or_default();
+            let is_same = |floor: &&mut Location| (floor.z - at.z).abs() < floors_apart;
+            match floors.iter_mut().find(is_same) {
+                Some(floor) => *floor = *at,
+                None => floors.push(*at),
+            }
+        }
         let span = |of: fn(&(i32, i32)) -> i32| {
             let along = cells.keys().map(of);
             along.clone().min().zip(along.max())
@@ -226,27 +311,29 @@ impl Nodes {
         let grid = Grid::parse(legend, &rows.join("\n"))?
             .with_origin_row(front)
             .with_origin_column(-left);
-        let points = cells
-            .into_values()
-            .map(|at| (grid.tile_at(at.x, at.y), at))
-            .collect();
+        let land = Land::new(&grid, floors_apart, cells.into_values().collect());
         Ok(Nodes {
             grid,
-            points: Arc::new(points),
+            open: vec![true; land.spots.len()],
+            land: Arc::new(land),
             worked_out: Mutex::default(),
         })
     }
 
     pub fn tiles_where(&self, wanted: impl Fn(&Location) -> bool) -> BTreeSet<Tile> {
-        let points = self.points.iter();
-        let points = points.filter(|(tile, at)| self.is_open(**tile) && wanted(at));
-        points.map(|(tile, _)| *tile).collect()
+        let spots = self.open_spots();
+        let spots = spots.filter(|spot| wanted(&spot.at));
+        spots.map(|spot| spot.tile).collect()
     }
 
     pub fn without(&self, closed: &BTreeSet<Tile>) -> Nodes {
         let mut left = self.clone();
         for tile in closed {
-            if left.is_open(*tile) {
+            let Some(index) = self.land.index(*tile) else {
+                continue;
+            };
+            left.open[index] = false;
+            if !self.land.column(*tile).any(|floor| left.open[floor]) {
                 left.grid
                     .set_cell(*tile, SHUT)
                     .expect("every point lies on the map");
@@ -272,46 +359,88 @@ impl Nodes {
         worked_out.unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn is_open(&self, tile: Tile) -> bool {
-        !self.grid.blocks_walking(tile)
+    fn open_spots(&self) -> impl Iterator<Item = &Spot> {
+        let spots = self.land.spots.iter().zip(&self.open);
+        spots.filter_map(|(spot, is_open)| is_open.then_some(spot))
+    }
+
+    pub fn is_open(&self, tile: Tile) -> bool {
+        self.land.index(tile).is_some_and(|index| self.open[index])
+    }
+
+    pub fn neighbours(&self, tile: Tile) -> impl Iterator<Item = Tile> {
+        let beside = self.land.index(tile).into_iter();
+        let beside = beside.flat_map(|index| self.land.beside(index));
+        let beside = beside.filter(|next| self.open[*next]);
+        beside.map(|next| self.land.spots[next].tile)
+    }
+
+    pub fn is_dead_end(&self, tile: Tile) -> bool {
+        self.is_open(tile) && self.neighbours(tile).count() <= 1
+    }
+
+    pub fn away(&self, from: Location, to: Location) -> Fx {
+        if self.land.is_on_one_floor(from, to) {
+            distance(from, to)
+        } else {
+            distance_with_height(from, to)
+        }
+    }
+
+    pub fn is_on_one_floor(&self, one: Location, other: Location) -> bool {
+        self.land.is_on_one_floor(one, other)
+    }
+
+    pub fn spot_at(&self, at: Location) -> Option<(Tile, Location)> {
+        let floors = self.land.column(self.grid.tile_at(at.x, at.y));
+        let nearest = self.land.nearest_in_height(floors, at.z)?;
+        let spot = &self.land.spots[nearest];
+        (self.land.is_on_one_floor(spot.at, at)).then_some((spot.tile, spot.at))
+    }
+
+    pub fn tile_under(&self, at: Location) -> Tile {
+        let column = self.grid.tile_at(at.x, at.y);
+        let mut floors = self.land.column(column).rev();
+        let under = floors.find(|floor| self.land.spots[*floor].at.z <= at.z);
+        under.map_or(column, |floor| self.land.spots[floor].tile)
     }
 
     fn zones(&self) -> Arc<Zones> {
         let zones = &mut self.worked_out().zones;
-        Arc::clone(zones.get_or_insert_with(|| Arc::new(Zones::of(&self.grid))))
+        Arc::clone(zones.get_or_insert_with(|| Arc::new(Zones::of(&self.land, &self.open))))
     }
 
     pub fn joined(&self, here: Tile) -> impl Fn(Tile) -> bool + use<> {
-        let zones = self.zones();
-        let own = zones.zone(here);
-        move |tile| own.is_some() && zones.zone(tile) == own
+        let (zones, land) = (self.zones(), Arc::clone(&self.land));
+        let own = zones.zone(&land, here);
+        move |tile| own.is_some() && zones.zone(&land, tile) == own
     }
 
     pub fn tiles_joined(&self, here: Tile) -> Vec<Tile> {
         let zones = self.zones();
-        let own = zones.zone(here);
+        let own = zones.zone(&self.land, here);
         own.map_or_else(Vec::new, |zone| zones.tiles[zone - 1].clone())
     }
 
     pub fn steps_between(&self, tile: Tile, goal: Tile) -> Option<u32> {
         let zones = self.zones();
-        if zones.zone(goal).is_none() || zones.zone(tile) != zones.zone(goal) {
+        let (from, to) = (self.land.index(tile)?, self.land.index(goal)?);
+        if zones.zone_of[to] == CLOSED || zones.zone_of[from] != zones.zone_of[to] {
             return None;
         }
-        let goal = zones.index(goal)?;
         let floods = &mut self.worked_out().floods;
-        match floods.iter().position(|flood| flood.goal() == goal) {
+        match floods.iter().position(|flood| flood.goal() == to) {
             Some(0) => {}
             Some(index) => {
                 let flood = floods.remove(index);
                 floods.insert(0, flood);
             }
             None => {
-                floods.insert(0, Flood::from(goal, &zones));
+                floods.insert(0, Flood::from(to, &self.land));
                 floods.truncate(MOST_FLOODS);
             }
         }
-        floods[0].steps_to(zones.index(tile)?, &zones)
+        floods[0].steps_to(from, &self.land, &self.open)
     }
 
     pub fn nearest_where(&self, here: Tile, wanted: impl Fn(Tile) -> bool) -> Option<Tile> {
@@ -322,8 +451,8 @@ impl Nodes {
             if let Some(tile) = ring.iter().find(|tile| wanted(**tile)) {
                 return Some(*tile);
             }
-            let next = ring.iter().flat_map(|tile| tile.neighbours());
-            let next = next.filter(|tile| self.is_open(*tile) && seen.insert(*tile));
+            let next = ring.iter().flat_map(|tile| self.neighbours(*tile));
+            let next = next.filter(|tile| seen.insert(*tile));
             ring = next.collect();
         }
         None
@@ -334,26 +463,36 @@ impl Nodes {
     }
 
     pub fn points(&self) -> impl Iterator<Item = &Location> {
-        let points = self.points.iter();
-        points.filter_map(|(tile, at)| self.is_open(*tile).then_some(at))
+        self.open_spots().map(|spot| &spot.at)
     }
 
     pub fn point(&self, tile: Tile) -> Option<Location> {
-        self.points
-            .get(&tile)
-            .copied()
-            .filter(|_| self.is_open(tile))
+        let index = self.land.index(tile)?;
+        self.open[index].then(|| self.land.spots[index].at)
     }
 
     pub fn nearest(&self, at: Location, within_cm: i32, rise_cm: i32) -> Option<Tile> {
         let own = self.grid.tile_at(at.x, at.y);
-        let rise = Fx::from_int(rise_cm);
-        let level = |point: &Location| (point.z - at.z).abs() <= rise;
-        if self.point(own).as_ref().is_some_and(level) {
-            return Some(own);
+        let (within, rise) = (Fx::from_int(within_cm), Fx::from_int(rise_cm));
+        let on_this_floor = |column: Tile| {
+            let floors = self.land.column(column);
+            let floors = floors.filter(|floor| self.open[*floor]);
+            let nearest = self.land.nearest_in_height(floors, at.z)?;
+            let spot = &self.land.spots[nearest];
+            ((spot.at.z - at.z).abs() <= rise).then_some(spot)
+        };
+        if let Some(spot) = on_this_floor(own) {
+            return Some(spot.tile);
         }
-        self.near(at, within_cm, rise_cm)
-            .map(|(tile, point)| (distance(at, point), tile))
+        let reach = within_cm / self.grid.tile_cm() + 1;
+        (own.row - reach..=own.row + reach)
+            .flat_map(|row| {
+                let columns = own.column - reach..=own.column + reach;
+                columns.map(move |column| Tile::new(row, column))
+            })
+            .filter_map(on_this_floor)
+            .map(|spot| (distance(at, spot.at), spot.tile))
+            .filter(|(away, _)| *away <= within)
             .min()
             .map(|(_, tile)| tile)
     }
@@ -369,12 +508,11 @@ impl Nodes {
         let reach = within_cm / self.grid.tile_cm() + 1;
         (own.row - reach..=own.row + reach)
             .flat_map(move |row| {
-                let low = Tile::new(row, own.column - reach);
-                let high = Tile::new(row, own.column + reach);
-                self.points.range(low..=high)
+                let columns = own.column - reach..=own.column + reach;
+                self.land.columns_of_row(row, columns)
             })
-            .map(|(tile, point)| (*tile, *point))
-            .filter(|(tile, _)| self.is_open(*tile))
+            .filter(|index| self.open[*index])
+            .map(|index| (self.land.spots[index].tile, self.land.spots[index].at))
             .filter(move |(_, point)| (point.z - at.z).abs() <= rise)
             .filter(move |(_, point)| distance(at, *point) <= within)
     }
@@ -389,9 +527,8 @@ impl Nodes {
         let mut route = Vec::new();
         let mut here = from;
         while let Some(left) = away(here).filter(|left| *left > 0 && route.len() < most) {
-            let next = here
-                .neighbours()
-                .into_iter()
+            let next = self
+                .neighbours(here)
                 .find(|next| away(*next) == Some(left - 1));
             let Some((next, point)) = next.and_then(|next| Some((next, self.point(next)?))) else {
                 break;
@@ -436,6 +573,37 @@ mod tests {
         assert_eq!(nodes.route(tile(-60, -20), tile(25, 20), 2), route[..2]);
         assert_eq!(nodes.route(tile(-60, -20), tile(-60, -20), 9), []);
         assert_eq!(nodes.route(tile(-60, -20), tile(-60, 60), 9), []);
+    }
+
+    #[test]
+    fn a_floor_above_another_is_reached_only_where_the_heights_join() {
+        let mut points = Vec::new();
+        for step in 0..8 {
+            points.push(at(step * 40 + 20, 20, step * 40));
+            points.push(at(step * 40 + 20, 60, 0));
+            points.push(at(step * 40 + 20, 60, 280));
+        }
+        points.push(at(-20, 20, 0));
+        points.push(at(-20, 60, 0));
+        let nodes = Nodes::with_floors(40, Fx::from_int(160), &points).unwrap();
+        assert_eq!(nodes.points().count(), points.len());
+        let near = |x: i32, z: i32| nodes.nearest(at(x, 60, z), 10, 100).unwrap();
+        let (low, high) = (near(20, 0), near(20, 280));
+        assert_eq!((low.floor, high.floor), (0, 1));
+        assert_eq!((low.row, low.column), (high.row, high.column));
+        let route = nodes.route(low, high, usize::MAX);
+        assert_eq!(route.last(), Some(&at(20, 60, 280)));
+        let rises = route.windows(2).map(|pair| (pair[1].z - pair[0].z).abs());
+        assert!(rises.max() < Some(Fx::from_int(160)));
+        let closed = nodes.tiles_where(|point| point.z == Fx::from_int(280));
+        let left = nodes.with_closed(&closed);
+        assert!(!left.is_open(high) && left.is_open(low));
+        assert_eq!(left.steps_between(low, high), None);
+        assert_eq!(left.points().count(), points.len() - closed.len());
+        assert_eq!(nodes.tile_under(at(20, 60, 900)), high);
+        assert_eq!(nodes.tile_under(at(20, 60, 200)), low);
+        assert_eq!(nodes.away(at(0, 0, 0), at(30, 40, 50)), Fx::from_int(50));
+        assert_eq!(nodes.away(at(0, 0, 0), at(0, 300, 400)), Fx::from_int(500));
     }
 
     #[test]

@@ -203,8 +203,7 @@ impl Component for CreatureState {
             }
             hasher.write_u32(gave_up.tiles.len() as u32);
             for tile in &gave_up.tiles {
-                hasher.write_i32(tile.row);
-                hasher.write_i32(tile.column);
+                tile.hash_into(hasher);
             }
             hasher.write_u32(gave_up.ticks_left);
         }
@@ -737,7 +736,7 @@ impl Among<'_> {
         let mut found = BTreeSet::from([first]);
         let mut reached = VecDeque::from([first]);
         while let Some(tile) = reached.pop_front() {
-            for next in tile.neighbours() {
+            for next in self.around.nodes.neighbours(tile) {
                 let point = self.around.nodes.point(next);
                 let is_blocked = point.is_some_and(|point| !self.around.fits(point));
                 if found.len() < MOST_TILES_LEFT_ALONE
@@ -859,6 +858,18 @@ impl Place for Among<'_> {
     fn tiles_reached_from(&self, here: Tile) -> Vec<Tile> {
         self.around.tiles_reached_from(here)
     }
+
+    fn is_dead_end(&self, tile: Tile) -> bool {
+        self.around.is_dead_end(tile)
+    }
+
+    fn away(&self, from: Location, to: Location) -> Fx {
+        self.around.away(from, to)
+    }
+
+    fn tiles_apart(&self, here: Tile, there: Tile) -> u32 {
+        self.around.tiles_apart(here, there)
+    }
 }
 
 fn state(world: &World, row: &Row) -> Option<CreatureState> {
@@ -893,7 +904,7 @@ pub(crate) fn place(
     state.at = stands_at;
     if let Some(nodes) = nodes {
         let own = person.nearest(nodes, stands_at);
-        let tile = own.unwrap_or_else(|| nodes.grid().tile_at(stands_at.x, stands_at.y));
+        let tile = own.unwrap_or_else(|| nodes.tile_under(stands_at));
         state.stalker = Stalker::at(tile);
         state.stalker.facing = ahead_of(nodes.grid(), stands_at, state.yaw);
     }
@@ -1036,7 +1047,7 @@ pub(crate) fn step(
     let left = on_the_way_out.as_deref().unwrap_or(region.gates.left());
     let has_arrived = left
         .point(state.stalker.target)
-        .is_none_or(|target| distance(from, target) == Fx::ZERO);
+        .is_none_or(|target| left.away(from, target) == Fx::ZERO);
     let gave_up = state.gave_up_on.take();
     state.gave_up_on = gave_up.and_then(|it| it.a_tick_later(has_arrived));
     let without_some = state.gave_up_on.as_ref().map(|gave_up| {

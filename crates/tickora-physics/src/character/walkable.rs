@@ -18,7 +18,6 @@ type Cell = (i32, i32);
 pub struct Walkable {
     pub points: Vec<Location>,
     pub is_whole: bool,
-    pub floors_above_each_other: Option<Location>,
 }
 
 fn with_height(at: Location, z: Fx) -> Location {
@@ -26,6 +25,10 @@ fn with_height(at: Location, z: Fx) -> Location {
 }
 
 impl CharacterTuning {
+    pub fn floors_apart(&self) -> Fx {
+        self.standing_height - self.max_step_height
+    }
+
     pub fn stand(
         &self,
         world: &PhysicsWorld,
@@ -88,35 +91,30 @@ impl CharacterTuning {
     ) -> Walkable {
         let index = |part: Fx| part.floor_to_int().div_euclid(i64::from(cell_cm)) as i32;
         let first = (index(from.x), index(from.y));
-        let mut found: BTreeMap<Cell, Location> = BTreeMap::new();
+        let mut found: BTreeMap<Cell, Vec<Location>> = BTreeMap::new();
+        let mut count = 0;
         let mut queue = VecDeque::new();
-        let mut hidden = None;
         let middle = |index: i32| Fx::from_int(index * cell_cm + cell_cm / 2);
         if self.fits(world, from, Size::Standing, params) {
-            found.insert(first, from);
-            queue.push_back(first);
+            found.insert(first, vec![from]);
+            count += 1;
+            queue.push_back((first, from));
         }
         let beside: Vec<(i32, i32)> = BESIDE_CM
             .iter()
             .flat_map(|x| BESIDE_CM.iter().map(move |y| (*x, *y)))
             .filter(|(x, y)| x.abs().max(y.abs()) <= cell_cm / 4)
             .collect();
-        while let Some(cell) = queue.pop_front() {
-            let here = found[&cell];
+        let is_near =
+            |one: Location, other: Location| (one.z - other.z).abs() < self.floors_apart();
+        while let Some((cell, here)) = queue.pop_front() {
             for (x, y) in WAYS {
                 let next = (cell.0 + x, cell.1 + y);
-                let another_floor = |cell: Cell, from: Location| {
-                    let other = found.get(&cell)?;
-                    let is_far = |z: Fx| (z - other.z).abs() >= self.standing_height;
-                    if !is_far(from.z) {
-                        return None;
-                    }
-                    let to = Location::new(middle(cell.0), middle(cell.1), from.z);
-                    let end = self.walks_straight(world, from, to, params);
-                    end.filter(|end| is_far(end.z))
+                let is_known = |at: Location| {
+                    let floors = found.get(&next);
+                    floors.is_some_and(|floors| floors.iter().any(|floor| is_near(*floor, at)))
                 };
-                if found.contains_key(&next) {
-                    hidden = hidden.or_else(|| another_floor(next, here));
+                if is_known(here) {
                     continue;
                 }
                 let place = |(aside_x, aside_y): &(i32, i32)| {
@@ -129,6 +127,8 @@ impl CharacterTuning {
                     let joined = WAYS
                         .iter()
                         .filter_map(|(x, y)| found.get(&(next.0 + x, next.1 + y)))
+                        .flatten()
+                        .filter(|other| is_near(**other, to))
                         .all(|other| {
                             let there = self.walks_straight(world, to, *other, params);
                             let back = self.walks_straight(world, *other, to, params);
@@ -139,39 +139,24 @@ impl CharacterTuning {
                         });
                     joined.then_some(to)
                 };
-                let Some(point) = beside.iter().find_map(place) else {
-                    hidden = hidden.or_else(|| {
-                        let around = WAYS.map(|(x, y)| (next.0 + x, next.1 + y));
-                        let has_another = |cell: &Cell| {
-                            found.get(cell).is_some_and(|other| {
-                                (here.z - other.z).abs() >= self.standing_height
-                            })
-                        };
-                        let cells: Vec<Cell> = around.into_iter().filter(has_another).collect();
-                        if cells.is_empty() {
-                            return None;
-                        }
-                        let to = Location::new(middle(next.0), middle(next.1), here.z);
-                        let to = self.walks_straight(world, here, to, params)?;
-                        cells.into_iter().find_map(|cell| another_floor(cell, to))
-                    });
+                let point = beside.iter().find_map(place);
+                let Some(point) = point.filter(|point| !is_known(*point)) else {
                     continue;
                 };
-                if found.len() == most {
+                if count == most {
                     return Walkable {
-                        points: found.into_values().collect(),
+                        points: found.into_values().flatten().collect(),
                         is_whole: false,
-                        floors_above_each_other: hidden,
                     };
                 }
-                found.insert(next, point);
-                queue.push_back(next);
+                found.entry(next).or_default().push(point);
+                count += 1;
+                queue.push_back((next, point));
             }
         }
         Walkable {
-            points: found.into_values().collect(),
+            points: found.into_values().flatten().collect(),
             is_whole: true,
-            floors_above_each_other: hidden,
         }
     }
 }
