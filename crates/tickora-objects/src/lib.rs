@@ -9,6 +9,7 @@ mod cart;
 mod changing;
 mod climb;
 mod coming;
+pub mod console;
 mod crank;
 mod creature;
 mod crossing;

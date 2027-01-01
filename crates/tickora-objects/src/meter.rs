@@ -241,12 +241,7 @@ impl Objects {
                 }
             }
         }
-        for then in reached {
-            match then {
-                Then::Ends(text) => self.end(false, &text),
-                Then::Run(function) => self.run_next_tick(&function),
-            }
-        }
+        self.follow_the_marks(reached);
     }
 }
 

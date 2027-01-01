@@ -16,6 +16,10 @@ pub struct Scripts {
 }
 
 impl Scripts {
+    pub fn names(&self) -> Vec<String> {
+        self.language.names()
+    }
+
     pub fn read(project: &Project, level: &AssetPath) -> Scripts {
         let room = Rc::new(RefCell::new(Room::default()));
         let mut language = Language::new(|engine| add_words(engine, project.kinds(), &room));

@@ -3,7 +3,7 @@ use tickora_core::ecs::World;
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
 use tickora_core::noise::Location;
-use tickora_project::{Items, Kinds, Level, Meters, Then, Value};
+use tickora_project::{Items, Kinds, Level, Meters, Value};
 use tickora_script::Thing;
 
 use crate::item::pack;
@@ -157,12 +157,7 @@ impl Objects {
             self.close_the_screen();
             self.run_next_tick(&item.run);
         }
-        for then in reached {
-            match then {
-                Then::Ends(text) => self.end(false, &text),
-                Then::Run(function) => self.run_next_tick(&function),
-            }
-        }
+        self.follow_the_marks(reached);
     }
 
     pub fn combine_carried(

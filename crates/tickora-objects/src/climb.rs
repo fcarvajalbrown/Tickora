@@ -157,6 +157,9 @@ impl Objects {
         (movement, feet): (&mut CharacterMovement, &mut Location),
         input: &CharacterInput,
     ) -> CharacterStep {
+        if self.bent().flies {
+            return self.fly(world, physics, body, (movement, feet), input);
+        }
         if self.stays_hidden(world, movement, input)
             || self.climb(world, physics, body, (&mut *movement, &mut *feet), input)
         {
@@ -182,6 +185,23 @@ impl Objects {
         movement.press_down(physics, body, *feet, &step);
         movement.push_what_is_ahead(physics, body, *feet, input, &on);
         step
+    }
+
+    fn fly(
+        &mut self,
+        world: &World,
+        physics: &PhysicsWorld,
+        body: &CharacterTuning,
+        (movement, feet): (&mut CharacterMovement, &mut Location),
+        input: &CharacterInput,
+    ) -> CharacterStep {
+        let passes = self.not_in_his_way(world);
+        let on = QueryParams {
+            channel: Channel::Characters,
+            ignore: &passes,
+        };
+        let walls = Some(&on).filter(|_| !self.bent().through_walls);
+        movement.fly(physics, body, feet, input, walls)
     }
 
     fn begin_climb(

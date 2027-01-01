@@ -17,6 +17,7 @@ use crate::animation::AnimationState;
 use crate::breaking::{BROKEN, Broken, STRUCK};
 use crate::carry::OnScreen;
 use crate::climb::Climbed;
+use crate::console::{BENT, Bent};
 use crate::crank::CrankState;
 use crate::creature::{Creature, CreatureState, Ground, Prey};
 use crate::crossing::{self, Arrival, Crossing};
@@ -154,6 +155,7 @@ struct State {
     airborne: Airborne,
     broken: Vec<Broken>,
     struck: BTreeMap<String, u32>,
+    bent: Bent,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -167,6 +169,7 @@ struct Told {
     used_places: Vec<u16>,
     hand: [i32; 2],
     boxes_run: Vec<(String, String)>,
+    answers: Vec<Result<String, String>>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -226,6 +229,7 @@ impl Objects {
         self.tick = tick;
         self.told.said = None;
         self.told.for_the_game.clear();
+        self.told.answers.clear();
         self.told.sounds.clear();
         if !self.stands_still() {
             self.state.noises.clear();
@@ -420,6 +424,9 @@ impl Objects {
     }
 
     pub fn move_creatures(&mut self, world: &mut World, physics: &PhysicsWorld, prey: &Prey) {
+        if self.state.bent.creatures_stand {
+            return;
+        }
         let Some(person) = self.points.person.filter(|_| !self.stands_still()) else {
             return;
         };
@@ -685,6 +692,7 @@ impl Objects {
             }
         }
         self.hash_what_broke(hasher);
+        state.bent.hash_into(hasher);
     }
 
     pub fn save(&self, parts: &mut Parts) -> Result<(), SaveError> {
@@ -730,6 +738,9 @@ impl Objects {
         if !state.struck.is_empty() {
             parts.put(STRUCK, &state.struck)?;
         }
+        if state.bent != Bent::default() {
+            parts.put(BENT, &state.bent)?;
+        }
         parts.put("noises", &self.noises_held_back())
     }
 
@@ -760,6 +771,7 @@ impl Objects {
             airborne: parts.take_if_there(AIRBORNE)?.unwrap_or_default(),
             broken: parts.take_if_there(BROKEN)?.unwrap_or_default(),
             struck: parts.take_if_there(STRUCK)?.unwrap_or_default(),
+            bent: parts.take_if_there(BENT)?.unwrap_or_default(),
         };
         let mut broken = self.state.broken.iter();
         if let Some(gone) = broken.find(|it| !it.is_a_loose_thing(&self.plan)) {
@@ -960,6 +972,26 @@ impl Objects {
         });
     }
 
+    pub(crate) fn table(&self) -> &Table {
+        &self.state.table
+    }
+
+    pub(crate) fn bent(&self) -> Bent {
+        self.state.bent
+    }
+
+    pub(crate) fn bent_mut(&mut self) -> &mut Bent {
+        &mut self.state.bent
+    }
+
+    pub(crate) fn answers(&self) -> &[Result<String, String>] {
+        &self.told.answers
+    }
+
+    pub(crate) fn answers_mut(&mut self) -> &mut Vec<Result<String, String>> {
+        &mut self.told.answers
+    }
+
     fn raise_in_the_level(&mut self, event: &str) {
         if self.plan.lines(&Thing::Level, event).next().is_none() {
             return;
@@ -978,10 +1010,14 @@ impl Objects {
     }
 
     pub fn run_next_tick(&mut self, function: &str) {
+        self.run_next_tick_for(function, Thing::Level);
+    }
+
+    pub(crate) fn run_next_tick_for(&mut self, function: &str, me: Thing) {
         self.state.late.push_back(Call {
             ticks_left: 0,
             function: function.to_string(),
-            me: Thing::Level,
+            me,
             who: Some(Thing::Player),
             line: None,
             at: None,
@@ -1050,6 +1086,8 @@ impl Objects {
         self.tick = before.tick;
         self.told.said = before.told.said.take();
         self.told.for_the_game = std::mem::take(&mut before.told.for_the_game);
+        self.told.answers = std::mem::take(&mut before.told.answers);
+        self.state.bent = before.state.bent;
     }
 
     pub(crate) fn say(&mut self, text: &str) {
@@ -1131,7 +1169,12 @@ impl Objects {
         });
     }
 
-    fn act(&mut self, world: &mut World, thing: &Thing, action: &str) -> Result<(), String> {
+    pub(crate) fn act(
+        &mut self,
+        world: &mut World,
+        thing: &Thing,
+        action: &str,
+    ) -> Result<(), String> {
         let id = match thing {
             Thing::Player => return Err(format!("the player cannot {action:?}")),
             Thing::Level if ["win", "lose"].contains(&action) => {
@@ -1326,7 +1369,7 @@ impl Objects {
         self.note(row, None, &what);
     }
 
-    fn read(&self, world: &World, thing: &Thing, reading: &str) -> Result<Kept, String> {
+    pub(crate) fn read(&self, world: &World, thing: &Thing, reading: &str) -> Result<Kept, String> {
         let Thing::Object(id) = thing else {
             return Err(format!("{} has no reading {reading:?}", name_of(thing)));
         };

@@ -205,6 +205,10 @@ impl Language {
         *self.running.doer.borrow_mut() = Some(hands);
     }
 
+    pub fn names(&self) -> Vec<String> {
+        self.running.owners.borrow().keys().cloned().collect()
+    }
+
     pub fn knows(&self, name: &str) -> bool {
         self.running.owners.borrow().contains_key(name)
     }
