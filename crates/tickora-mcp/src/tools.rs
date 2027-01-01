@@ -11,7 +11,9 @@ use crate::host::Host;
 use crate::jsonrpc::RpcError;
 use crate::registry::Registry;
 use crate::session::Session;
-use crate::{base64, creatures, debugging, editing, hearing, paths, saved, scenario, schemas, shot};
+use crate::{
+    base64, creatures, debugging, editing, hearing, paths, saved, scenario, schemas, shot,
+};
 
 pub const MAX_STEP_TICKS: u64 = 100_000;
 pub const DEFAULT_QUERY_LIMIT: u64 = 100;
