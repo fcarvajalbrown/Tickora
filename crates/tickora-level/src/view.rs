@@ -3,11 +3,11 @@ use std::sync::Arc;
 
 use tickora_assets::{AssetPath, AssetSet, material_name, placeholder};
 use tickora_project::{
-    Kinds, Level, Object, ObjectId, PARTICLES, Value, Warning, no_longer_played,
+    Kinds, Level, Object, ObjectId, PARTICLES, Value, WATER, Warning, no_longer_played,
 };
 use tickora_render::ambient::MAX_PROBES;
 use tickora_render::scene3::{MAX_LIGHTS, MAX_SPOTS};
-use tickora_render::{Emitter, Mesh, MeshInstance, PointLight, Scene3, SpotLight};
+use tickora_render::{Emitter, Mesh, MeshInstance, PointLight, Scene3, SpotLight, Water};
 use tickora_shapes::{Shapes, is_shape};
 
 use crate::baking::BakedLight;
@@ -19,6 +19,7 @@ use crate::particles;
 use crate::parts::Added;
 use crate::pick::{self, Hit, Mark, Surface};
 use crate::shapes;
+use crate::water;
 
 pub const SHADOWED_SPOTS: usize = 4;
 
@@ -47,6 +48,7 @@ pub(crate) enum Part {
     Spot(SpotLight),
     Decal(Decal),
     Particles(Box<Emitter>),
+    Water(Water),
     Nothing,
 }
 
@@ -121,6 +123,9 @@ pub(crate) fn part_among(object: &Object, source: Source, shapes: &Shapes) -> Re
         PARTICLES => particles::emitter(object, table)
             .map(|emitter| Part::Particles(Box::new(emitter)))
             .ok_or_else(|| unfit.to_string()),
+        WATER => water::water(object, table)
+            .map(Part::Water)
+            .ok_or_else(|| unfit.to_string()),
         base if is_shape(base) => shapes::part(object, source, shapes),
         "prefab" => Err("is not drawn yet".to_string()),
         _ => Ok(Part::Nothing),
@@ -173,6 +178,12 @@ impl LevelView {
         };
         let particles = parts.particles.into_iter().filter(|(id, _)| is_on(id));
         scene.emitters = particles.map(|(_, emitter)| emitter).collect();
+        let waters = parts.waters.into_iter().filter(|(id, _)| is_on(id));
+        scene.waters = waters
+            .filter_map(|(id, water)| {
+                water::filled(&water, water::share_at_the_start(source, &id)?)
+            })
+            .collect();
         let points = lights::points(points, &lens);
         let (spots, without_shadows) = lights::spots(spots, &lens);
         scene.lights = points.lights;

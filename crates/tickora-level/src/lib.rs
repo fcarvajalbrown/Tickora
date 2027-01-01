@@ -21,6 +21,7 @@ mod shape;
 mod shapes;
 pub mod turning;
 pub mod view;
+mod water;
 
 pub use assets::{AssetFile, MakesReady, News, ProjectAssets, Wakes, material_texts};
 pub use baking::{BakedLight, Baking, Bounced, has_light_boxes};

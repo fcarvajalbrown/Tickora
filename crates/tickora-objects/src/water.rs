@@ -363,7 +363,8 @@ impl Objects {
 
     pub fn filled(&self, world: &World) -> Vec<Filled> {
         let plan = self.plan();
-        let filled = waters(&plan).filter_map(|(row, water)| {
+        let on = waters(&plan).filter(|(row, _)| row.is_on(world));
+        let filled = on.filter_map(|(row, water)| {
             let share = state(world, row)?.share;
             water.surface(share)?;
             Some(Filled {

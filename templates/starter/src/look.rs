@@ -130,6 +130,7 @@ pub fn scene(cellar: &Cellar, tick: u64, eye: Eye) -> Scene3 {
     scene.instances.extend(meshes.map(|(_, mesh)| mesh.clone()));
     let objects = cellar.things().objects();
     scene.emitters = parts.emitters(objects, cellar.what_there_is());
+    scene.waters = parts.filled(objects, cellar.what_there_is());
     place_the_things(&mut scene, assets, cellar, tick);
     light_lamp(&mut scene, cellar, tick);
     light_level(&mut scene, assets, cellar, tick);

@@ -166,6 +166,7 @@ fn the_sample_is_written_the_way_the_editor_writes_it() {
         "stair_shape",
         "steam",
         "trigger",
+        "water",
         "wedge_shape",
         "wheel",
     ];

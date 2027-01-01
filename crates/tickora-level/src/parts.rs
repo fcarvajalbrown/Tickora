@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use tickora_project::{ObjectId, Warning};
 use tickora_render::{
-    Emitter, Fog, MeshInstance, PerspectiveCamera, PointLight, Scene3, SpotLight,
+    Emitter, Fog, MeshInstance, PerspectiveCamera, PointLight, Scene3, SpotLight, Water,
 };
 use tickora_shapes::Shapes;
 
@@ -17,6 +17,7 @@ pub struct Parts {
     pub points: Vec<(ObjectId, PointLight)>,
     pub spots: Vec<(ObjectId, SpotLight)>,
     pub particles: Vec<(ObjectId, Emitter)>,
+    pub waters: Vec<(ObjectId, Water)>,
     pub without_mesh: Vec<ObjectId>,
     pub warnings: Vec<Warning>,
 }
@@ -94,6 +95,7 @@ impl Source<'_> {
                 }
                 Part::Decal(decal) => decals.push((id.clone(), decal)),
                 Part::Particles(emitter) => parts.particles.push((id.clone(), *emitter)),
+                Part::Water(water) => parts.waters.push((id.clone(), water)),
                 Part::Nothing => {}
             }
             parts.without_mesh.push(id.clone());
