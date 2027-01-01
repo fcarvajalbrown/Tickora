@@ -38,7 +38,7 @@ The editor and the game share one thread, and a tick cannot be left in the middl
 4. *Go On*, *Next Line*, *Step Over*, *Line Before*, *Next Tick*. Without a stop: *Stand Still*. At a line that calls another function, *Next Line* goes into it and *Step Over* past it, unless a mark is in there.
 5. *What Ran* lists events and functions, newest first, with time, tick, object and how often. Click the object to select it, the function to see it. *Only the chosen object* hides the rest.
 6. *Values*: type a new one and press Enter. With an object chosen its readings show, and *Do* does one of its actions.
-7. A box of a graph: *Marks*, *Mark a Box of a Graph*, then file, function and box.
+7. A box of a graph: right click on it in the *Graph* panel, *Mark This Box*. A dot shows on its corner; *Take Its Mark Away* takes it back. When the box is reached, its graph opens, the box is coloured and says *The game stands here*. The *Debugger* panel has the same under *Marks*, *Mark a Box of a Graph*.
 
 Esc ends a standing game as it ends a running one.
 
@@ -67,9 +67,9 @@ Marks are kept in `work/editor/debugger/marks.json` of the project, which git le
 
 Hashes are the same in all of them.
 
-## For the Graph panel
+## In the Graph panel
 
-`Play::stands_at` gives the mark where the game stands, with function and box, and `Stops::has` tells whether a box is marked: enough to draw both. Nothing here touches that panel.
+`GraphPanel::show` takes the marks of the function from `Stops::boxes_of` and the place of the stop from `Play::stands_at`, and `graph_view.rs` draws both. A right click leaves a wish that `do_as_the_debugger_wishes` follows, as for a click beside a line. A box of a graph that belongs to another level than the open one is only named in the status line.
 
 ## Limits
 

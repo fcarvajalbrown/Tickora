@@ -387,6 +387,30 @@ fn marks_follow_their_lines_and_boxes_are_marked_by_name() {
     assert!(maker.shows("drawn, box wait-bbbb"));
 }
 
+#[test]
+fn a_stop_at_a_box_opens_its_graph_and_shows_where_the_game_stands() {
+    let mut maker = Maker::new("debug-graph");
+    maker.editor.app_mut().open(Panel::Debugger);
+    maker.frames(2);
+    for words in ["Mark a Box of a Graph", GRAPH, "drawn", "set-aaaa"] {
+        maker.press(words);
+    }
+    assert!(!maker.editor.app().is_open(Panel::Graph));
+    maker.play();
+    maker.until_it_stands();
+    maker.frames(4);
+    assert!(maker.editor.app().is_open(Panel::Graph));
+    assert_eq!(maker.editor.app().graph().shown(), Some("drawn"));
+    let here = |maker: &Maker| maker.place("The game stands here");
+    let first = here(&maker);
+    maker.keep("stands-at-a-box-of-the-graph");
+    maker.press("Next Line");
+    assert_ne!(here(&maker), first);
+    maker.press_stop();
+    maker.frames(2);
+    assert!(!maker.shows("The game stands here"));
+}
+
 fn while_asked(maker: &mut Maker, agent: &mut Agent, arguments: Value) -> Value {
     std::thread::scope(|scope| {
         let asking = scope.spawn(|| agent.call("tickora_debug", arguments));

@@ -40,6 +40,8 @@ const GLOW: u8 = 5;
 const PALE: f32 = 0.45;
 const FAR_APART: f32 = 100.0;
 const LETTERS_OF_TROUBLE: f32 = 320.0;
+const MARK: f32 = 6.0;
+const STANDS_HERE: &str = "The game stands here";
 
 pub const HEAD: f32 = AROUND + TITLE_HIGH + INSIDE;
 pub const ENTRY: f32 = ROWS_FROM + LINE / 2.0;
@@ -66,6 +68,12 @@ pub(crate) enum Deed {
     Double,
     Delete,
     ShowTheObject,
+    Mark,
+}
+
+pub(crate) struct Stopping<'a> {
+    pub marked: BTreeSet<String>,
+    pub stands_at: Option<&'a str>,
 }
 
 type Spots = Rc<RefCell<Vec<(End, Rect)>>>;
@@ -90,6 +98,7 @@ pub(crate) struct Viewer<'a> {
     pub chosen: &'a BTreeSet<String>,
     pub lit: &'a BTreeSet<String>,
     pub left: &'a BTreeMap<String, String>,
+    pub stopping: &'a Stopping<'a>,
     pub pen: Pen<'a>,
     pub is_stopped: bool,
     pub is_connected: bool,
@@ -350,8 +359,13 @@ impl SnarlViewer<Shown> for Viewer<'_> {
             color: colors.bright_text,
         };
         let is_lit = self.lit.contains(&shown.id);
+        let fill = if self.stopping.stands_at == Some(shown.id.as_str()) {
+            default.fill.blend(colors.accent.gamma_multiply(0.35))
+        } else {
+            default.fill
+        };
         default
-            .fill(self.color(shown, default.fill))
+            .fill(self.color(shown, fill))
             .stroke(Stroke::new(EDGE, line))
             .shadow(if is_lit { glow } else { Shadow::NONE })
     }
@@ -460,10 +474,20 @@ impl SnarlViewer<Shown> for Viewer<'_> {
         self.rects.push((node, rect));
         self.scope = Some(ui.scope_id());
         let shown = &snarl[node];
+        let colors = &self.look.colors;
+        if self.stopping.marked.contains(&shown.id) {
+            let painter = ui.painter();
+            painter.circle_filled(rect.left_top(), MARK, colors.warning);
+        }
         let Some(font) = self.letters(SMALL_SIZE) else {
             return;
         };
-        let colors = &self.look.colors;
+        if self.stopping.stands_at == Some(shown.id.as_str()) {
+            let at = rect.left_top() + vec2(MARK + BETWEEN, -3.0);
+            let (words, color) = (STANDS_HERE, colors.bright_text);
+            ui.painter()
+                .text(at, Align2::LEFT_BOTTOM, words, font.clone(), color);
+        }
         if let Some(left) = self.left.get(&shown.id) {
             let at = rect.right_top() - vec2(0.0, 3.0);
             let color = colors.bright_text;
@@ -510,6 +534,11 @@ impl SnarlViewer<Shown> for Viewer<'_> {
         offer(ui, "Cut", Deed::Cut);
         offer(ui, "Double", Deed::Double);
         offer(ui, "Delete", Deed::Delete);
+        if self.stopping.marked.contains(&shown.id) {
+            offer(ui, "Take Its Mark Away", Deed::Mark);
+        } else {
+            offer(ui, "Mark This Box", Deed::Mark);
+        }
         let object = shown.step.as_ref().and_then(crate::graph_menu::object_of);
         if object.is_some_and(crate::graph_menu::is_an_object) {
             offer(ui, "Show the Object", Deed::ShowTheObject);

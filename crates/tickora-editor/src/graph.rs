@@ -10,6 +10,7 @@ use egui::{
 };
 use egui_snarl::ui::SnarlWidget;
 use tickora_app::BoxesRun;
+use tickora_core::debugging::{Mark, Spot};
 use tickora_core::path::AssetPath;
 use tickora_core::rng::Rng;
 use tickora_project::graph::{Function, GraphFile, START, Step};
@@ -21,10 +22,11 @@ use crate::fields::{BoxSpot, Target, part_text};
 use crate::graph_edits::{self, Act};
 use crate::graph_fields::{Cast, Pen};
 use crate::graph_menu;
-use crate::graph_view::{self, Deed, Drawing, End, Shown, Viewer};
+use crate::graph_view::{self, Deed, Drawing, End, Shown, Stopping, Viewer};
 use crate::look;
 use crate::open::OpenProject;
 use crate::selection::Selection;
+use crate::stops::Stops;
 
 pub use crate::graph_view::{ENTRY, FIELDS_FROM, HEAD};
 
@@ -117,6 +119,8 @@ pub struct GraphPanel {
     drawn: Option<Stamp>,
     cast: Cast,
     pub(crate) goes_to: Option<Target>,
+    marks: Option<Mark>,
+    brings: Option<String>,
     lit: Vec<(String, String, f64)>,
     waits: Vec<(String, String, u32)>,
     now: f64,
@@ -277,6 +281,22 @@ impl GraphPanel {
         self.fits = true;
     }
 
+    pub(crate) fn see(&mut self, mark: &Mark) {
+        let (Ok(file), Spot::Box { function, id }) = (AssetPath::new(&mark.file), &mark.spot)
+        else {
+            return;
+        };
+        let is_here = self.file.as_ref() == Some(&file);
+        if !is_here || self.shown() != Some(function.as_str()) {
+            self.show_function(Some(file), function);
+        }
+        self.brings = Some(id.clone());
+    }
+
+    pub(crate) fn take_mark(&mut self) -> Option<Mark> {
+        self.marks.take()
+    }
+
     pub(crate) fn forget(&mut self) {
         let copied = self.copied.take();
         *self = GraphPanel {
@@ -388,7 +408,14 @@ impl GraphPanel {
         whole.map(|it| it.reason.as_str()).collect()
     }
 
-    pub(crate) fn show(&mut self, ui: &mut Ui, project: &OpenProject, selection: &Selection) {
+    pub(crate) fn show(
+        &mut self,
+        ui: &mut Ui,
+        project: &OpenProject,
+        selection: &Selection,
+        stops: &Stops,
+        stands: Option<&Mark>,
+    ) {
         let own = graph_of(project.file()).filter(|_| project.level().is_some());
         let Some(own) = own else {
             ui.centered_and_justified(|ui| ui.weak("No level is open"));
@@ -445,7 +472,12 @@ impl GraphPanel {
                         .iter()
                         .flat_map(|(_, names)| names.iter().cloned())
                         .collect();
-                    self.ground(ui, project, selection, (&path, graph, &name), &functions);
+                    let stopping = Stopping {
+                        marked: stops.boxes_of(&path, &name),
+                        stands_at: stands.and_then(|mark| box_in(mark, &path, &name)),
+                    };
+                    let drawn = (&path, graph, name.as_str());
+                    self.ground(ui, project, selection, drawn, &functions, &stopping);
                 }
             }
         });
@@ -539,6 +571,21 @@ impl GraphPanel {
         self.pan = ground.size() / 2.0 - all.center().to_vec2() * self.zoom;
     }
 
+    fn bring_into_view(&mut self, ground: Rect, function: &Function, places: &Places) {
+        let Some(id) = self.brings.take() else {
+            return;
+        };
+        let Some(place) = places.get(&id) else {
+            return;
+        };
+        let step = function.boxes.get(&id).map(|one| &one.step);
+        let place = Rect::from_min_size(place.to_pos2(), graph_view::size_of(step));
+        let lens = TSTransform::new(ground.min.to_vec2() + self.pan, self.zoom);
+        if !ground.contains_rect(lens * place) {
+            self.pan = ground.size() / 2.0 - place.center().to_vec2() * self.zoom;
+        }
+    }
+
     fn look_closer(&mut self, ui: &Ui, ground: Rect) {
         let over = ui.input(|input| input.pointer.hover_pos());
         let is_free = self.menu.is_none() && !Popup::is_any_open(ui.ctx());
@@ -589,6 +636,7 @@ impl GraphPanel {
         selection: &Selection,
         (path, graph, name): (&AssetPath, &GraphFile, &str),
         functions: &[String],
+        stopping: &Stopping,
     ) {
         let ground = ui.max_rect();
         let Some(function) = graph.functions.get(name) else {
@@ -618,6 +666,7 @@ impl GraphPanel {
         if std::mem::take(&mut self.fits) {
             self.fit(ground, function, &places);
         }
+        self.bring_into_view(ground, function, &places);
         self.look_closer(ui, ground);
         self.lens = TSTransform::new(ground.min.to_vec2() + self.pan, self.zoom);
         let by = self.moving.unwrap_or_default();
@@ -652,6 +701,7 @@ impl GraphPanel {
             chosen: &self.chosen,
             lit: &lit,
             left: &left,
+            stopping,
             pen: Pen {
                 form: &mut self.form,
                 file: path,
@@ -693,16 +743,22 @@ impl GraphPanel {
             let layer = LayerId::new(ui.layer_id().order, id);
             graph_view::leave_the_pointer_to_the_box(ui, layer, scope, &self.drawing.snarl);
         }
-        self.tell(ui, ground, &rects, &spots);
+        self.tell(ui, ground, &rects, &spots, stopping);
         self.touch_boxes(ui, id, &sheet);
         self.touch_ground(ui, id, &back, ground, &rects);
         self.touch_wires(ui, &sheet, ground, is_connected, &rects, &spots);
         self.keys(ui, &sheet, ground);
-        if let Some((id, deed)) = deed {
-            if !self.chosen.contains(&id) {
-                self.chosen = BTreeSet::from([id]);
+        match deed {
+            Some((id, Deed::Mark)) => {
+                self.marks = Some(Mark::of_a_box(path.as_str(), name, &id));
             }
-            self.does(ui.ctx(), &sheet, deed);
+            Some((id, deed)) => {
+                if !self.chosen.contains(&id) {
+                    self.chosen = BTreeSet::from([id]);
+                }
+                self.does(ui.ctx(), &sheet, deed);
+            }
+            None => {}
         }
         self.offer(ui, selection, &sheet);
     }
@@ -713,6 +769,7 @@ impl GraphPanel {
         ground: Rect,
         rects: &[(egui_snarl::NodeId, Rect)],
         spots: &[(End, Rect)],
+        stopping: &Stopping,
     ) {
         let whole = Id::unique("graph ground name");
         named(&ui.interact(ground, whole, Sense::hover()), "Graph ground");
@@ -729,11 +786,15 @@ impl GraphPanel {
         };
         for (node, rect) in rects {
             if let Some(shown) = snarl.get_node(*node) {
-                tell(
-                    *rect,
-                    ("box", shown.id.as_str()),
-                    format!("Box {}", shown.title),
-                );
+                let id = shown.id.as_str();
+                let mut label = format!("Box {}", shown.title);
+                if stopping.marked.contains(id) {
+                    label += ", marked";
+                }
+                if stopping.stands_at == Some(id) {
+                    label += ", the game stands here";
+                }
+                tell(*rect, ("box", id), label);
             }
         }
         for (end, rect) in spots {
@@ -1166,6 +1227,13 @@ impl GraphPanel {
         } else {
             self.menu = Some(menu);
         }
+    }
+}
+
+fn box_in<'a>(mark: &'a Mark, file: &AssetPath, name: &str) -> Option<&'a str> {
+    match &mark.spot {
+        Spot::Box { function, id } if function == name && mark.file == file.as_str() => Some(id),
+        _ => None,
     }
 }
 

@@ -14,6 +14,7 @@ use egui::{
 use egui_kittest::kittest::Queryable;
 use egui_kittest::{Harness, Node};
 use tickora_app::BoxesRun;
+use tickora_core::debugging::Mark;
 use tickora_core::path::AssetPath;
 use tickora_editor::app::EditorApp;
 use tickora_editor::fields::Target;
@@ -273,6 +274,19 @@ impl Desk {
         self.window.run_steps(3);
     }
 
+    fn right_click(&mut self, at: Pos2) {
+        self.window.hover_at(at);
+        self.window.run_steps(1);
+        self.button(at, PointerButton::Secondary, true, Modifiers::NONE);
+        self.button(at, PointerButton::Secondary, false, Modifiers::NONE);
+        self.window.run_steps(4);
+    }
+
+    fn marks(&self) -> Vec<Mark> {
+        let marks = self.window.state().stops().marks();
+        marks.map(|(mark, _)| mark.clone()).collect()
+    }
+
     fn drag(&mut self, from: Pos2, to: Pos2) {
         self.window.hover_at(from);
         self.window.run_steps(1);
@@ -525,6 +539,22 @@ fn the_menu_of_a_box_doubles_cuts_and_pastes_with_the_mouse_alone() {
         "Paste Boxes Into door_scare",
     ];
     assert_eq!(desk.steps(), named);
+}
+
+#[test]
+fn a_right_click_marks_a_box_and_takes_the_mark_away_again() {
+    let mut desk = Desk::with_the_panel("marks", Some(SAMPLE));
+    let head = desk.head("Wait");
+    desk.right_click(head);
+    desk.press(&["Mark This Box"]);
+    assert_eq!(desk.marks(), [Mark::of_a_box(GRAPH, SCARE, "wait-h6xs")]);
+    let head = desk.head("Wait, marked");
+    desk.right_click(head);
+    desk.press(&["Take Its Mark Away"]);
+    assert_eq!(desk.marks(), []);
+    desk.head("Wait");
+    assert_eq!(desk.steps(), [""; 0]);
+    assert_eq!(desk.text().as_deref(), Some(SAMPLE));
 }
 
 #[test]

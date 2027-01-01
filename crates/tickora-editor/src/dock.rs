@@ -90,7 +90,12 @@ impl TabViewer for Panels<'_> {
             (Panel::Material, Some(project)) => self.material.show(ui, project, self.selection),
             (Panel::Item, Some(project)) => self.carried.items.show(ui, project),
             (Panel::Meter, Some(project)) => self.carried.meters.show(ui, project),
-            (Panel::Graph, Some(project)) => self.graph.show(ui, project, self.selection),
+            (Panel::Graph, Some(project)) => {
+                let stands = self.play.as_ref().and_then(|play| play.stands_at());
+                let selection = &*self.selection;
+                self.graph
+                    .show(ui, project, selection, self.stops, stands.as_ref());
+            }
             (Panel::Minds, Some(_)) => {
                 let watcher = self.play.as_ref().and_then(|play| play.watcher());
                 self.minds.show(ui, watcher);

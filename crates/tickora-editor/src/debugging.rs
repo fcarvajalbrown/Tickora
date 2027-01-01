@@ -2,10 +2,11 @@ use egui::Context;
 use tickora_core::debugging::{Mark, Spot};
 use tickora_core::path::AssetPath;
 use tickora_link::{Debug, Debugged, Debugging, refused};
-use tickora_project::{Json, graph_of};
+use tickora_project::{Json, graph_of, is_shared};
 
 use crate::app::{EditorApp, Said};
 use crate::debugger::{Wish, function_in, where_is};
+use crate::open::OpenProject;
 use crate::panel::Panel;
 use crate::selection::Selection;
 use crate::stops::Stops;
@@ -60,10 +61,21 @@ impl EditorApp {
                 self.open(Panel::Script);
                 self.bring_forward(Panel::Script);
             }
+            Spot::Box { .. } if self.draws(&mark.file) => {
+                self.graph.see(mark);
+                self.open(Panel::Graph);
+                self.bring_forward(Panel::Graph);
+            }
             Spot::Box { .. } => {
                 self.said = Some(Said::Done(format!("It is drawn: {}", where_is(mark))));
             }
         }
+    }
+
+    fn draws(&self, file: &str) -> bool {
+        let level = self.project.as_ref().map(OpenProject::file);
+        let own = level.and_then(graph_of);
+        is_shared(file) || own.is_some_and(|own| own.as_str() == file)
     }
 
     fn see_the_function(&mut self, name: &str) {
@@ -156,6 +168,10 @@ impl EditorApp {
             if let Some(project) = &mut self.project {
                 self.details.script.finish(project);
             }
+            self.turn_a_mark(&mark);
+            context.request_repaint();
+        }
+        if let Some(mark) = self.graph.take_mark() {
             self.turn_a_mark(&mark);
             context.request_repaint();
         }

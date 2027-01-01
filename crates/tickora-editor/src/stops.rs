@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
@@ -143,6 +143,15 @@ impl Stops {
             Spot::Box { .. } => None,
         });
         lines.collect()
+    }
+
+    pub fn boxes_of(&self, file: &AssetPath, name: &str) -> BTreeSet<String> {
+        let marks = self.marks.keys().filter(|mark| mark.file == file.as_str());
+        let boxes = marks.filter_map(|mark| match &mark.spot {
+            Spot::Box { function, id } if function == name => Some(id.clone()),
+            _ => None,
+        });
+        boxes.collect()
     }
 
     pub fn put(&mut self, mark: &Mark, text: &str) -> Result<Mark, String> {
