@@ -256,7 +256,8 @@ impl Objects {
         let left = zoom.ticks.saturating_sub(zoomed.share_in).max(1) as i32;
         let aside = (mover.yaw - zoom.yaw + HALF_TURN).rem_euclid(HALF_TURN * 2) - HALF_TURN;
         let back = |turn: i32| {
-            let most = zoom.looks_around;
+            let is_there = zoomed.share_in >= zoom.ticks;
+            let most = if is_there { zoom.looks_around } else { 0 };
             let beyond = turn - turn.clamp(-most, most);
             -(beyond / left + (beyond % left).signum())
         };

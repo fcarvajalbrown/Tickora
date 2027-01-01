@@ -301,6 +301,8 @@ fn the_view_comes_near_the_plate_looks_at_it_and_goes_back() {
     assert_eq!(look::view_width(play.cellar(), usual), 50.0);
     assert_eq!(play.feet(), feet);
     let yaw = |play: &Play| play.cellar().player::<Mover>().yaw.rem_euclid(36_000);
+    assert_eq!(yaw(&play), 27_000);
+    play.picture("zoom_near");
     assert!((yaw(&play) - 27_000).abs() <= 600, "{}", yaw(&play));
     play.says(Command::Look {
         yaw: 6_000,
@@ -309,7 +311,6 @@ fn the_view_comes_near_the_plate_looks_at_it_and_goes_back() {
     play.wait(30);
     assert!((yaw(&play) - 27_000).abs() <= 600, "{}", yaw(&play));
     assert_eq!(play.prompt().as_deref(), Some("step back"));
-    play.picture("zoom_near");
     play.saved_and_loaded();
     assert_eq!(play.happened("came_near"), 1);
     play.says(Command::Use);
