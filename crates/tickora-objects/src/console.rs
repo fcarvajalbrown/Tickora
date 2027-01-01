@@ -125,18 +125,6 @@ pub fn words_of_the_scripts(scripts: &Scripts) -> Vec<Word> {
     ours.collect()
 }
 
-fn shown(value: &Kept) -> String {
-    match value {
-        Kept::Flag(flag) => (if *flag { "yes" } else { "no" }).to_string(),
-        Kept::Whole(whole) => whole.to_string(),
-        Kept::Hundredths(count) => {
-            Hundredths::new(*count).map_or_else(|| count.to_string(), |it| it.to_string())
-        }
-        Kept::Text(text) => format!("\"{text}\""),
-        Kept::Thing(thing) => format!("{thing:?}"),
-    }
-}
-
 fn number(text: &str) -> Result<Hundredths, String> {
     let wrong = || format!("{text:?} is no number with at most two places after the point");
     let (sign, rest) = text.strip_prefix('-').map_or((1, text), |rest| (-1, rest));
@@ -284,7 +272,7 @@ impl Objects {
                 let thing = Thing::Object(row.id.clone());
                 let readings = row.kind.readings().iter().map(|reading| {
                     let answer = self.read(world, &thing, &reading.name);
-                    let answer = answer.map_or_else(|why| why, |answer| shown(&answer));
+                    let answer = answer.map_or_else(|why| why, |answer| answer.shown());
                     format!("{} = {answer}", reading.name)
                 });
                 readings.collect::<Vec<_>>().join(", ")
@@ -293,12 +281,12 @@ impl Objects {
                 let thing = Thing::Object(plan.find(object)?.id.clone());
                 let answer = self.read(world, &thing, reading);
                 let answer = answer.or_else(|why| plan.setting(&thing, reading).map_err(|_| why));
-                format!("{reading} = {}", shown(&answer?))
+                format!("{reading} = {}", answer?.shown())
             }
             ("value", []) => {
                 let all = self.table().iter();
                 let all: Vec<String> = all
-                    .map(|(name, value)| format!("{name} = {}", shown(value)))
+                    .map(|(name, value)| format!("{name} = {}", value.shown()))
                     .collect();
                 if all.is_empty() {
                     "the scripts keep nothing".to_string()
@@ -307,12 +295,12 @@ impl Objects {
                 }
             }
             ("value", [name]) => match self.table().get(name) {
-                Some(value) => format!("{name} = {}", shown(value)),
+                Some(value) => format!("{name} = {}", value.shown()),
                 None => return Err(format!("the scripts keep no {name:?}")),
             },
             ("value", [name, value]) => {
                 let value = kept(value);
-                let said = format!("{name} = {}", shown(&value));
+                let said = format!("{name} = {}", value.shown());
                 self.set_in_the_table(name, value)?;
                 said
             }

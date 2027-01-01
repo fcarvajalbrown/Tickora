@@ -71,6 +71,10 @@ pub trait Hands: 'static {
     fn object_by_id(&mut self, id: &str) -> Result<Thing, String>;
     fn wait(&mut self, seconds: Hundredths, function: &str, at: &str) -> Result<(), String>;
     fn ran(&mut self, _function: &str, _at: &str) {}
+    fn called(&mut self, _function: &str) {}
+    fn all_kept(&self) -> Vec<(String, Kept)> {
+        Vec::new()
+    }
 }
 
 type Outcome<T> = Result<T, Box<EvalAltResult>>;
@@ -81,7 +85,29 @@ fn told<T>(answer: Result<T, String>) -> Outcome<T> {
     answer.map_err(|reason| EvalAltResult::ErrorRuntime(reason.into(), rhai::Position::NONE).into())
 }
 
+impl Thing {
+    pub fn shown(&self) -> &str {
+        match self {
+            Thing::Level => "level",
+            Thing::Player => "player",
+            Thing::Object(id) => id,
+        }
+    }
+}
+
 impl Kept {
+    pub fn shown(&self) -> String {
+        match self {
+            Kept::Flag(flag) => (if *flag { "yes" } else { "no" }).to_string(),
+            Kept::Whole(whole) => whole.to_string(),
+            Kept::Hundredths(count) => {
+                Hundredths::new(*count).map_or_else(|| count.to_string(), |it| it.to_string())
+            }
+            Kept::Text(text) => format!("\"{text}\""),
+            Kept::Thing(thing) => thing.shown().to_string(),
+        }
+    }
+
     pub fn from_script(value: &Dynamic) -> Result<Kept, String> {
         if let Ok(flag) = value.as_bool() {
             return Ok(Kept::Flag(flag));

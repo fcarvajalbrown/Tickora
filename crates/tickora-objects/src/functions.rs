@@ -2,6 +2,7 @@ use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
+use tickora_core::debugging::Watched;
 use tickora_core::path::AssetPath;
 use tickora_project::{Project, is_shared};
 use tickora_script::rhai::Dynamic;
@@ -16,6 +17,10 @@ pub struct Scripts {
 }
 
 impl Scripts {
+    pub fn be_watched(&mut self, by: Option<&Watched>) {
+        self.language.be_watched(by);
+    }
+
     pub fn names(&self) -> Vec<String> {
         self.language.names()
     }

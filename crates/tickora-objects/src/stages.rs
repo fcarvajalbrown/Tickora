@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::rc::Rc;
 
 use serde::{Deserialize, Serialize};
+use tickora_core::debugging::{Cause, Ran, Watched};
 use tickora_core::ecs::{Component, Entity, World};
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
@@ -61,6 +62,7 @@ const DROPPED: &str = "dropped";
 const HELD: &str = "held";
 const CLIMBS: &str = "climbs";
 const SOUNDS_GOING_ON: &str = "sounds_going_on";
+const BY_ANOTHER: &str = "runs, called by another function";
 const MOST_BOXES_RUN: usize = 1_000;
 const SAVES_ON_ARRIVAL: &str = "saves_on_arrival";
 const LEVEL_PRINT: &str = "level_print";
@@ -190,6 +192,7 @@ pub struct Objects {
     pub(crate) is_followed: bool,
     pub(crate) rides: Option<Entity>,
     points: Points,
+    watched: Option<Watched>,
 }
 
 pub struct Room {
@@ -879,8 +882,33 @@ impl Objects {
         }
     }
 
+    pub fn be_watched(&mut self, by: Option<&Watched>) {
+        self.watched = by.cloned();
+    }
+
+    fn tell_the_watcher(&self, ran: Ran) {
+        if let Some(watched) = &self.watched {
+            watched.borrow_mut().note(ran);
+        }
+    }
+
+    fn tell(&mut self, entry: Entry) {
+        if self.watched.is_some() {
+            self.tell_the_watcher(Ran {
+                object: entry.object.clone(),
+                event: entry.event.clone(),
+                function: entry.function.clone(),
+                what: entry.what.clone(),
+                is_mistake: entry.is_mistake,
+                tick: entry.tick,
+                times: 1,
+            });
+        }
+        self.told.trace.add(entry);
+    }
+
     fn enter(&mut self, object: String, event: Option<&str>, call: Option<&Call>, what: String) {
-        self.told.trace.add(Entry {
+        self.tell(Entry {
             tick: self.tick,
             object,
             event: event.map(str::to_string),
@@ -988,7 +1016,7 @@ impl Objects {
     }
 
     pub(crate) fn mistake(&mut self, row: &Row, what: &str) {
-        self.told.trace.add(Entry {
+        self.tell(Entry {
             tick: self.tick,
             object: row.id.clone(),
             event: None,
@@ -1524,7 +1552,7 @@ impl Room {
             }
         }
         if let Some((object, event, function)) = first_dropped {
-            self.objects.told.trace.add(Entry {
+            self.objects.tell(Entry {
                 tick: self.objects.tick,
                 object,
                 event: Some(event),
@@ -1571,6 +1599,14 @@ impl Room {
                 }
             }
             self.objects.caller = Some((call.me.clone(), call.who.clone()));
+            if let Some(watched) = &self.objects.watched {
+                let cause = Cause {
+                    object: owner.clone(),
+                    event: event.map(str::to_string),
+                    who: call.who.as_ref().map(|who| who.shown().to_string()),
+                };
+                watched.borrow_mut().begins(self.objects.tick, cause);
+            }
             let what = "runs".to_string();
             self.objects.enter(owner.clone(), event, Some(call), what);
             let at = call.at.as_deref();
@@ -1582,7 +1618,7 @@ impl Room {
             ))
         };
         if let Err(what) = result {
-            self.objects.told.trace.add(Entry {
+            self.objects.tell(Entry {
                 tick: self.objects.tick,
                 object: owner,
                 event: event.map(str::to_string),
@@ -1634,6 +1670,26 @@ impl Hands for Room {
         if run.len() < MOST_BOXES_RUN && !is_known {
             run.push((function.to_string(), at.to_string()));
         }
+    }
+
+    fn called(&mut self, function: &str) {
+        let me = self.objects.caller.as_ref().map(|(me, _)| name_of(me));
+        self.objects.tell_the_watcher(Ran {
+            object: me.unwrap_or_default(),
+            event: None,
+            function: Some(function.to_string()),
+            what: BY_ANOTHER.to_string(),
+            is_mistake: false,
+            tick: self.objects.tick,
+            times: 1,
+        });
+    }
+
+    fn all_kept(&self) -> Vec<(String, Kept)> {
+        let table = self.objects.state.table.iter();
+        table
+            .map(|(name, value)| (name.clone(), value.clone()))
+            .collect()
     }
 
     fn object_by_id(&mut self, id: &str) -> Result<Thing, String> {

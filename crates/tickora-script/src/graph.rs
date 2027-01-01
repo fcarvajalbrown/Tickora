@@ -326,7 +326,13 @@ impl Tour<'_> {
             if let Ok(hands) = self.hands() {
                 hands.borrow_mut().ran(self.function, &stop.id);
             }
+            if self.running.looks_at_lines() {
+                let (file, function) = (&self.graph.file, self.function);
+                self.running
+                    .reach_a_box(file, function, &stop.id, self.place);
+            }
             if let Step::Run(name) = &stop.step {
+                self.running.tell_of_a_call(name);
                 self.run_another(stop, name)?;
             }
             next = self.take(stop).map_err(|reason| {
@@ -357,7 +363,13 @@ pub(crate) fn run(
         function,
         place,
     };
-    tour.walk(walk, from)
+    if !running.looks_at_lines() {
+        return tour.walk(walk, from);
+    }
+    running.enter_graph(&graph.file, function, place);
+    let walked = tour.walk(walk, from);
+    running.leave_graph();
+    walked
 }
 
 #[cfg(test)]

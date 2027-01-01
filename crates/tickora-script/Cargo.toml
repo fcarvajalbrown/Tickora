@@ -6,6 +6,9 @@ publish.workspace = true
 license = "GPL-3.0-only OR LicenseRef-Tickora-Small-Studio"
 rust-version.workspace = true
 
+[features]
+live-debugging = ["rhai/debugging"]
+
 [dependencies]
 rhai = { version = "=1.27.0", default-features = false, features = ["std", "no_float", "decimal", "no_time", "only_i64", "no_index", "no_module", "no_closure", "no_custom_syntax", "internals"] }
 rust_decimal = { version = "=1.43.0", default-features = false }

@@ -11,7 +11,11 @@ use rhai::{
 };
 use tickora_project::is_graph;
 
+use tickora_core::debugging::Watched;
+
+use crate::debugger;
 use crate::graph::{self, Graph};
+use crate::watching::Watching;
 use crate::{Hands, Mistake, Reason, number};
 
 pub mod limits {
@@ -70,6 +74,7 @@ pub(crate) struct Running {
     failed: RefCell<Option<Failed>>,
     spent: Cell<u64>,
     spent_in_tick: Cell<u64>,
+    pub(crate) watching: RefCell<Watching>,
 }
 
 impl Owner {
@@ -83,6 +88,16 @@ impl Owner {
 }
 
 impl Running {
+    #[cfg(feature = "live-debugging")]
+    pub(crate) fn scripts(&self) -> Vec<(String, Rc<AST>)> {
+        let files = self.files.borrow();
+        let scripts = files.iter().filter_map(|(file, owner)| match owner {
+            Owner::Script(script) => Some((file.clone(), Rc::clone(script))),
+            Owner::Graph(_) => None,
+        });
+        scripts.collect()
+    }
+
     pub(crate) fn spend(&self, operations: u64) -> u64 {
         let spent = self.spent.get() + operations;
         self.spent.set(spent);
@@ -95,6 +110,14 @@ impl Running {
 
     pub(crate) fn doer(&self) -> Option<Rc<RefCell<dyn Hands>>> {
         self.doer.borrow().clone()
+    }
+
+    pub(crate) fn tell_of_a_call(&self, name: &str) {
+        if self.is_watched()
+            && let Some(hands) = self.doer()
+        {
+            hands.borrow_mut().called(name);
+        }
     }
 
     pub(crate) fn fail(&self, failed: Failed) {
@@ -189,6 +212,7 @@ impl Language {
             (Owner::Script(read), names)
         };
         names.sort_unstable();
+        self.running.be_watched(None);
         let mut owners = self.running.owners.borrow_mut();
         if let Some(before) = self.running.files.borrow().get(file) {
             owners.retain(|_, owner| !owner.is(before));
@@ -203,6 +227,12 @@ impl Language {
 
     pub fn give_hands(&self, hands: Rc<RefCell<dyn Hands>>) {
         *self.running.doer.borrow_mut() = Some(hands);
+    }
+
+    pub fn be_watched(&mut self, by: Option<&Watched>) {
+        if self.running.be_watched(by) {
+            debugger::register(&mut self.engine, &self.running);
+        }
     }
 
     pub fn names(&self) -> Vec<String> {
@@ -332,6 +362,7 @@ fn run_inside(running: &Running, context: &NativeCallContext, name: &str) -> Out
         return Err(no_such_function(name).into());
     };
     running.spend(limits::OPERATIONS_OF_RUN);
+    running.tell_of_a_call(name);
     let mut place = context.store_data();
     match owner {
         Owner::Script(owner) => call_script(running, context.engine(), &owner, name, place),
