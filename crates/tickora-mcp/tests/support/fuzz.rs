@@ -511,7 +511,10 @@ pub fn server_survives(binary: &str, args: &[&str], name: &str, seed: u64, cases
             write_bent(&mut rng, &folder.path());
             let game = json!({ "path": "game", "discard": true });
             client.extend_time_limit();
-            client.call(era, "tickora_open_project", game);
+            let opened = client.call(era, "tickora_open_project", game);
+            if opened["isError"] == false {
+                worked.insert("tickora_open_project".to_string());
+            }
             let start = json!({ "kind": "start", "at": [0, 0, 0] });
             for _ in 0..3 {
                 client.call(era, "tickora_place_object", start.clone());
