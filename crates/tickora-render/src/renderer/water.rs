@@ -15,6 +15,8 @@ use crate::water::{MOST_WATERS, Water};
 const TICKS_PER_SECOND: f64 = 60.0;
 const TIME_BEGINS_AGAIN_AFTER: f64 = 3_600.0;
 const BYTES: u64 = 5 * 16;
+const CORNERS_OF_A_POOL: u32 = 6 * 32 * 32;
+const CORNERS_OF_THE_VIEW: u32 = 6 * 32 * 18;
 const POOL: u32 = 8;
 const MIRRORED: u32 = 9;
 
@@ -30,10 +32,14 @@ struct Pool {
 @group(2) @binding(8) var<uniform> pool: Pool;
 @group(2) @binding(9) var mirrored_room: texture_2d<f32>;
 
-const WATER: vec4<f32> = vec4<f32>(0.0, 0.1, 0.03, 0.0);
+const WATER: vec4<f32> = vec4<f32>(0.0, 0.1, 0.06, 0.0);
+const CELLS_OF_A_POOL: vec2<u32> = vec2<u32>(32u, 32u);
+const CELLS_OF_THE_VIEW: vec2<u32> = vec2<u32>(32u, 18u);
+const TOO_FAINT_TO_SEE: f32 = 0.002;
 const AIR_TO_WATER: f32 = 1.33;
 const MOST_ASIDE: f32 = 0.08;
-const HARDLY_ANYTHING_LEFT: f32 = 3.0;
+const HARDLY_ANYTHING_LEFT: f32 = 2.5;
+const THROWN_BACK_BY_MURK: f32 = 0.3;
 const LEAST_LEFT: f32 = 0.001;
 const TAKEN_BY_COLOUR: vec3<f32> = vec3<f32>(1.35, 1.0, 1.1);
 const RIPPLES: array<vec4<f32>, 7> = array<vec4<f32>, 7>(
@@ -49,16 +55,39 @@ const RIPPLES: array<vec4<f32>, 7> = array<vec4<f32>, 7>(
 struct Surface {
     @builtin(position) position: vec4<f32>,
     @location(0) world: vec3<f32>,
+    @location(1) murk: vec3<f32>,
+}
+
+fn in_a_grid(index: u32, cells: vec2<u32>) -> vec2<f32> {
+    let cell = index / 6u;
+    let corner = index % 6u;
+    let right = u32(corner == 1u || corner == 2u || corner == 4u);
+    let down = u32(corner == 2u || corner == 4u || corner == 5u);
+    let place = vec2<u32>(cell % cells.x + right, cell / cells.x + down);
+    return vec2<f32>(place) / vec2<f32>(cells);
 }
 
 @vertex
 fn vs_water(@builtin(vertex_index) index: u32) -> Surface {
-    let side = vec2<f32>(f32(index & 1u), f32(index >> 1u)) * 2.0 - 1.0;
+    let side = in_a_grid(index, CELLS_OF_A_POOL) * 2.0 - 1.0;
     let at = side * pool.half_sin_cos.xy;
     let turn = pool.half_sin_cos.zw;
     let world = pool.middle_deep.xyz
         + vec3<f32>(turn.y * at.x - turn.x * at.y, turn.x * at.x + turn.y * at.y, 0.0);
-    return Surface(frame.view_projection * vec4<f32>(world, 1.0), world);
+    let lower = vec3<f32>(0.0, 0.0, min(0.5 * pool.middle_deep.w, 0.15 * pool.murk_clear.w));
+    return Surface(frame.view_projection * vec4<f32>(world, 1.0), world, murk_lit_at(world - lower));
+}
+
+@vertex
+fn vs_under_water(@builtin(vertex_index) index: u32) -> Surface {
+    let place = in_a_grid(index, CELLS_OF_THE_VIEW);
+    let size = air.fog_base_steps_width_height.zw;
+    let at = min(vec2<i32>(place * size), vec2<i32>(size) - 1);
+    let seen = seen_through(at);
+    let far = min(0.5 * seen.reach, 0.25 * pool.murk_clear.w);
+    let murk = murk_lit_at(air.eye_near.xyz + seen.direction * far);
+    let position = vec4<f32>(place.x * 2.0 - 1.0, 1.0 - place.y * 2.0, 0.5, 1.0);
+    return Surface(position, air.eye_near.xyz + seen.direction, murk);
 }
 
 fn tilted(at: vec2<f32>, pixel: f32) -> vec3<f32> {
@@ -84,7 +113,46 @@ fn left_after(way: f32) -> vec3<f32> {
 }
 
 fn murk_lit_at(point: vec3<f32>) -> vec3<f32> {
-    return pool.murk_clear.rgb * light_in_the_air(point);
+    return pool.murk_clear.rgb * light_in_the_air(point) * THROWN_BACK_BY_MURK;
+}
+
+fn glints(world: vec3<f32>, shade: Shade, normal: vec3<f32>, to_camera: vec3<f32>) -> vec3<f32> {
+    var sum = vec3<f32>(0.0);
+    for (var index = 0u; index < frame.counts.x; index = index + 1u) {
+        let source = frame.lights[index];
+        let to_light = source.position_radius.xyz - world;
+        let distance = length(to_light);
+        let falloff = distance_falloff(distance, source.position_radius.w, source.falloff.x);
+        sum = sum + source.specular.rgb * source.color_intensity.w * falloff
+            * highlight(shade, normal, to_light / max(distance, 0.0001), to_camera);
+    }
+    for (var index = 0u; index < frame.counts.y; index = index + 1u) {
+        let spot = frame.spots[index];
+        let to_light = spot.position_radius.xyz - world;
+        let distance = length(to_light);
+        if distance >= spot.position_radius.w {
+            continue;
+        }
+        let direction = to_light / max(distance, 0.0001);
+        let falloff = distance_falloff(distance, spot.position_radius.w, spot.falloff_cone_layer_near.x);
+        let glint = spot.specular.rgb * spot.color_intensity.w * falloff * highlight(shade, normal, direction, to_camera);
+        if max(glint.r, max(glint.g, glint.b)) < TOO_FAINT_TO_SEE {
+            continue;
+        }
+        var shape: vec3<f32>;
+        if spot.falloff_cone_layer_near.z >= 0.0 {
+            shape = spot_gobo(spot, world);
+        } else if spot.square_fade.x > 0.5 {
+            shape = spot_square(spot, world);
+        } else {
+            shape = spot_cone(spot, -direction);
+        }
+        if any(shape > vec3<f32>(0.0)) && spot.shadow_layer_side_texel_far.x >= 0.0 {
+            shape = shape * mix(1.0, spot_shadow(spot, world, vec3<f32>(0.0, 0.0, 1.0)), spot.square_fade.y);
+        }
+        sum = sum + glint * shape;
+    }
+    return sum;
 }
 
 fn aside_on_the_picture(bent: vec3<f32>) -> vec2<f32> {
@@ -128,22 +196,10 @@ fn fs_water(input: Surface) -> @location(0) vec4<f32> {
     }
     let behind = textureSampleLevel(lit_buffer, behind_sampler, place, 0.0).rgb;
     let left = left_after(way);
-    let lit_at = input.world + direction * min(0.5 * way, 0.3 * pool.murk_clear.w);
-    let murk = murk_lit_at(lit_at);
-    let plain = Out(
-        input.position,
-        input.world,
-        normal,
-        vec2<f32>(0.0),
-        vec4<f32>(1.0),
-        vec4<f32>(0.0),
-        WATER,
-        vec4<f32>(0.0),
-    );
-    let skin = Skin(vec3<f32>(0.0), 1.0, vec4<f32>(1.0), vec3<f32>(0.0));
-    let room = mirrored_in_it(input, normal, to_camera);
-    let own = lit_skin(plain, skin, normal, vec3<f32>(0.0, 0.0, 1.0), vec3<f32>(0.0), room).rgb;
-    let passes = 1.0 - shade_of(WATER, vec4<f32>(1.0), vec3<f32>(0.0), normal, to_camera, 0.0).mirror;
+    let murk = input.murk;
+    let shade = shade_of(WATER, vec4<f32>(1.0), vec3<f32>(0.0), normal, to_camera, normal_spread(normal));
+    let own = shade.mirror * mirrored_in_it(input, normal, to_camera) + glints(input.world, shade, normal, to_camera);
+    let passes = 1.0 - shade.mirror;
     let given = own + murk * (1.0 - left) * passes;
     let veil = seen_through_fog(vec3<f32>(0.0), direction, entry);
     let clear = seen_through_fog(vec3<f32>(1.0), direction, entry) - veil;
@@ -152,7 +208,8 @@ fn fs_water(input: Surface) -> @location(0) vec4<f32> {
 }
 
 @fragment
-fn fs_under_water(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
+fn fs_under_water(input: Surface) -> @location(0) vec4<f32> {
+    let position = input.position;
     let size = vec2<f32>(textureDimensions(lit_buffer));
     let seconds = pool.waves_seconds_mirrored.y;
     let straight = position.xy / size;
@@ -164,8 +221,7 @@ fn fs_under_water(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f
     let at_top = eye + seen.direction * min(to_top, FAR_REACH);
     let pixel = length(fwidth(at_top.xy));
     let way = select(seen.reach, to_top, goes_out);
-    let lit_at = eye + seen.direction * min(0.5 * way, 0.25 * pool.murk_clear.w);
-    let murk = murk_lit_at(lit_at);
+    let murk = input.murk;
     var place = straight + wobble * 0.0015 * min(pool.waves_seconds_mirrored.x, 1.0);
     var shown = 1.0;
     if goes_out {
@@ -196,6 +252,7 @@ pub(super) struct Waters {
 
 pub(super) struct Shown<'a> {
     water: &'a Water,
+    drawn: Water,
     is_under: bool,
 }
 
@@ -226,12 +283,14 @@ pub(super) fn in_sight<'a>(
     over.sort_by(|one, other| one.1.middle[2].total_cmp(&other.1.middle[2]));
     let over = over.into_iter().map(|(_, water)| Shown {
         water,
+        drawn: water.out_of_the_eye(camera.location),
         is_under: false,
     });
     let mut around = scene.waters.iter();
     let around = around.find(|water| water.holds(camera.location));
     let around = around.map(|water| Shown {
         water,
+        drawn: *water,
         is_under: true,
     });
     over.chain(around).collect()
@@ -239,7 +298,7 @@ pub(super) fn in_sight<'a>(
 
 fn shader() -> String {
     [
-        glass::shader_over(mesh_shader(false)).as_str(),
+        glass::shader_over(glass::with_quick_shadows(mesh_shader(false))).as_str(),
         LIGHT_IN_THE_AIR,
         BEFORE_ITS_OWN_FOG,
         WATER_SHADER,
@@ -256,8 +315,14 @@ fn build(device: &wgpu::Device, mesh: &MeshPipelines) -> Built {
         label: Some("tickora water"),
         entries: &[
             glass::sampled(3, wgpu::TextureSampleType::Float { filterable: true }),
-            glass::sampled(4, wgpu::TextureSampleType::Depth),
-            uniform_entry(5, air::UNIFORM_SIZE),
+            wgpu::BindGroupLayoutEntry {
+                visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
+                ..glass::sampled(4, wgpu::TextureSampleType::Depth)
+            },
+            wgpu::BindGroupLayoutEntry {
+                visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
+                ..uniform_entry(5, air::UNIFORM_SIZE)
+            },
             wgpu::BindGroupLayoutEntry {
                 binding: 7,
                 visibility: wgpu::ShaderStages::FRAGMENT,
@@ -290,11 +355,6 @@ fn build(device: &wgpu::Device, mesh: &MeshPipelines) -> Built {
                 buffers: &[],
             },
             primitive: wgpu::PrimitiveState {
-                topology: if is_under {
-                    wgpu::PrimitiveTopology::TriangleList
-                } else {
-                    wgpu::PrimitiveTopology::TriangleStrip
-                },
                 ..Default::default()
             },
             depth_stencil: Some(wgpu::DepthStencilState {
@@ -331,7 +391,7 @@ fn build(device: &wgpu::Device, mesh: &MeshPipelines) -> Built {
     });
     Built {
         surface: pipeline("vs_water", "fs_water", false),
-        under: pipeline("vs_air", "fs_under_water", true),
+        under: pipeline("vs_under_water", "fs_under_water", true),
         group_layout,
         sampler,
     }
@@ -372,12 +432,17 @@ impl Waters {
         let behind = asked.scratch.view(device, Slot::Behind, asked.size);
         let nothing = asked.scratch.view(device, Slot::Nothing, (1, 1));
         let seconds = (asked.tick as f64 / TICKS_PER_SECOND) % TIME_BEGINS_AGAIN_AFTER;
-        for Shown { water, is_under } in shown {
+        for Shown {
+            water,
+            drawn,
+            is_under,
+        } in shown
+        {
             let mirrored = asked.mirrored.as_ref();
             let mirrored = mirrored.filter(|(seen, _)| {
                 water.reflects && !is_under && seen.plane.is_level_at(water.middle[2])
             });
-            let bytes = water.bytes(seconds, mirrored.map(|(seen, _)| part_of(seen)));
+            let bytes = drawn.bytes(seconds, mirrored.map(|(seen, _)| part_of(seen)));
             let pool = device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("tickora water"),
                 size: BYTES,
@@ -440,11 +505,27 @@ impl Waters {
             pass.set_bind_group(2, &group, &[]);
             if *is_under {
                 pass.set_pipeline(&built.under);
-                pass.draw(0..3, 0..1);
+                pass.draw(0..CORNERS_OF_THE_VIEW, 0..1);
             } else {
                 pass.set_pipeline(&built.surface);
-                pass.draw(0..4, 0..1);
+                pass.draw(0..CORNERS_OF_A_POOL, 0..1);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_grids_of_the_shader_have_the_corners_that_are_drawn() {
+        let cells = |name: &str, [across, down]: [u32; 2]| {
+            let wanted = format!("const {name}: vec2<u32> = vec2<u32>({across}u, {down}u);");
+            assert!(WATER_SHADER.contains(&wanted));
+            6 * across * down
+        };
+        assert_eq!(cells("CELLS_OF_A_POOL", [32, 32]), CORNERS_OF_A_POOL);
+        assert_eq!(cells("CELLS_OF_THE_VIEW", [32, 18]), CORNERS_OF_THE_VIEW);
     }
 }

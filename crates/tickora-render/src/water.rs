@@ -1,8 +1,9 @@
-use crate::camera::PerspectiveCamera;
+use crate::camera::{NEAR_PLANE, PerspectiveCamera};
 use crate::math::{Mat4, Vec3};
 use crate::mirror::{Face, Seen};
 
 pub const MOST_WATERS: usize = 8;
+const NEAREST_TO_THE_EYE_CM: f64 = NEAR_PLANE * 1.1;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Water {
@@ -60,6 +61,14 @@ impl Water {
             && aside.abs() < self.half[1]
     }
 
+    pub(crate) fn out_of_the_eye(&self, eye: Vec3) -> Water {
+        let [x, y, z] = self.middle;
+        Water {
+            middle: [x, y, z.min(eye[2] - NEAREST_TO_THE_EYE_CM)],
+            ..*self
+        }
+    }
+
     pub(crate) fn seen(&self, camera: &PerspectiveCamera, projection: &Mat4) -> Option<Seen> {
         Face::level(self.corners()).seen(&Mat4::IDENTITY, camera, projection)
     }
@@ -106,6 +115,13 @@ mod tests {
         assert!(!pool().holds([240.0, 50.0, 0.0]));
         assert!(!pool().holds([100.0, 50.0, 11.0]));
         assert!(!pool().holds([100.0, 50.0, -141.0]));
+    }
+
+    #[test]
+    fn a_surface_just_under_the_eye_is_drawn_lower_and_no_other() {
+        let drawn = |eye: f64| pool().out_of_the_eye([0.0, 0.0, eye]).middle[2];
+        assert_eq!(drawn(100.0), 10.0);
+        assert_eq!(drawn(12.0), 1.0);
     }
 
     #[test]

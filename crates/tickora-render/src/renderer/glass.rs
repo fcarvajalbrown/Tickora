@@ -445,12 +445,13 @@ pub(super) fn shader_over(surfaces: String) -> String {
     .concat()
 }
 
+pub(super) fn with_quick_shadows(shader: String) -> String {
+    shader.replace(FINE_SHADOW, QUICK_SHADOW)
+}
+
 fn shader() -> String {
-    shader_over(
-        mesh_shader(false)
-            .replace(ONE_SIDED_LIGHT, LIGHT_FROM_BOTH_SIDES)
-            .replace(FINE_SHADOW, QUICK_SHADOW),
-    )
+    let shared = mesh_shader(false).replace(ONE_SIDED_LIGHT, LIGHT_FROM_BOTH_SIDES);
+    shader_over(with_quick_shadows(shared))
 }
 
 fn build(device: &wgpu::Device, mesh: &MeshPipelines) -> Built {

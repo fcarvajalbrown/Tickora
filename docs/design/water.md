@@ -30,6 +30,55 @@ He swims upright, so a flooded passage needs 190 cm of height. Nothing of this i
 
 Creatures walk in no deeper than `creatures_wade_to`. They lose speed as he does. What is too deep is worked out at eight heights of the water, so a creature may turn back an eighth of its height early. One that is caught by rising water walks out.
 
+## How it looks
+
+1. What lies in the water is the picture drawn so far, bent by the ripples and darkened by how far the light goes in it, red first.
+2. The murk is lit by every lamp, with shadows, at 32 by 32 points of the surface.
+3. The surface mirrors the room with the one mirror of the engine ([mirrors.md](mirrors.md)), when it is the largest in view. Else it takes the soft light of the room. The player's setting *Mirrors* switches it.
+4. Lamps glint on seven ripples that move with the clock of the game. Ripples too fine for a pixel are left out.
+5. From below, the room is seen through a round window overhead, and beside it only murk.
+
+Within 11 cm of the eye the surface is drawn a little lower, or the picture would cut a hole in it.
+
+### Cost
+
+`cargo run --release -p tickora-render --example water_cost -- 1920 1080`, six lamps with shadows, on an RTX 3060:
+
+| View | Water | Mirror in it | Whole picture |
+| --- | --- | --- | --- |
+| No water | 0 | 0 | 0.84 ms |
+| Water up to the far wall | 0.49 ms | 0.02 ms | 1.31 ms |
+| The same, mirrors off | 0.54 ms | 0 | 1.33 ms |
+| Water over the whole view | 0.56 ms | 0.00 ms | 1.96 ms |
+| From under the surface | 0.19 ms | 0 | 0.70 ms |
+
+The mirror is cheap here because the scene is small; in a full room it costs what mirrors.md measured.
+
+None was measured on a GTX 1080. It needs nothing that card lacks. A scene without water pays nothing.
+
+## Limits
+
+- He swims upright.
+- Particles and glass in the water are drawn over it, as if they were not in it.
+- Water is not seen in a mirror, nor in other water.
+- Two waters beside each other at one height share the mirror; at different heights the larger one has it.
+- A thing floats by its middle: it bobs and does not right itself. The pieces of what broke are not moved by water.
+- A creature sees and hears a diver as if he were above the water.
+- No stream, no splash to be seen, no ring where something falls in.
+
 ## What a level without water pays
 
 Nothing: no component, no hash, no save differs. `water` keeps `share`, `goal` and whether he is in it.
+
+Air is a meter of the project, `meters/breath.meter.json` in the starter. A meter that water moves is taken into a game only when one of its joined levels has water, or it would change the hashes of the others.
+
+## The sample room
+
+`flooded_room` in the starter: a shore, a shallow part, a deep pool, a wall that reaches into the water, a lever that lets the water rise, a lamp it puts out, a light and a heavy crate, and a hunter that the lever wakes. It is a blockout.
+
+## Next step
+
+1. Real sounds: a stroke, a step in shallow water, a splash, a drip, the room as heard from under water. They shift the recorded hashes once.
+2. Rings and a splash where something falls in, from particles.
+3. Particles and glass under the surface.
+4. His answers in `notes/overnight-decisions.md`, "Water and swimming".
