@@ -300,6 +300,7 @@ fn tools_list_exposes_every_tool_with_object_schemas() {
             "tickora_set_event",
             "tickora_read_script",
             "tickora_write_script",
+            "tickora_change_function",
             "tickora_check",
             "tickora_read_material",
             "tickora_set_material",

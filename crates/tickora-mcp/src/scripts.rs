@@ -1,10 +1,18 @@
+use std::collections::BTreeSet;
+use std::collections::hash_map::RandomState;
+use std::hash::{BuildHasher, Hasher};
+
 use serde_json::{Value, json};
 use tickora_core::path::AssetPath;
+use tickora_core::rng::Rng;
+use tickora_project::graph::{Input, Sort};
 use tickora_project::{
     Command, Edit, GraphFile, Hundredths, Type, is_graph, item_file, items_of, missing_item,
     project_items, script_of,
 };
 use tickora_script::check;
+use tickora_script::graph_functions::{self, Reshape};
+use tickora_script::renaming::Followed;
 use tickora_script::rows::{Fact, Row, Script, Test, Whom};
 use tickora_script::wiring::{Change, Owner, Steps, Wiring, called};
 
@@ -13,6 +21,8 @@ use crate::editing::{chosen, known_object, to_json, unsaved};
 use crate::tools::{Args, only, required, tool, typed};
 
 const LONGEST_WAIT: Hundredths = Hundredths::whole(3_600);
+const NOTHING: &str = "nothing";
+const CHANGES: [&str; 5] = ["rename_to", "boxes", "take", "take_no_more", "gives"];
 
 pub fn definitions() -> Vec<Value> {
     let text = |about: &str| json!({ "type": "string", "description": about });
@@ -45,6 +55,8 @@ pub fn definitions() -> Vec<Value> {
             "otherwise": { "type": "array", "items": { "type": "object" } },
         },
     });
+    let kinds = Sort::ALL.map(Sort::name);
+    let gives: Vec<&str> = kinds.into_iter().chain([NOTHING]).collect();
     vec![
         tool(
             "tickora_set_event",
@@ -77,6 +89,29 @@ pub fn definitions() -> Vec<Value> {
             &["text"],
         ),
         tool(
+            "tickora_change_function",
+            "Change a function of a graph together with all that runs it, as one step that can be undone. Give one of: rename_to, boxes, take, take_no_more, gives. rename_to follows the name in graphs, scripts and events. boxes makes a new function, called name, of those boxes, and puts a box that runs it in their place; values they need from outside become values it takes, and when they lead on to two places it gives yes or no. take adds a value to what it takes, and every box that runs it gives a first value, to be changed after. by_hand names the files that still name the function and were not changed. Inside a graph, {\"run\": \"scare\", \"with\": {\"lamp\": \"me\", \"times\": 2}} hands values over, with \"until\": \"done\" it goes on only when that function has ended, {\"give\": true} ends a function with a value, {\"compare\": 0, \"is\": \"more\", \"to\": 2} goes yes or no, and the list \"values\" of a function leads a value into a field: {\"do-k3f9.object\": \"start.lamp\", \"compare-m2pq.compare\": \"run-c8rt\"}.",
+            json!({
+                "level": level,
+                "file": text("The graph it is in, such as \"levels/cellar.graph.json\", or one in graphs/ that every level can use."),
+                "function": text("The function it is about."),
+                "rename_to": text("Its new name: small letters, digits and _."),
+                "boxes": { "type": "array", "items": { "type": "string" }, "description": "The ids of the boxes to make a new function of." },
+                "name": text("With boxes: the name of the new function."),
+                "take": {
+                    "type": "object",
+                    "description": "A value it takes from now on.",
+                    "properties": {
+                        "name": { "type": "string" },
+                        "kind": { "type": "string", "enum": kinds },
+                    },
+                },
+                "take_no_more": text("The name of a value it no longer takes."),
+                "gives": { "type": "string", "enum": gives, "description": "The kind of value it gives." },
+            }),
+            &["file", "function"],
+        ),
+        tool(
             "tickora_check",
             "Check a level without playing it: every mistake in its scripts and in what its objects run, with file, line and object, and for each function who runs it.",
             json!({ "level": level }),
@@ -90,6 +125,7 @@ pub fn call(desk: &mut Desk, name: &str, args: &Args) -> Option<Result<Value, St
         "tickora_set_event" => set_event(desk, args),
         "tickora_read_script" => read_script(desk, args),
         "tickora_write_script" => write_script(desk, args),
+        "tickora_change_function" => change_function(desk, args),
         "tickora_check" => check_level(desk, args),
         _ => return None,
     })
@@ -382,15 +418,127 @@ fn write_script(desk: &mut Desk, args: &Args) -> Result<Value, String> {
     }))
 }
 
+fn reshape_from(args: &Args) -> Result<Reshape, String> {
+    let sort_named = |name: &str| {
+        Sort::named(name).ok_or_else(|| {
+            let known = Sort::ALL.map(Sort::name).join(", ");
+            format!("{name:?} is no kind of value; it is one of {known}")
+        })
+    };
+    if let Some(take) = typed::<Args>(args, "take")? {
+        only(&take, &["name", "kind"])?;
+        let kind: String = required(&take, "kind")?;
+        return Ok(Reshape::Take(Input {
+            name: required(&take, "name")?,
+            sort: sort_named(&kind)?,
+        }));
+    }
+    if let Some(name) = typed(args, "take_no_more")? {
+        return Ok(Reshape::TakeNoMore(name));
+    }
+    let gives: String = required(args, "gives")?;
+    if gives == NOTHING {
+        return Ok(Reshape::Give(None));
+    }
+    sort_named(&gives).map(|sort| Reshape::Give(Some(sort)))
+}
+
+fn make_a_function(
+    open: &OpenProject,
+    (file, function): (&AssetPath, &str),
+    boxes: Vec<String>,
+    name: &str,
+) -> Result<(Followed, String), String> {
+    let project = &open.project;
+    graph_functions::free_name(project, file, name)?;
+    let text = project.script(file);
+    let text = text.ok_or_else(|| format!("there is no graph {file}"))?;
+    let (graph, _) = GraphFile::read(text).map_err(|reason| format!("{file}: {reason}"))?;
+    let chosen: BTreeSet<String> = boxes.into_iter().collect();
+    let gives = |name: &str| graph_functions::what_it_gives(project, file, name);
+    let mut rng = Rng::from_seed(RandomState::new().build_hasher().finish());
+    let made = graph_functions::made_of(&graph, function, &chosen, name, gives, &mut rng)?;
+    let edit = Edit::Script(Some(made.graph.write()));
+    let followed = Followed {
+        commands: vec![Command::new(file, edit)],
+        by_hand: Vec::new(),
+    };
+    Ok((followed, made.run))
+}
+
+fn change_function(desk: &mut Desk, args: &Args) -> Result<Value, String> {
+    only(
+        args,
+        &[
+            "level",
+            "file",
+            "function",
+            "rename_to",
+            "boxes",
+            "name",
+            "take",
+            "take_no_more",
+            "gives",
+        ],
+    )?;
+    let wanted = CHANGES.iter().filter(|name| args.contains_key(**name));
+    if wanted.count() != 1 {
+        return Err(format!("give exactly one of {}", CHANGES.join(", ")));
+    }
+    let open = desk.project()?;
+    let level = chosen(open, args)?;
+    let file = AssetPath::new(&required::<String>(args, "file")?)?;
+    let function: String = required(args, "function")?;
+    let mut now = function.clone();
+    let mut run_box = None;
+    let (step, followed) = if let Some(new) = typed::<String>(args, "rename_to")? {
+        let followed = graph_functions::renaming(&open.project, &file, &function, &new)?;
+        now.clone_from(&new);
+        (format!("Rename {function} to {new}"), followed)
+    } else if let Some(boxes) = typed::<Vec<String>>(args, "boxes")? {
+        let name: String = required(args, "name")?;
+        let (followed, run) = make_a_function(open, (&file, function.as_str()), boxes, &name)?;
+        run_box = Some(run);
+        now.clone_from(&name);
+        (format!("Make {name} of boxes of {function}"), followed)
+    } else {
+        let change = reshape_from(args)?;
+        let followed = graph_functions::reshaped(&open.project, &file, &function, &change)?;
+        (format!("Change the values of {function}"), followed)
+    };
+    let changed = open.run(&step, followed.commands)?;
+    Ok(json!({
+        "step": changed.then_some(step),
+        "level": level.as_str(),
+        "file": file.as_str(),
+        "function": now,
+        "run_box": run_box,
+        "by_hand": followed.by_hand,
+        "mistakes": mistakes(open, &level),
+        "unsaved": unsaved(open),
+    }))
+}
+
 fn check_level(desk: &mut Desk, args: &Args) -> Result<Value, String> {
     only(args, &["level"])?;
     let open = desk.project()?;
     let file = chosen(open, args)?;
     let saving = open.folder.about().saving.unwrap_or_default();
     let checked = check(&open.project, &file, saving);
-    let functions = checked.functions.iter().map(
-        |it| json!({ "name": it.name, "file": it.file, "line": it.line, "run_by": it.run_by }),
-    );
+    let functions = checked.functions.iter().map(|it| {
+        let takes = it.takes.iter();
+        let takes = takes.map(|it| json!({ "name": it.name, "kind": it.sort.name() }));
+        let takes: Vec<Value> = takes.collect();
+        let mut told =
+            json!({ "name": it.name, "file": it.file, "line": it.line, "run_by": it.run_by });
+        if !takes.is_empty() {
+            told["takes"] = json!(takes);
+        }
+        if let Some(gives) = it.gives {
+            told["gives"] = json!(gives.name());
+        }
+        told
+    });
     let functions: Vec<Value> = functions.collect();
     let mistakes: Vec<String> = checked.found.iter().map(ToString::to_string).collect();
     Ok(json!({ "level": file.as_str(), "mistakes": mistakes, "functions": functions }))

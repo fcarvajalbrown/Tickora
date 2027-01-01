@@ -279,6 +279,18 @@ pub fn real_results_match(binary: &str, args: &[&str], host: &str, input: Value)
             json!({ "text": "fn level_started(me, who) { if true { say(\"No.\"); } }" }),
         ),
         (
+            "tickora_write_script",
+            json!({
+                "file": "graphs/doors.graph.json",
+                "text": r#"{"format": "tickora-graph 0", "functions": {"slam": {"takes": [{"name": "door", "kind": "object"}]}}}"#,
+            }),
+        ),
+        (
+            "tickora_change_function",
+            json!({ "file": "graphs/doors.graph.json", "function": "slam", "rename_to": "bang" }),
+        ),
+        ("tickora_check", json!({})),
+        (
             "tickora_place_object",
             json!({
                 "kind": "point_light", "at": [300, 0, 150.5], "turn": [0, 90, 0],

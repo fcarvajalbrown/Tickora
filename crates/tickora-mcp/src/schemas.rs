@@ -29,6 +29,7 @@ pub fn output(tool: &str) -> Option<Value> {
         "tickora_set_event" => linkable(event_step()),
         "tickora_read_script" => linkable(script()),
         "tickora_write_script" => linkable(script_step()),
+        "tickora_change_function" => linkable(changed_function()),
         "tickora_check" => linkable(checked()),
         "tickora_read_material" => linkable(material()),
         "tickora_set_material" => linkable(material_step()),
@@ -794,6 +795,22 @@ fn script_step() -> Value {
     )
 }
 
+fn changed_function() -> Value {
+    object(
+        json!({
+            "step": nullable(text()),
+            "level": text(),
+            "file": text(),
+            "function": text(),
+            "run_box": nullable(text()),
+            "by_hand": list(text()),
+            "mistakes": list(text()),
+            "unsaved": list(text()),
+        }),
+        &[],
+    )
+}
+
 fn material() -> Value {
     let properties = json!({
         "materials": list(text()),
@@ -1006,8 +1023,10 @@ fn checked() -> Value {
             "file": text(),
             "line": nullable(count()),
             "run_by": list(text()),
+            "takes": list(object(json!({ "name": text(), "kind": text() }), &[])),
+            "gives": text(),
         }),
-        &[],
+        &["takes", "gives"],
     );
     object(
         json!({ "level": text(), "mistakes": list(text()), "functions": list(function) }),
