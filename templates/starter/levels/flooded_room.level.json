@@ -1,0 +1,325 @@
+{
+  "format": "tickora-level 0",
+  "name": "Flooded room",
+  "world": {
+    "bloom_strength": 2,
+    "bloom_threshold": 1.95,
+    "bloom_tint": [1, 0.95, 0.86],
+    "bloom_width": 1.5,
+    "exposure": 0.8,
+    "fog_density": 0.7,
+    "fog_end": 2400,
+    "fog_start": 300,
+    "grain": 0.08,
+    "pushes_things": true,
+    "saturation": 0.85,
+    "vignette": 0.35,
+    "water_puts_out_lamp": true,
+    "white_point": 1.137
+  },
+  "objects": [
+    {
+      "id": "box_shape-fr01",
+      "kind": "box_shape",
+      "name": "Shore of the start",
+      "folder": "Room",
+      "at": [190, 300, -280],
+      "set": {
+        "material": "materials/slate.material.json",
+        "size": [420, 600, 280]
+      }
+    },
+    {
+      "id": "box_shape-fr02",
+      "kind": "box_shape",
+      "name": "First step down",
+      "folder": "Room",
+      "at": [415, 300, -280],
+      "set": {
+        "material": "materials/slate.material.json",
+        "size": [30, 600, 260]
+      }
+    },
+    {
+      "id": "box_shape-fr03",
+      "kind": "box_shape",
+      "name": "Second step down",
+      "folder": "Room",
+      "at": [445, 300, -280],
+      "set": {
+        "material": "materials/slate.material.json",
+        "size": [30, 600, 240]
+      }
+    },
+    {
+      "id": "box_shape-fr04",
+      "kind": "box_shape",
+      "name": "Third step down",
+      "folder": "Room",
+      "at": [475, 300, -280],
+      "set": {
+        "material": "materials/slate.material.json",
+        "size": [30, 600, 220]
+      }
+    },
+    {
+      "id": "box_shape-fr05",
+      "kind": "box_shape",
+      "name": "Shallow part",
+      "folder": "Room",
+      "at": [645, 300, -280],
+      "set": {
+        "material": "materials/slate.material.json",
+        "size": [310, 600, 200]
+      }
+    },
+    {
+      "id": "box_shape-fr06",
+      "kind": "box_shape",
+      "name": "Bed of the deep part",
+      "folder": "Room",
+      "at": [1150, 300, -280],
+      "set": {
+        "material": "materials/slate.material.json",
+        "size": [700, 600, 20]
+      }
+    },
+    {
+      "id": "box_shape-fr07",
+      "kind": "box_shape",
+      "name": "Far shore",
+      "folder": "Room",
+      "at": [1710, 300, -280],
+      "set": {
+        "material": "materials/slate.material.json",
+        "size": [420, 600, 310]
+      }
+    },
+    {
+      "id": "box_shape-fr08",
+      "kind": "box_shape",
+      "name": "Ceiling",
+      "folder": "Room",
+      "at": [950, 300, 320],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [1940, 640, 20]
+      }
+    },
+    {
+      "id": "box_shape-fr09",
+      "kind": "box_shape",
+      "name": "Left wall",
+      "folder": "Room",
+      "at": [950, -10, -280],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [1940, 20, 600]
+      }
+    },
+    {
+      "id": "box_shape-fr10",
+      "kind": "box_shape",
+      "name": "Right wall",
+      "folder": "Room",
+      "at": [950, 610, -280],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [1940, 20, 600]
+      }
+    },
+    {
+      "id": "box_shape-fr11",
+      "kind": "box_shape",
+      "name": "Wall behind the start",
+      "folder": "Room",
+      "at": [-30, 300, -280],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [20, 640, 600]
+      }
+    },
+    {
+      "id": "box_shape-fr12",
+      "kind": "box_shape",
+      "name": "Wall of the way out",
+      "folder": "Room",
+      "at": [1930, 300, -280],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [20, 640, 600]
+      }
+    },
+    {
+      "id": "box_shape-fr13",
+      "kind": "box_shape",
+      "name": "Wall across the pool",
+      "folder": "Room",
+      "at": [1195, 300, -70],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [30, 600, 390]
+      }
+    },
+    {
+      "id": "creature-fr19",
+      "kind": "creature",
+      "name": "What hears the water",
+      "at": [120, 500, 0],
+      "set": {
+        "alert_sound": "audio/creature_alert.wav",
+        "asleep": true,
+        "breath_sound": "audio/creature_breath.wav",
+        "caught_sound": "audio/caught.wav",
+        "mind": "hunter",
+        "step_sound": "audio/creature_step_1.wav",
+        "step_sound_2": "audio/creature_step_2.wav",
+        "step_sound_3": "audio/creature_step_3.wav"
+      }
+    },
+    {
+      "id": "exit-fr20",
+      "kind": "exit",
+      "name": "Way out",
+      "at": [1890, 300, 135],
+      "set": {
+        "size": [40, 200, 210]
+      }
+    },
+    {
+      "id": "lever-fr16",
+      "kind": "lever",
+      "name": "Lever of the sluice",
+      "folder": "Water",
+      "at": [1000, 22, -60],
+      "turn": [0, 90, 0],
+      "set": {
+        "back_sound": "audio/lamp.wav",
+        "frame": "meshes/lever_plate.glb",
+        "model": "meshes/lever_handle.glb",
+        "pull_sound": "audio/thud_hard.wav",
+        "sticks": true
+      },
+      "on": [
+        {
+          "when": "pulled",
+          "run": "lets_the_water_in"
+        }
+      ]
+    },
+    {
+      "id": "loose_thing-fr17",
+      "kind": "loose_thing",
+      "name": "Crate that floats",
+      "folder": "Things",
+      "at": [640, 180, -80],
+      "turn": [0, 15, 0],
+      "set": {
+        "hard_hit_sound": "audio/thud_hard.wav",
+        "hit_sound": "audio/thud_soft.wav",
+        "model": "meshes/loose_crate.glb",
+        "physical_material": "wood",
+        "size": [40, 40, 40],
+        "weight": 9
+      }
+    },
+    {
+      "id": "loose_thing-fr18",
+      "kind": "loose_thing",
+      "name": "Crate of iron",
+      "folder": "Things",
+      "at": [640, 420, -80],
+      "turn": [0, -20, 0],
+      "set": {
+        "hard_hit_sound": "audio/thud_stone.wav",
+        "hit_sound": "audio/thud_stone.wav",
+        "model": "meshes/loose_crate.glb",
+        "physical_material": "metal",
+        "size": [40, 40, 40],
+        "weight": 90
+      }
+    },
+    {
+      "id": "point_light-fr21",
+      "kind": "point_light",
+      "name": "Lamp of the start",
+      "folder": "Lights",
+      "at": [260, 300, 250],
+      "set": {
+        "attenuation_radius": 700,
+        "color": [1, 0.78, 0.5],
+        "hangs": true,
+        "intensity": 1.1
+      }
+    },
+    {
+      "id": "point_light-fr22",
+      "kind": "point_light",
+      "name": "Lamp the water puts out",
+      "folder": "Lights",
+      "at": [830, 575, -50],
+      "set": {
+        "attenuation_radius": 450,
+        "color": [1, 0.78, 0.5],
+        "fade": 0.3,
+        "flicker": 20,
+        "goes_out_in_water": true,
+        "intensity": 0.9,
+        "out_sound": "audio/lamp.wav"
+      }
+    },
+    {
+      "id": "point_light-fr23",
+      "kind": "point_light",
+      "name": "Lamp of the far shore",
+      "folder": "Lights",
+      "at": [1480, 300, 190],
+      "set": {
+        "attenuation_radius": 800,
+        "color": [1, 0.78, 0.5],
+        "hangs": true,
+        "intensity": 2.2
+      }
+    },
+    {
+      "id": "spot_light-fr24",
+      "kind": "spot_light",
+      "name": "Lamp over the pool",
+      "folder": "Lights",
+      "at": [1000, 300, 300],
+      "turn": [-90, 0, 0],
+      "set": {
+        "attenuation_radius": 900,
+        "cast_shadows": true,
+        "color": [0.75, 0.9, 1],
+        "fov": 110,
+        "hangs": true,
+        "haze": 0.0003,
+        "intensity": 1.4
+      }
+    },
+    {
+      "id": "start-fr14",
+      "kind": "start",
+      "name": "Start",
+      "at": [80, 300, 0]
+    },
+    {
+      "id": "water-fr15",
+      "kind": "water",
+      "name": "Pool",
+      "folder": "Water",
+      "at": [950, 300, -140],
+      "set": {
+        "clear_to": 320,
+        "color": [0.045, 0.085, 0.075],
+        "level": 65,
+        "low_level": 65,
+        "moves_at": 12,
+        "size": [1100, 600, 240],
+        "splash_sound": "audio/thud_soft.wav",
+        "step_sound": "audio/wood_slide.wav"
+      }
+    }
+  ]
+}

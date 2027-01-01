@@ -1,0 +1,46 @@
+{
+  "format": "tickora-meter 0",
+  "label": "Breath",
+  "from": 0,
+  "to": 100,
+  "starts_at": 100,
+  "moves": [
+    {
+      "while": "always",
+      "by": 30
+    },
+    {
+      "while": "under_water",
+      "by": -35
+    }
+  ],
+  "marks": [
+    {
+      "at": 0,
+      "going": "down",
+      "ends": "There was no air left."
+    }
+  ],
+  "shows": [
+    {
+      "effect": "dark_edges",
+      "from": 60,
+      "to": 0,
+      "strength": 90
+    },
+    {
+      "effect": "less_colour",
+      "from": 50,
+      "to": 0,
+      "strength": 70
+    },
+    {
+      "effect": "sound",
+      "file": "audio/thud_soft.wav",
+      "from": 45,
+      "to": 0,
+      "strength": 80
+    }
+  ],
+  "on_screen": "when_it_moves"
+}

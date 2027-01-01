@@ -12,7 +12,7 @@ use tickora_core::save::Save;
 use tickora_core::sim::{Origin, Runner};
 use tickora_project::{Hundredths, Kinds, Type};
 
-const LEVELS: [&str; 7] = [
+const LEVELS: [&str; 8] = [
     "workshop",
     "machine_room",
     "small_room",
@@ -20,6 +20,7 @@ const LEVELS: [&str; 7] = [
     "hanging_room",
     "hiding_room",
     "breaking_room",
+    "flooded_room",
 ];
 const QUIET: [&str; 3] = ["mesh", "start", "arrival"];
 const TICKS: u64 = 120;

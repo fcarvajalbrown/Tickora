@@ -25,7 +25,7 @@ use tickora_project::ways::{
 };
 use tickora_project::{
     Hundredths, Items, Kinds, Level, Meters, NO_GO_AREA, Object, ObjectId, PATH_NODE, Project,
-    ProjectFile, ProjectFolder, Saving, Value, Warning, WhileReading, item_file, kind_file,
+    ProjectFile, ProjectFolder, Saving, Value, WATER, Warning, WhileReading, item_file, kind_file,
     level_file, level_kinds, level_names, meter_file, missing_words, project_items,
     project_languages, project_meters, scripts_for, texts_of_the_game,
 };
@@ -643,6 +643,14 @@ fn know_where_the_exits_lead(
     }
 }
 
+impl Plan {
+    fn has_water(&self) -> bool {
+        let kinds = self.project.kinds();
+        let mut objects = self.level().objects();
+        objects.any(|object| object.base_kind(kinds) == WATER)
+    }
+}
+
 pub fn open_all(place: Place) -> Result<Levels, String> {
     let (file, bytes) = bytes(place)?;
     let first = AssetPath::new(&file)?;
@@ -667,6 +675,11 @@ pub fn open_all(place: Place) -> Result<Levels, String> {
         )
     })?;
     know_where_the_exits_lead(&mut plans, &torn);
+    if !plans.values().any(Plan::has_water) {
+        for plan in plans.values_mut() {
+            plan.meters = std::mem::take(&mut plan.meters).without_water();
+        }
+    }
     for plan in plans.values_mut() {
         let about_the_ways = plan.find_the_ways_of_the_creatures()?;
         plan.warnings.extend(about_the_ways);

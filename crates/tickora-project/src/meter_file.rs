@@ -352,7 +352,19 @@ impl Meter {
     }
 }
 
+impl Meter {
+    pub fn is_moved_by_water(&self) -> bool {
+        let wet = |it: &Move| matches!(it.when, While::InWater | While::UnderWater);
+        self.moves.iter().any(wet)
+    }
+}
+
 impl Meters {
+    pub fn without_water(mut self) -> Meters {
+        self.0.retain(|_, meter| !meter.is_moved_by_water());
+        self
+    }
+
     pub fn add(&mut self, name: &str, meter: Meter) -> Result<(), String> {
         let name = plain("the name of a meter", name)?;
         if self.0.len() >= MOST_METERS && !self.0.contains_key(&name) {
