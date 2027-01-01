@@ -53,7 +53,8 @@ struct Layout {
 }
 
 fn rows<A: Act>() -> Vec<Row<A>> {
-    let acts = A::ALL.iter().map(|act| Row::Act(*act));
+    let acts = A::ALL.iter().filter(|act| act.is_offered());
+    let acts = acts.map(|act| Row::Act(*act));
     let rest: [Row<A>; EXTRA_ROWS] = [
         Row::Layout,
         Row::DeadZone,
@@ -82,7 +83,8 @@ impl ControlsPage {
     }
 
     fn row<A: Act>(&self) -> Row<A> {
-        rows()[self.selected.min(A::ALL.len() + EXTRA_ROWS - 1)]
+        let rows = rows();
+        rows[self.selected.min(rows.len() - 1)]
     }
 
     pub fn hear<A: Act>(&mut self, press: Press, controls: &mut Controls<A>) -> Said {

@@ -573,7 +573,11 @@ impl Play {
                 }
                 true
             }
-            Event::Text(_) | Event::Ime(_) | Event::Copy | Event::Cut | Event::Paste(_) => true,
+            Event::Text(text) => {
+                self.with(|guest| guest.text(text));
+                true
+            }
+            Event::Ime(_) | Event::Copy | Event::Cut | Event::Paste(_) => true,
             Event::MouseMoved(by) if self.has_the_mouse() => {
                 self.with(|guest| guest.mouse(by.x.into(), by.y.into()));
                 true

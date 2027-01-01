@@ -4,13 +4,17 @@ use std::time::Duration;
 
 use tickora_assets::AssetSet;
 use tickora_audio::Levels;
+use tickora_core::console::{Line, Word};
 use tickora_core::input::InputCodec;
 use tickora_core::sim::Sim;
 use tickora_play::minds::{CreatureMind, Glance};
-use tickora_render::{Display, PixelRect, Scene3, ViewMode};
+use tickora_render::{Display, Lines, PixelRect, Scene3, ViewMode};
 use winit::event::{MouseButton, MouseScrollDelta};
 use winit::keyboard::KeyCode;
 
+use crate::bindings::Press;
+use crate::console::{Console, Show};
+use crate::font::Letters;
 use crate::options::Options;
 use crate::pad::{PadButton, PadInput};
 use crate::sound::Sound;
@@ -236,6 +240,41 @@ pub trait Game: Sized {
 
     fn preload(&self, _scene: &mut Scene3) {}
 
+    fn letters(&self) -> Letters {
+        Letters::default()
+    }
+
+    fn opens_console(&self, press: Press) -> bool {
+        press == Press::Key(KeyCode::Backquote)
+    }
+
+    fn console_words(&self) -> Vec<Word> {
+        Vec::new()
+    }
+
+    fn console_follows(&self, _before: &[String]) -> Vec<String> {
+        Vec::new()
+    }
+
+    fn console_line(&mut self, line: Line) -> Result<String, String> {
+        Err(format!(
+            "there is no command {:?}; help lists them",
+            line.text()
+        ))
+    }
+
+    fn console_answers(&mut self) -> Vec<Result<String, String>> {
+        Vec::new()
+    }
+
+    fn console_lines(&self, _show: Show) -> Vec<Lines> {
+        Vec::new()
+    }
+
+    fn mistakes(&self) -> Vec<String> {
+        Vec::new()
+    }
+
     fn replay_lines(_start: &Self::Sim, _end: &Self::Sim) -> Vec<String> {
         Vec::new()
     }
@@ -259,7 +298,16 @@ pub fn menu_key(button: PadButton, playing: bool) -> Option<KeyCode> {
     }
 }
 
-pub fn advance<G: Game>(game: &mut G, elapsed: Duration, mut on_tick: impl FnMut(&G::Sim, bool)) {
+pub fn advance<G: Game>(game: &mut G, elapsed: Duration, on_tick: impl FnMut(&G::Sim, bool)) {
+    advance_timed_by(&mut Console::default(), game, elapsed, on_tick);
+}
+
+pub(crate) fn advance_timed_by<G: Game>(
+    console: &mut Console,
+    game: &mut G,
+    elapsed: Duration,
+    mut on_tick: impl FnMut(&G::Sim, bool),
+) {
     game.elapsed(elapsed);
     if !game.running() {
         return;
@@ -273,7 +321,8 @@ pub fn advance<G: Game>(game: &mut G, elapsed: Duration, mut on_tick: impl FnMut
         }
         return;
     }
-    for _ in 0..game.stage_mut().ticks_due(elapsed) {
+    let due = game.stage_mut().ticks_due(console.played(elapsed));
+    for _ in 0..due.saturating_add(console.take_steps()) {
         let restarted = game.tick();
         on_tick(game.stage().sim(), restarted);
         if game.is_loading() {

@@ -4,9 +4,10 @@ use tickora_render::Lines;
 use crate::shape::corners;
 use crate::view::Source;
 
-pub(crate) type Color = [u8; 4];
+pub type Color = [u8; 4];
 
 pub const TRIGGER: Color = [255, 165, 60, 255];
+pub const NO_GO: Color = [255, 70, 70, 255];
 pub const SEES_LIT: Color = [255, 230, 90, 255];
 pub const SEES_DARK: Color = [120, 150, 255, 255];
 pub const HEARS: Color = [110, 230, 230, 255];
@@ -50,7 +51,11 @@ fn shown(source: Source<'_>) -> impl Iterator<Item = &Object> {
 }
 
 pub fn volumes(source: Source) -> Lines {
-    let volumes = shown(source).filter(|it| VOLUMES.contains(&it.base_kind(source.kinds)));
+    boxes_of(source, &VOLUMES, TRIGGER)
+}
+
+pub fn boxes_of(source: Source, kinds: &[&str], color: Color) -> Lines {
+    let volumes = shown(source).filter(|it| kinds.contains(&it.base_kind(source.kinds)));
     let mut ends = Vec::new();
     for corners in volumes.filter_map(|object| corners(object, source)) {
         for from in 0..corners.len() {
@@ -61,10 +66,7 @@ pub fn volumes(source: Source) -> Lines {
             }
         }
     }
-    Lines {
-        ends,
-        color: TRIGGER,
-    }
+    Lines { ends, color }
 }
 
 pub(crate) fn arc(middle: [f64; 3], radius: f64, from: f64, to: f64) -> Vec<[f32; 3]> {

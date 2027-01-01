@@ -289,6 +289,9 @@ impl<G: Game> App<G> {
             repeat: event.repeat,
             synthetic,
         });
+        if let (ElementState::Pressed, false, Some(text)) = (event.state, synthetic, &event.text) {
+            self.running.text(text);
+        }
         self.act(event_loop, action);
     }
 

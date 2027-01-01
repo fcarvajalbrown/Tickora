@@ -27,6 +27,10 @@ pub trait Act: Copy + Debug + PartialEq + 'static {
     fn name(self) -> &'static str;
 
     fn label(self) -> &'static str;
+
+    fn is_offered(self) -> bool {
+        true
+    }
 }
 
 const NOT_SET: &str = "not set";

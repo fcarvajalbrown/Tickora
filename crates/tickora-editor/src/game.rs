@@ -21,6 +21,7 @@ static WATCH: Once = Once::new();
 
 pub trait Guest {
     fn key(&mut self, input: KeyInput) -> Action;
+    fn text(&mut self, text: &str);
     fn button(&mut self, input: ButtonInput) -> Action;
     fn wheel(&mut self, turn: MouseScrollDelta);
     fn pad(&mut self, id: usize, event: PadEvent) -> Action;
@@ -44,6 +45,10 @@ pub trait Guest {
 impl<G: Game> Guest for Running<G> {
     fn key(&mut self, input: KeyInput) -> Action {
         Running::key(self, input)
+    }
+
+    fn text(&mut self, text: &str) {
+        Running::text(self, text);
     }
 
     fn button(&mut self, input: ButtonInput) -> Action {

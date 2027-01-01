@@ -412,6 +412,16 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
         self.frame_times.add(elapsed);
     }
 
+    pub(crate) fn measured(&self) -> Readout {
+        let (frame_ms, worst_ms) = self.frame_times.mean_and_worst();
+        Readout {
+            frame_ms,
+            worst_ms,
+            tick: self.ticks(),
+            ..Readout::default()
+        }
+    }
+
     pub fn readout(&self, scene: &Scene3) -> Readout {
         let (frame_ms, worst_ms) = self.frame_times.mean_and_worst();
         Readout {

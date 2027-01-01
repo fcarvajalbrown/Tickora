@@ -5,8 +5,9 @@ use std::time::{Duration, Instant};
 use tickora_assets::AssetSet;
 use winit::event::{MouseButton, MouseScrollDelta};
 
+use crate::console::Console;
 use crate::device::Audio;
-use crate::game::{Action, ButtonInput, Game, KeyInput, Picture, Place, advance};
+use crate::game::{Action, ButtonInput, Game, KeyInput, Picture, Place, advance_timed_by};
 use crate::input::Held;
 use crate::options::Options;
 use crate::pad::{Device, PadEvent, Pads, Sticks};
@@ -25,6 +26,7 @@ pub struct Running<G: Game> {
     focused_in_the_dark: Option<bool>,
     buttons: Held<MouseButton>,
     pads: Pads,
+    console: Console,
 }
 
 impl<G: Game> Running<G> {
@@ -42,6 +44,7 @@ impl<G: Game> Running<G> {
             focused_in_the_dark: None,
             buttons: Held::default(),
             pads: Pads::default(),
+            console: Console::default(),
             game,
         })
     }
@@ -65,6 +68,19 @@ impl<G: Game> Running<G> {
             self.audio = Audio::open(G::sound);
             self.set_gain();
         }
+    }
+
+    pub fn console(&self) -> &Console {
+        &self.console
+    }
+
+    #[cfg(test)]
+    pub(crate) fn leave_the_console_out(&mut self) {
+        self.console = Console::left_out();
+    }
+
+    pub fn text(&mut self, text: &str) {
+        self.console.text(text);
     }
 
     pub fn game(&self) -> &G {
@@ -112,6 +128,9 @@ impl<G: Game> Running<G> {
         if input.pressed && input.is_fresh() {
             self.game.stage_mut().set_device(Device::Keys);
         }
+        if self.console.hear(input, &mut self.game) {
+            return self.settle(Action::Stay);
+        }
         let action = self.game.key(input);
         self.settle(action)
     }
@@ -126,7 +145,8 @@ impl<G: Game> Running<G> {
 
     pub fn button(&mut self, input: ButtonInput) -> Action {
         let was_let_go_already = !input.pressed && !self.buttons.is_down(input.button);
-        if was_let_go_already || self.is_dark() {
+        let is_typing = self.console.is_open() && input.pressed && self.game.running();
+        if was_let_go_already || self.is_dark() || is_typing {
             return Action::Stay;
         }
         self.buttons.set(input.button, input.pressed);
@@ -136,7 +156,13 @@ impl<G: Game> Running<G> {
     }
 
     pub fn wheel(&mut self, turn: MouseScrollDelta) {
-        if self.game.stage().focused() {
+        if self.console.is_open() && self.game.running() {
+            let up = match turn {
+                MouseScrollDelta::LineDelta(_, y) => f64::from(y),
+                MouseScrollDelta::PixelDelta(at) => at.y,
+            };
+            self.console.scroll(if up > 0.0 { 1 } else { -1 });
+        } else if self.game.stage().focused() {
             self.game.wheel(turn);
         }
     }
@@ -221,10 +247,24 @@ impl<G: Game> Running<G> {
         let had_a_screen = self.game.running() && !self.game.wants_mouse();
         self.audio.mend(Instant::now());
         let audio = &mut self.audio;
-        advance(&mut self.game, elapsed, |sim, restarted| {
-            audio.tick(sim, restarted);
-            sees(sim);
-        });
+        let is_usual = self.console.usual_time();
+        if !is_usual {
+            audio.pause();
+        }
+        advance_timed_by(
+            &mut self.console,
+            &mut self.game,
+            elapsed,
+            |sim, restarted| {
+                if is_usual {
+                    audio.tick(sim, restarted);
+                }
+                sees(sim);
+            },
+        );
+        for answer in self.game.console_answers() {
+            self.console.answer(answer);
+        }
         self.game.stage_mut().save_if_due(Instant::now());
         if had_a_screen && self.game.running() && self.game.wants_mouse() {
             return self.settle(Action::TakeMouse);
@@ -234,7 +274,9 @@ impl<G: Game> Running<G> {
 
     pub fn draw(&mut self, width: u32, height: u32) -> Picture {
         self.game.stage_mut().resize(width, height);
-        self.game.draw(width, height)
+        let mut picture = self.game.draw(width, height);
+        self.console.draw(&mut picture, &self.game, (width, height));
+        picture
     }
 
     pub fn everything(&mut self, width: u32, height: u32) -> Picture {

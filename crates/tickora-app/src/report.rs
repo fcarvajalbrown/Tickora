@@ -1,3 +1,4 @@
+use std::collections::VecDeque;
 use std::fmt::Display;
 use std::fs::{self, File};
 use std::io::{self, Write};
@@ -8,6 +9,8 @@ use std::sync::{Mutex, PoisonError};
 pub const LOG: &str = "log.txt";
 
 static LOG_FILE: Mutex<Option<File>> = Mutex::new(None);
+static RECENT: Mutex<VecDeque<String>> = Mutex::new(VecDeque::new());
+const MOST_RECENT: usize = 200;
 
 pub fn open(folder: &Path) -> Option<PathBuf> {
     let path = folder.join(LOG);
@@ -28,7 +31,20 @@ pub(crate) fn close() {
     *LOG_FILE.lock().unwrap_or_else(PoisonError::into_inner) = None;
 }
 
+pub fn recent(rows: usize) -> Vec<String> {
+    let recent = RECENT.lock().unwrap_or_else(PoisonError::into_inner);
+    let before = recent.len().saturating_sub(rows);
+    recent.iter().skip(before).cloned().collect()
+}
+
 pub fn note(message: impl Display) {
+    if tickora_core::console::IS_BUILT_IN {
+        let mut recent = RECENT.lock().unwrap_or_else(PoisonError::into_inner);
+        if recent.len() == MOST_RECENT {
+            recent.pop_front();
+        }
+        recent.push_back(message.to_string());
+    }
     let mut log = LOG_FILE.lock().unwrap_or_else(PoisonError::into_inner);
     if let Some(file) = log.as_mut() {
         let _ = writeln!(file, "{message}");
