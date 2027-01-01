@@ -6,6 +6,7 @@ pub mod backup;
 mod both;
 mod breaking_kind;
 pub mod command;
+mod converting;
 mod copies;
 mod deletion;
 mod described;
@@ -23,6 +24,7 @@ pub mod json;
 pub mod kind;
 pub mod kind_file;
 pub mod language_file;
+mod letters;
 pub mod level;
 mod light_file;
 mod light_kind;
@@ -54,6 +56,10 @@ pub use area_kinds::{STICK_AREA, ZOOM_AREA};
 pub use backup::{BACKUP_FOLDER, Backup, Backups, By, Why};
 pub use both::{Clash, Keep};
 pub use command::{Command, Edit, Field, Refusal};
+pub use converting::{
+    Around, Chain, Conversion, ConversionNote, ConversionStep, FileSort, StepDoes, Told,
+    before_the_last_conversion, take_back,
+};
 pub use copies::{COPIED_ASIDE_CM, aside, copies, moved, named};
 pub use deletion::{check_takes_no_file_away, deletion, deletion_of_objects};
 pub use echo_kind::{ECHO_ZONE, MUSIC_FILES};

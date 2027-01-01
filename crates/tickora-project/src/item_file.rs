@@ -58,8 +58,8 @@ pub const ITEM_MEMBERS: [(&str, &str); 11] = [
 ];
 const MOST_PAIRS: usize = 16;
 const MOST_GIVEN: usize = 16;
-const FORMAT: &str = "tickora-item";
-const VERSION: u32 = 0;
+pub(crate) const FORMAT: &str = "tickora-item";
+pub(crate) const VERSION: u32 = 0;
 const LOUDNESS: Hundredths = Hundredths::whole(5);
 
 #[derive(Clone, Debug, PartialEq, Eq)]

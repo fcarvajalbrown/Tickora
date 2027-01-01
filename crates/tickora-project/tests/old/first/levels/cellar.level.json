@@ -1,0 +1,78 @@
+{
+  "format": "tickora-level 0",
+  "name": "Cellar",
+  "world": {
+    "ambient": [0.0022, 0.0026, 0.0032],
+    "bloom_strength": 0.6,
+    "bloom_threshold": 3,
+    "exposure": 1.5,
+    "fog_color": [0.0035, 0.004, 0.0045],
+    "fog_density": 0.9,
+    "fog_end": 2200,
+    "grain": 0.05,
+    "saturation": 0.85,
+    "vignette": 0.45
+  },
+  "objects": [
+    {
+      "id": "spot_light-7p9q",
+      "kind": "spot_light",
+      "name": "Lamp in the hall",
+      "folder": "Lamps",
+      "at": [1300, 1900, 198],
+      "turn": [-90, 0, 0],
+      "set": {
+        "attenuation_radius": 640,
+        "cast_shadows": true,
+        "color": [1, 0.72, 0.4],
+        "falloff_pow": 1.6,
+        "fov": 138,
+        "haze": 0.03,
+        "intensity": 4.6,
+        "shadow_resolution": "medium"
+      }
+    },
+    {
+      "id": "spot_light-quwx",
+      "kind": "spot_light",
+      "name": "Lamp by the oil",
+      "folder": "Lamps",
+      "at": [2100, 2700, 198],
+      "turn": [-90, 0, 0],
+      "set": {
+        "attenuation_radius": 640,
+        "cast_shadows": true,
+        "color": [1, 0.72, 0.4],
+        "falloff_pow": 1.6,
+        "fov": 138,
+        "haze": 0.03,
+        "intensity": 4.6,
+        "shadow_resolution": "medium"
+      }
+    },
+    {
+      "id": "tiles-abqy",
+      "kind": "tiles",
+      "name": "Rooms",
+      "at": [0, 0, 0],
+      "set": {
+        "rows": [
+          "################",
+          "#S..#......#x..#",
+          "#...#.####.#...#",
+          "#.......##.....#",
+          "#x..#.####.#..o#",
+          "#####.#xx#.##.##",
+          "#.....#..#.#...#",
+          "#.##...........#",
+          "#.##.#...#.#.#.#",
+          "#....#x.x#..M..#",
+          "####D###########",
+          "#..x.###########",
+          "#E...###########",
+          "################"
+        ]
+      }
+    }
+  ]
+}

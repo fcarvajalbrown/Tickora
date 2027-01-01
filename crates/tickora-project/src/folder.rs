@@ -57,8 +57,8 @@ pub const PROJECT_SETTINGS: [(&str, &str); 7] = [
 ];
 pub const FONT_FOLDER: &str = "fonts/";
 const FONT_ENDINGS: [&str; 2] = [".ttf", ".otf"];
-const FORMAT: &str = "tickora-project";
-const VERSION: u32 = 0;
+pub(crate) const FORMAT: &str = "tickora-project";
+pub(crate) const VERSION: u32 = 0;
 const FIRST_LEVEL: &str = "main";
 const FIRST_LEVEL_NAME: &str = "Main";
 const HALF_WRITTEN: &str = ".saving";

@@ -10,8 +10,8 @@ use crate::warnings::listed;
 
 pub const KIND_FOLDER: &str = "kinds/";
 pub const KIND_ENDING: &str = ".kind.json";
-const FORMAT: &str = "tickora-kind";
-const VERSION: u32 = 0;
+pub(crate) const FORMAT: &str = "tickora-kind";
+pub(crate) const VERSION: u32 = 0;
 const NOTHING: &str = "nothing";
 const WORDS_OF_THE_ENGINE: [&str; 3] = ["level", "world", NOTHING];
 const FARTHEST: i64 = 10_000_000;

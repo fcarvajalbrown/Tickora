@@ -45,8 +45,8 @@ pub const METER_MEMBERS: [(&str, &str); 9] = [
 ];
 const MOST_MOVES: usize = 16;
 const MOST_SHOWN: usize = 16;
-const FORMAT: &str = "tickora-meter";
-const VERSION: u32 = 0;
+pub(crate) const FORMAT: &str = "tickora-meter";
+pub(crate) const VERSION: u32 = 0;
 const ANY: [Hundredths; 2] = [Hundredths::MIN, Hundredths::MAX];
 const FULL: Hundredths = Hundredths::whole(100);
 

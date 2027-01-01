@@ -117,8 +117,13 @@ pub(crate) fn check_format(
     if version == reads {
         Ok(())
     } else {
+        let help = if version > reads {
+            "A newer Tickora made it"
+        } else {
+            "Open the project in the editor to convert it"
+        };
         Err(format!(
-            "is a {what} of format {version}; this Tickora reads format {reads}"
+            "is a {what} of format {version}; this Tickora reads format {reads}. {help}"
         ))
     }
 }

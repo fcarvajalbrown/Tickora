@@ -35,6 +35,7 @@ pub enum Why {
     Removed,
     Left,
     Unsaved,
+    Converted,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -91,7 +92,7 @@ impl By {
 }
 
 impl Why {
-    pub const ALL: [Why; 9] = [
+    pub const ALL: [Why; 10] = [
         Why::Opened,
         Why::Play,
         Why::Save,
@@ -101,6 +102,7 @@ impl Why {
         Why::Removed,
         Why::Left,
         Why::Unsaved,
+        Why::Converted,
     ];
 
     fn word(self) -> &'static str {
@@ -114,6 +116,7 @@ impl Why {
             Why::Removed => "before-you-took-away",
             Why::Left => "left-unsaved",
             Why::Unsaved => "unsaved",
+            Why::Converted => "before-converting",
         }
     }
 
@@ -128,6 +131,7 @@ impl Why {
             Why::Removed => "Before you deleted or renamed something",
             Why::Left => "Not saved when the editor closed",
             Why::Unsaved => "Not saved yet",
+            Why::Converted => "Before the project was converted",
         }
     }
 
@@ -295,7 +299,8 @@ fn thinned(backups: &[(Backup, u64)], held: &BTreeSet<PathBuf>, now: u64) -> Vec
     let mut days = BTreeSet::new();
     let mut counts: BTreeMap<(By, bool), usize> = BTreeMap::new();
     let mut bytes = 0;
-    let free = |backup: &Backup| backup.why != Why::Unsaved && !held.contains(&backup.folder);
+    let stays_for_good = |backup: &Backup| matches!(backup.why, Why::Unsaved | Why::Converted);
+    let free = |backup: &Backup| !stays_for_good(backup) && !held.contains(&backup.folder);
     let mut in_turn: Vec<&(Backup, u64)> = backups.iter().collect();
     in_turn.sort_by_key(|(backup, _)| backup.by);
     for (backup, size) in in_turn {
@@ -512,6 +517,20 @@ impl Backups {
         }
         self.thin()?;
         Ok(Some(backup))
+    }
+
+    pub fn keep_whole(root: &Path, why: Why) -> Result<Backup, String> {
+        let mut files = Vec::new();
+        for file in watched_files(root)? {
+            if let Some(bytes) = contents(&place(root, &file)?, &file)? {
+                files.push((file.to_string(), bytes));
+            }
+        }
+        let files: Vec<(String, &[u8])> = files
+            .iter()
+            .map(|(file, bytes)| (file.clone(), bytes.as_slice()))
+            .collect();
+        Backups::at(root).write(why, By::Person, &files)
     }
 
     pub fn keep_what_goes(
