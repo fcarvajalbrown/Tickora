@@ -43,6 +43,7 @@ const THROWN_BACK_BY_MURK: f32 = 0.3;
 const DOWN_AND_UP_AGAIN: f32 = 2.0;
 const FAR_IN_THE_MURK: f32 = 0.12;
 const LEAST_LEFT: f32 = 0.001;
+const BRIGHTEST_GLINT: f32 = 0.5;
 const TAKEN_BY_COLOUR: vec3<f32> = vec3<f32>(1.35, 1.0, 1.1);
 const RIPPLES: array<vec4<f32>, 7> = array<vec4<f32>, 7>(
     vec4<f32>(0.96, 0.28, 173.0, 0.020),
@@ -119,6 +120,11 @@ fn murk_lit_at(point: vec3<f32>) -> vec3<f32> {
     return pool.murk_clear.rgb * light_in_the_air(point) * THROWN_BACK_BY_MURK;
 }
 
+fn no_brighter_than_its_lamp(glint: vec3<f32>) -> vec3<f32> {
+    let most = max(glint.r, max(glint.g, glint.b));
+    return glint / (1.0 + most / BRIGHTEST_GLINT);
+}
+
 fn glints(world: vec3<f32>, shade: Shade, normal: vec3<f32>, to_camera: vec3<f32>) -> vec3<f32> {
     var sum = vec3<f32>(0.0);
     for (var index = 0u; index < frame.counts.x; index = index + 1u) {
@@ -126,8 +132,9 @@ fn glints(world: vec3<f32>, shade: Shade, normal: vec3<f32>, to_camera: vec3<f32
         let to_light = source.position_radius.xyz - world;
         let distance = length(to_light);
         let falloff = distance_falloff(distance, source.position_radius.w, source.falloff.x);
-        sum = sum + source.specular.rgb * source.color_intensity.w * falloff
+        let glint = source.specular.rgb * source.color_intensity.w * falloff
             * highlight(shade, normal, to_light / max(distance, 0.0001), to_camera);
+        sum = sum + no_brighter_than_its_lamp(glint);
     }
     for (var index = 0u; index < frame.counts.y; index = index + 1u) {
         let spot = frame.spots[index];
@@ -153,7 +160,7 @@ fn glints(world: vec3<f32>, shade: Shade, normal: vec3<f32>, to_camera: vec3<f32
         if any(shape > vec3<f32>(0.0)) && spot.shadow_layer_side_texel_far.x >= 0.0 {
             shape = shape * mix(1.0, spot_shadow(spot, world, vec3<f32>(0.0, 0.0, 1.0)), spot.square_fade.y);
         }
-        sum = sum + glint * shape;
+        sum = sum + no_brighter_than_its_lamp(glint) * shape;
     }
     return sum;
 }

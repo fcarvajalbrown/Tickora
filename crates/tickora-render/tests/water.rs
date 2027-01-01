@@ -221,3 +221,22 @@ fn a_scene_without_water_and_one_with_its_water_out_of_sight_cost_nothing_more()
     assert_eq!(one.pixels, other.pixels);
     assert_eq!(cost.mirrors, 0);
 }
+
+#[test]
+fn a_lamp_shines_on_still_water_and_does_not_blind() {
+    let dark = scene(100.0, -45.0, Vec::new(), vec![pool()]);
+    let mut lit = dark.clone();
+    lit.lights.push(PointLight {
+        location: [200.0, 0.0, 100.0],
+        color: [1.0; 3],
+        intensity: 2.0,
+        attenuation_radius: 800.0,
+        falloff_pow: 1.0,
+        specular_color: None,
+        cast_specular: true,
+        affected_by_ssao: false,
+    });
+    let [dark, lit] = [&dark, &lit].map(|scene| middle(scene)[0]);
+    assert!(lit > dark + 40, "the lamp is not seen in it: {dark}, {lit}");
+    assert!(lit < 215, "the lamp blinds: {lit}");
+}
