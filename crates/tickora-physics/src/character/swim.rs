@@ -20,6 +20,7 @@ const LOOKS_DOWN_TO_DIVE: Fx = Fx::from_int(25);
 const HIGHEST_EDGE: Fx = Fx::from_int(70);
 const EDGE_BEYOND_HIS_BODY: [Fx; 3] = [Fx::from_int(15), Fx::from_int(30), Fx::from_int(45)];
 const AWAY_FROM_THE_WALL: Fx = Fx::from_raw(Fx::ONE.raw() / 5 * 6);
+const DRIFTS_BACK: Fx = Fx::from_int(4);
 const NARROW: Fx = Fx::from_int(30);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -131,7 +132,7 @@ impl CharacterMovement {
         let (sin, cos) = sin_cos(input.yaw);
         let (forward, right) = (level.x * along, level.y);
         let steers_up = level.x * up * speed;
-        let drifts = below.clamp(-swimming.rise, swimming.rise);
+        let drifts = (below * DRIFTS_BACK).clamp(-swimming.rise, swimming.rise);
         let rises = if input.crouching {
             -swimming.sink
         } else if steers_up == Fx::ZERO {
