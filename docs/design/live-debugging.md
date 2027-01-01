@@ -1,0 +1,86 @@
+# Live debugging
+
+While a level plays in the editor, its maker sees which events and functions run, what scripts keep, and can stop the game at a line of a script or a box of a graph. It works in the editor's Play and for an agent. A game built alone has none of it.
+
+## How others do it
+
+| Engine | What it has | What we take |
+| --- | --- | --- |
+| [Unreal, Blueprint Debugger](https://dev.epicgames.com/documentation/en-us/unreal-engine/blueprint-debugger-in-unreal-engine) | Breakpoints on nodes, which pause the game just before the node runs; watched values; call stack; a list of the nodes that ran, newest first. Breakpoints are kept in the user's settings of the project, not shared with others | The same parts in one panel, newest first. Marks are the maker's own and not in the project's files |
+| [Godot, script debugger](https://docs.godotengine.org/en/stable/tutorials/scripting/debug/overview_of_debugging_tools.html) | A click left of a line number sets a breakpoint. Break, Continue, Step Into, Step Over. A changed script reaches the running game | The click left of the number. F9 |
+| HPL2, [debugging scripts](https://wiki.frictionalgames.com/page/HPL2/Tutorials/Scripts/Debugging) | The page names no breakpoint, no step and no view of values: reload the script with F2, and read the file, line and column in the error window. The game's own [`LuxDebugHandler.cpp`](https://github.com/FrictionalGames/AmnesiaTheDarkDescent/blob/HEAD/amnesia/src/game/LuxDebugHandler.cpp) shows the output of scripts in a window | Changed scripts reach the running game already (`live-editing.md`). Nothing to follow for stops, so Unreal leads |
+| [Rhai, `debugging`](https://rhai.rs/book/engine/debugging/index.html) | A callback before each statement and expression, with the variables and the stack of calls. Its page says nothing about its cost, so it was measured here | Used, as a feature that only the editor switches on |
+
+Our own code joins these; no crate and no format of the project is new.
+
+## How a stop works
+
+The editor and the game share one thread, and a tick cannot be left in the middle without holding up the editor. So the tick is finished and its lines are written down:
+
+1. Before a tick the game is handed a `Debugger` (`tickora-core/src/debugging.rs`).
+2. When a marked line or box is reached, the debugger writes down the place, the variables of the function, all kept values, and how it was called. From there it writes down every line and box of that tick, up to 1,000.
+3. At the end of the tick the game stands. The panel shows the first of them.
+4. *Next Line* and *Line Before* walk through what was written down. After the last, *Next Line* lets the game run until the next line of any function. *Go On* goes to the next mark, in this tick or a later one.
+
+| What follows from it | |
+| --- | --- |
+| Nothing waits inside the game | Stop, another level, another project and closing the editor need no care: there is no held thread to free |
+| One can step backwards | Unreal and Godot, as far as their pages say, do not offer it |
+| The recorded hashes stay | No tick is cut, repeated or changed |
+| The picture, readings, items and meters are of the **end of that tick**, at most a sixtieth of a second later than the line | *Here* says so; what it lists itself is from the line |
+| A changed value counts from the next tick | It goes the road of the console, `value`, `give`, `take`, `meter`, `act`, and is in the recording |
+
+## For makers
+
+1. Open the *Script* panel and click left of a line number, or press F9 on the line. A dot shows. On a line where nothing runs, the mark goes to the next one that does. A second click takes it away.
+2. Play. When the line is reached, the mouse is given back, the *Debugger* panel opens and the line is coloured.
+3. *Here* tells the object and event that began it, who did it, each function that called, the variables, and what scripts kept at that line.
+4. *Go On*, *Next Line*, *Line Before*, *Next Tick*. Without a stop: *Stand Still*.
+5. *What Ran* lists events and functions, newest first, with time, tick, object and how often. Click the object to select it, the function to see it. *Only the chosen object* hides the rest.
+6. *Values*: type a new one and press Enter. With an object chosen its readings show, and *Do* does one of its actions.
+7. A box of a graph: *Marks*, *Mark a Box of a Graph*, then file, function and box.
+
+Esc ends a standing game as it ends a running one.
+
+Marks are kept in `work/editor/debugger/marks.json` of the project, which git leaves out. A mark follows its line when others are written above it.
+
+## For agents
+
+`tickora_debug`, with `do`: `look`, `mark`, `take_away`, `stand_still`, `go_on`, `next_line`, `line_before`, `next_tick`, `say`. It looks into the game in the editor's 3D view, so `tickora_play` comes first. The game an agent plays alone, with `tickora_step`, has no marks yet.
+
+## What it costs
+
+`tickora-objects/examples/cost.rs`, the fullest level there can be, release build, this computer, four runs each, two for the last. The median in ms of the part that runs functions:
+
+| | Loops that count | Loops that join texts | Small functions, more than fit |
+| --- | --- | --- | --- |
+| Before this work | 1.45 to 1.46 | 4.04 to 4.21 | 10.45 to 10.98 |
+| A game built alone | 1.45 to 1.48 | 4.09 to 4.13 | 10.97 to 11.11 |
+| In the editor's program, nobody looking | 1.53 to 1.55 | 4.26 to 4.31 | 11.24 to 11.31 |
+| In the editor, listing what runs | 1.54 to 1.62 | 4.24 to 4.61 | 21.76 to 21.84 |
+| In the editor, with a mark that is never reached | 4.06 to 4.09 | 6.63 to 6.68 | 28.05 to 28.07 |
+
+- **A game built alone** has no `debugging` of Rhai: `cargo tree -p starter-game -e features` does not name it, and with `--features editor` it does. What is left is a look at an empty place for each event and each `run`. The difference lies within that between runs.
+- With the feature on and nobody looking, scripts take 2 to 6 percent more. That is why the game alone does not have it.
+- The last column is of a level that does more than a tick has room for, thousands of entries a tick, so the list is at its dearest.
+- Lines are looked at only while there is a mark or *Next Line* was pressed.
+
+Hashes are the same in all of them.
+
+## For the Graph panel
+
+`Play::stands_at` gives the mark where the game stands, with function and box, and `Stops::has` tells whether a box is marked: enough to draw both. Nothing here touches that panel.
+
+## Limits
+
+- Only Play in the 3D view. Play in Window is another program.
+- A function called straight, `louder(1)`, is not in *What Ran*; one called with `run` is. *Next Line* goes into both.
+- *Next Line* always goes into a function that is called. There is no step over it and none out of it.
+- After 1,000 lines in one tick the rest of that tick is not written down.
+- A script with a mistake cannot be marked until it is mended. While the game goes on with the script from before a mistake, a mark counts in that older text.
+- A game in Rust of its own has to hand the debugger on, as `be_watched` and `values` of the starter do. Without it the panel stays empty.
+- While the game stands there is no sound.
+
+## Next step
+
+Felipe's answers in `notes/overnight-decisions.md`, "Live debugging". Then two buttons, into a function and over it, in `Debugger::follow` of `tickora-core/src/debugging.rs`: a `Moment` already has its callers, and over a call is the next one with no more of them. After it, drawing marks and the place of a stop in the Graph panel, and marks in `tickora_step`.

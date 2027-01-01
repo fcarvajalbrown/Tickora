@@ -1899,3 +1899,14 @@ On `overnight/loose-ends`, `docs/design/fonts.md`, `docs/design/stick-and-zoom.m
 | A winch that is let go | a. It holds, and a maker may let it run back (recommended: nobody loses a load he lifted). b. It runs back unless told otherwise | a | Both: a motor to a length, and a run with growing speed | The default of `runs_back` in `rope_kinds.rs` |
 | A load caught under something | a. The winch waits (recommended: nothing shakes or breaks). b. The rope tears, for a scare | a | Its motor goes on | `is_caught` in `winch.rs` |
 | The sound of a winch | a. Wood sliding every 25 cm, which is there already (taken, as the task said). b. A real recording that runs as long as it winds (recommended with the other rope sounds) | a | A loop that fades in and out | `wind_sound` in `rail_room` |
+
+## Live debugging (open, for Felipe)
+
+On `overnight/live-debugging`, `docs/design/live-debugging.md`. HPL2's page on debugging scripts names no breakpoint and no view of values, so Unreal leads here.
+
+| Question | Options | Taken, and why | Amnesia | Undo |
+| --- | --- | --- | --- | --- |
+| When a marked line is reached | a. The tick is finished, its lines are written down, and the maker walks through them, backwards too (recommended: nothing can hang, recordings stay the same). b. The game is held in the middle of the line, as Unreal does: the picture is of that very line, but the game then needs a thread of its own in the editor | a. The picture is at most a sixtieth of a second later than the line | No stops | `Debugger` in `tickora-core/src/debugging.rs` |
+| Where marks are kept | a. In `work/editor` of the project, on this computer only (recommended: as Unreal keeps them per user, and no file format changes). b. In the project, shared with others | a | Nothing | `KEPT_IN` in `stops.rs` of the editor |
+| *Next Line* at a call of another function | a. It goes in (built). b. Two buttons, into it and over it, as Godot has (recommended as the next step) | a | Nothing | `Debugger::follow` |
+| Marks in the game an agent plays alone | a. Only in the editor's Play (built, as the panel is). b. Also in `tickora_step` (recommended after the next step above) | a | Nothing | `debugging.rs` in `tickora-mcp` |

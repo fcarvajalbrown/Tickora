@@ -4,10 +4,10 @@ Every feature of [engine-1.0-answers.md](engine-1.0-answers.md), without the eig
 
 ## Summary
 
-- **109 features** once every line of the answers page is split. **76 work for a maker without Rust, none only in the mine or only from Rust, 8 work partly, 25 are not there.** Features differ much in size, so this is no measure of the work left.
+- **109 features** once every line of the answers page is split. **81 work for a maker without Rust, none only in the mine or only from Rust, 9 work partly, 19 are not there.** Features differ much in size, so this is no measure of the work left.
 - **How it was counted:** the third column of the 109 numbered rows below, one row for one feature.
 - The strong part is the one a maker touches first: the editor, placed objects with events and scripts, doors, drawers, notes, the pack and journal, several levels that remember, saving, grabbing and throwing, an agent working in the open editor.
-- The weak parts are whole areas with nothing in them: graphs (5 of 6 missing), text and accessibility (1 of 9 missing).
+- The weak parts are whole areas with nothing in them: graphs (4 of 6 missing), text and accessibility (1 of 9 missing).
 - **No test was run on this computer for this page.** The states are read from the code and from the name and body of a test. On GitHub every job passed on `main` with fonts, machines, meters, the placed hunter and baked light (run 52749115433 on 791c2689), on Windows and Linux.
 - The rules that make a level playable are still in the template, not in the engine: `templates/starter/src/cellar.rs`, `level.rs` and `things.rs`, about 2,000 lines that every new game copies. So "without Rust" means today "without writing Rust": a maker still installs Rust and builds. The editor as a zip, mods and custom stories all wait for that to change.
 - Beside the engine, 1.0.0 needs a game worth 5 USD and a frame time measured on a real GTX 1080. Neither exists.
@@ -98,7 +98,7 @@ Climbing is row 23, levers and wheels rows 31 and 32, breakables row 36.
 | --- | --- | --- | --- |
 | 53 | A graph saved as a text file that is the graph | Works | The file and its runner work in the starter: `tickora-objects/tests/graphs.rs`, `starter/tests/graphs.rs`. An agent reads and writes one (`tickora-mcp/tests/editing.rs`: `an_agent_writes_a_shared_script_and_a_graph`), and the Graph panel draws it: `tickora-editor/tests/graph.rs`, `the_door_scare_is_built_with_the_mouse_alone` |
 | 54 | Whole objects and a full game without Rust | None | Events by clicks and scripts cover what happens in a level. The rules of the game are still Rust in each game's `src` |
-| 55 | Live debugging | None | |
+| 55 | Live debugging | Partly | In the editor's Play: what ran, values, marks on lines and boxes, go on, next line, line before, next tick (`starter/tests/live_debugging.rs`: `a_maker_clicks_a_line_and_the_game_stands_there_and_goes_on_as_he_says`, `values_are_seen_and_changed_while_the_game_plays_by_the_recorded_road`), and for an agent (`an_agent_marks_a_line_steps_reads_and_changes_values_through_its_tools`). Missing: a marked box drawn in the Graph panel, Play in Window, the game an agent plays alone, a step over a function (`docs/design/live-debugging.md`) |
 | 56 | Construction scripts | None | |
 | 57 | Reusable functions and macros | None | |
 | 58 | Menu and HUD graphs | None | |

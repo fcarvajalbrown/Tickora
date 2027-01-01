@@ -6,6 +6,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Added
 
+- **A debugger** in the editor (`docs/design/live-debugging.md`): while a level plays, the *Debugger* panel lists the events and functions that run, shows and changes what scripts keep, items and meters, and reads the chosen object. A click left of a line in the *Script* panel, or F9, stops the game there, with its variables and how it was called; then the next line, the line before, the next tick or on. Boxes of a graph are marked by name. Agents do the same with `tickora_debug`. A game built without the editor has none of it.
 - **A winch** (`docs/design/ropes-and-carts.md`): a rope is wound and let out by a wheel, a lever or a script, at a speed, between two ends with events. Its load holds when it is let go, or runs back. `rail_room` has one.
 - **Using things near a zoom area** (`docs/design/stick-and-zoom.md`): buttons, levers, loose things and an item of the pack, by the middle of the view or by a pointer that mouse and controller move. `socket_room` has a switchboard.
 - **A dark plate behind words** (`docs/design/fonts.md`): every prompt, notice and message has the plate that subtitles had, so it can be read over a bright wall. It is a little darker than before and follows *Text size*.

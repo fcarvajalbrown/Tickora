@@ -399,6 +399,16 @@ Carts carry him and give way to his body as they are. For a trolley to do so, sw
 
 **If it stands still beside them**, the terminal says that no rail is within 100 cm. [ropes-and-carts.md](design/ropes-and-carts.md) has the rest.
 
+### The debugger
+
+When something in a level does not happen, or happens twice, play the level in the editor and open *Window > Debugger*.
+
+- *What Ran* says whether the event came and the function ran, when and how often.
+- Click left of a line in the *Script* panel, or press F9 on it. The next time the line is reached the game stands still and shows the variables, what scripts keep and who called. *Next Line* goes on by one, *Go On* to the next mark.
+- *Values* changes what scripts keep, items and meters while the game plays.
+
+More is in [live-debugging.md](design/live-debugging.md).
+
 ### The developer console
 
 Press the key left of 1 while you play. *Controls* gives it another key.
