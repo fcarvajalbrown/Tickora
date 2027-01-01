@@ -242,10 +242,13 @@ pub fn add_words<H: Hands>(engine: &mut Engine, kinds: &Kinds, hands: &Rc<RefCel
         here.borrow_mut().say(&text);
     });
     let here = Rc::clone(hands);
-    engine.register_fn("tell_game", move |about: &str, value: Dynamic| -> Outcome<()> {
-        let value = Kept::from_script(&value);
-        told(value.map(|value| here.borrow_mut().tell_game(about, value)))
-    });
+    engine.register_fn(
+        "tell_game",
+        move |about: &str, value: Dynamic| -> Outcome<()> {
+            let value = Kept::from_script(&value);
+            told(value.map(|value| here.borrow_mut().tell_game(about, value)))
+        },
+    );
     let here = Rc::clone(hands);
     engine.register_fn("dice", move |sides: INT| -> Outcome<INT> {
         let count = u32::try_from(sides).ok().filter(|sides| *sides > 0);
