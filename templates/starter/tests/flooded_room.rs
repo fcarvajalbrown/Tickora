@@ -44,6 +44,7 @@ fn said(command: &Command) -> Value {
         let (name, value) = match field {
             Field::Whole { name, .. } => (name, json!(value)),
             Field::Flag(name) => (name, json!(value != 0)),
+            Field::Text { name, .. } => (name, json!("")),
         };
         said.insert(name.to_string(), value);
     }

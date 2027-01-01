@@ -15,12 +15,13 @@ use crate::scenario::Batch;
 pub enum Field {
     Whole { name: &'static str, limit: i32 },
     Flag(&'static str),
+    Text { name: &'static str, most: usize },
 }
 
 impl Field {
     fn name(self) -> &'static str {
         match self {
-            Field::Whole { name, .. } | Field::Flag(name) => name,
+            Field::Whole { name, .. } | Field::Flag(name) | Field::Text { name, .. } => name,
         }
     }
 
@@ -28,6 +29,7 @@ impl Field {
         match self {
             Field::Whole { limit, .. } => (-limit..=limit).contains(&value),
             Field::Flag(_) => (0..=1).contains(&value),
+            Field::Text { .. } => false,
         }
     }
 
@@ -37,6 +39,7 @@ impl Field {
                 json!({ "type": "integer", "minimum": -limit, "maximum": limit })
             }
             Field::Flag(_) => json!({ "type": "boolean" }),
+            Field::Text { most, .. } => json!({ "type": "string", "maxLength": most }),
         }
     }
 
@@ -44,6 +47,7 @@ impl Field {
         match self {
             Field::Whole { .. } => json!(value),
             Field::Flag(_) => json!(value != 0),
+            Field::Text { .. } => Value::Null,
         }
     }
 
@@ -53,6 +57,7 @@ impl Field {
                 .and_then(Value::as_i64)
                 .and_then(|value| i32::try_from(value).ok()),
             Field::Flag(_) => value.and_then(Value::as_bool).map(i32::from),
+            Field::Text { .. } => None,
         };
         found
             .filter(|value| self.allows(*value))
@@ -65,6 +70,9 @@ impl Field {
                 format!("\"{name}\" must be an integer from {} to {limit}", -limit)
             }
             Field::Flag(name) => format!("\"{name}\" must be true or false"),
+            Field::Text { name, most } => {
+                format!("\"{name}\" must be one line of at most {most} letters")
+            }
         }
     }
 }
@@ -81,6 +89,14 @@ pub trait Words: Sized + 'static {
     fn say(&self) -> (&'static str, Vec<i32>);
 
     fn hear(name: &str, values: &[i32]) -> Option<Self>;
+
+    fn say_text(&self) -> Option<(&'static str, &str)> {
+        None
+    }
+
+    fn hear_text(_name: &str, _text: &str) -> Option<Self> {
+        None
+    }
 }
 
 fn form<W: Words>(name: &str) -> Option<(u8, &'static Form)> {
@@ -94,7 +110,21 @@ fn spoken<W: Words>(word: &W) -> (u8, &'static Form, Vec<i32>) {
     (tag, form, values)
 }
 
+fn told<W: Words>(word: &W) -> Option<(u8, &'static Form, &str)> {
+    let (name, text) = word.say_text()?;
+    let (tag, form) = form::<W>(name).expect("say_text names one of the forms");
+    Some((tag, form, text))
+}
+
+fn takes_text(form: &Form) -> bool {
+    matches!(form.fields, [Field::Text { .. }])
+}
+
 pub fn refusal<W: Words>(word: &W) -> Option<String> {
+    if let Some((_, form, text)) = told(word) {
+        let is_heard = W::hear_text(form.name, text).is_some();
+        return (!is_heard).then(|| format!("{} input is not understood", form.name));
+    }
     let (_, form, values) = spoken(word);
     let mut said = form.fields.iter().zip(&values);
     if let Some((field, value)) = said.find(|(field, value)| !field.allows(**value)) {
@@ -105,6 +135,11 @@ pub fn refusal<W: Words>(word: &W) -> Option<String> {
 }
 
 pub fn encode<W: Words>(word: &W, out: &mut Vec<u8>) {
+    if let Some((tag, _, text)) = told(word) {
+        out.push(tag);
+        out.extend_from_slice(text.as_bytes());
+        return;
+    }
     let (tag, _, values) = spoken(word);
     out.push(tag);
     out.extend(values.iter().flat_map(|value| value.to_le_bytes()));
@@ -113,6 +148,10 @@ pub fn encode<W: Words>(word: &W, out: &mut Vec<u8>) {
 pub fn decode<W: Words>(bytes: &[u8]) -> Option<W> {
     let (tag, rest) = bytes.split_first()?;
     let form = W::FORMS.get(usize::from(*tag))?;
+    if takes_text(form) {
+        let text = std::str::from_utf8(rest).ok()?;
+        return W::hear_text(form.name, text);
+    }
     if rest.len() != form.fields.len() * 4 {
         return None;
     }
@@ -125,6 +164,9 @@ pub fn decode<W: Words>(bytes: &[u8]) -> Option<W> {
 }
 
 pub fn to_json<W: Words>(word: &W) -> Value {
+    if let Some((_, form, text)) = told(word) {
+        return json!({ "type": form.name, form.fields[0].name(): text });
+    }
     let (_, form, values) = spoken(word);
     let mut object = Map::from_iter([("type".to_string(), json!(form.name))]);
     for (field, value) in form.fields.iter().zip(values) {
@@ -153,6 +195,12 @@ pub fn from_json<W: Words>(value: &Value) -> Result<W, String> {
         return Err(format!(
             "{name} input {value} has an unknown key {unknown:?}"
         ));
+    }
+    if takes_text(form) {
+        let field = form.fields[0];
+        let text = object.get(field.name()).and_then(Value::as_str);
+        let heard = text.and_then(|text| W::hear_text(form.name, text));
+        return heard.ok_or_else(|| field.rule());
     }
     let values = form
         .fields
