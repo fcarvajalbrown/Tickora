@@ -45,8 +45,7 @@ impl Cast {
             let sort = std::mem::discriminant(&first);
             let is_of_the_sort = |given: &Given| std::mem::discriminant(given) == sort;
             let given = before.remove(&input.name).filter(is_of_the_sort);
-            run.with
-                .insert(input.name.clone(), given.unwrap_or(first));
+            run.with.insert(input.name.clone(), given.unwrap_or(first));
         }
     }
 }

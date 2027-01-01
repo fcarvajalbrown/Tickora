@@ -120,10 +120,16 @@ fn a_step_over_passes_a_function_and_a_mark_in_it_still_stops() {
 
 #[test]
 fn after_a_wait_inside_a_function_it_is_still_told_who_called_and_with_what() {
-    let outer = OUTER.replace("\"run\": \"inner\"", "\"run\": \"inner\", \"until\": \"done\"");
+    let outer = OUTER.replace(
+        "\"run\": \"inner\"",
+        "\"run\": \"inner\", \"until\": \"done\"",
+    );
     let inner = INNER
         .replace("\"boxes\": {", "\"boxes\": {\"wait-f\": {\"wait\": 0.1}, ")
-        .replace("\"start\": \"set-d\"", "\"start\": \"wait-f\", \"wait-f\": \"set-d\"");
+        .replace(
+            "\"start\": \"set-d\"",
+            "\"start\": \"wait-f\", \"wait-f\": \"set-d\"",
+        );
     let mut game = game(&outer, &inner);
     let by = stands_at(Mark::of_a_box(SHARED, "inner", "set-d"), &mut game);
     let inside = now(&by);

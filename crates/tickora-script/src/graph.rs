@@ -448,9 +448,7 @@ impl Tour<'_> {
                 reading,
                 compared,
             } => match (self.ask(self.object(stop, object)?, reading)?, compared) {
-                (answer, Some((is, to))) => {
-                    exit(holds(&answer, *is, &self.value(stop, "to", to)?))
-                }
+                (answer, Some((is, to))) => exit(holds(&answer, *is, &self.value(stop, "to", to)?)),
                 (Kept::Flag(answer), None) => exit(answer),
                 _ => {
                     return Err(format!(

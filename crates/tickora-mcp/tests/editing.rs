@@ -817,7 +817,10 @@ fn an_agent_makes_a_function_of_boxes_renames_it_and_gives_it_a_value() {
     let text = r#"{"format": "tickora-graph 0", "functions": {"scare": {
         "boxes": {"say-aaaa": {"say": "A"}, "wait-bbbb": {"wait": 1}, "say-cccc": {"say": "C"}},
         "wires": {"start": "say-aaaa", "say-aaaa": "wait-bbbb", "wait-bbbb": "say-cccc"}}}}"#;
-    editor.done("tickora_write_script", json!({ "file": file, "text": text }));
+    editor.done(
+        "tickora_write_script",
+        json!({ "file": file, "text": text }),
+    );
     let change = |more: Value| {
         let mut asked = json!({ "file": file, "function": "scare" });
         for (name, value) in more.as_object().unwrap() {
@@ -836,8 +839,14 @@ fn an_agent_makes_a_function_of_boxes_renames_it_and_gives_it_a_value() {
     assert_eq!(made["mistakes"], json!([]));
     let now = read(&mut editor);
     let scare = &now["functions"]["scare"];
-    assert_eq!(scare["boxes"][&run], json!({ "run": "hush", "until": "done" }));
-    assert_eq!(scare["wires"], json!({ "start": run, run.as_str(): "say-cccc" }));
+    assert_eq!(
+        scare["boxes"][&run],
+        json!({ "run": "hush", "until": "done" })
+    );
+    assert_eq!(
+        scare["wires"],
+        json!({ "start": run, run.as_str(): "say-cccc" })
+    );
 
     let take = json!({ "function": "hush", "take": { "name": "times", "kind": "number" } });
     editor.done("tickora_change_function", change(take));
@@ -858,9 +867,15 @@ fn an_agent_makes_a_function_of_boxes_renames_it_and_gives_it_a_value() {
         (json!({}), "exactly one of"),
         (json!({ "rename_to": "silence" }), "already"),
         (json!({ "rename_to": "a b" }), "no name for a function"),
-        (json!({ "function": "gone", "gives": "text" }), "has no function"),
+        (
+            json!({ "function": "gone", "gives": "text" }),
+            "has no function",
+        ),
         (json!({ "gives": "colour" }), "no kind of value"),
-        (json!({ "boxes": ["say-zzzz"], "name": "x" }), "no box say-zzzz"),
+        (
+            json!({ "boxes": ["say-zzzz"], "name": "x" }),
+            "no box say-zzzz",
+        ),
     ] {
         let told = editor.refused("tickora_change_function", change(wrong));
         assert!(told.contains(why), "{told}");

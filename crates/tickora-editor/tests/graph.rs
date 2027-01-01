@@ -642,7 +642,10 @@ fn chosen_boxes_become_a_function_that_is_opened_and_renamed_with_its_caller() {
     assert_eq!(desk.panel().refused(), None);
     assert_eq!(desk.steps(), ["Make a Function of Boxes of door_scare"]);
     let made = run(&desk).unwrap();
-    assert_eq!((made.function.as_str(), made.until_done), ("function_1", true));
+    assert_eq!(
+        (made.function.as_str(), made.until_done),
+        ("function_1", true)
+    );
     assert_eq!(desk.graph().functions["function_1"].boxes.len(), 2);
     desk.undo();
     assert_eq!(desk.text().as_deref(), Some(THREE_BOXES));
@@ -687,7 +690,10 @@ fn a_function_gets_a_value_and_a_box_takes_it_instead_of_what_is_written_there()
     assert_eq!(desk.panel().refused(), None);
     let takes = desk.graph().functions[SCARE].takes.clone();
     assert_eq!(takes.len(), 1);
-    assert_eq!((takes[0].name.as_str(), takes[0].sort), ("way", Sort::Object));
+    assert_eq!(
+        (takes[0].name.as_str(), takes[0].sort),
+        ("way", Sort::Object)
+    );
     desk.choose("Cellar door: Shut: object, where from", "way");
     let fed = |desk: &Desk| desk.graph().functions[SCARE].values.clone();
     assert_eq!(fed(&desk)["do-cccc.object"], "start.way");
@@ -975,7 +981,7 @@ fn three_hundred_boxes_cost_no_more_than_twenty_eight_empty_frames_and_pictures_
     let picture = editor.picture().unwrap().to_png().unwrap();
     std::fs::write(kept().join("graph-panel-door-scare.png"), picture).unwrap();
     let values = folder("picture-of-values", Some(WITH_VALUES));
-    let mut editor = screenless(&values, &graphics, SCARE);
+    let editor = screenless(&values, &graphics, SCARE);
     let picture = editor.picture().unwrap().to_png().unwrap();
     std::fs::write(kept().join("graph-panel-values.png"), picture).unwrap();
     let large = folder("many", Some(&many(300)));

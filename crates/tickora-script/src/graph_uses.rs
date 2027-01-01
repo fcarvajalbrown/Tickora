@@ -316,7 +316,10 @@ impl<'a> Looked<'a> {
         };
         if found != wanted {
             let (found, wanted) = (found.what(), wanted.what());
-            self.tell(id, format!("gives {found}, and this function gives {wanted}"));
+            self.tell(
+                id,
+                format!("gives {found}, and this function gives {wanted}"),
+            );
         }
     }
 

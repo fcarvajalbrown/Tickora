@@ -300,10 +300,9 @@ pub fn shown(step: &Step, slot: Slot) -> String {
             },
             Slot::Is,
         ) => way(*is).to_string(),
-        (
-            Step::Check { to, .. } | Step::Set { to, .. } | Step::Compare { to, .. },
-            Slot::To,
-        ) => shown_value(to),
+        (Step::Check { to, .. } | Step::Set { to, .. } | Step::Compare { to, .. }, Slot::To) => {
+            shown_value(to)
+        }
         (
             Step::Ask {
                 compared: Some((_, to)),

@@ -625,11 +625,6 @@ Answers to 1, 2, 3, 6, 7, 8 and 9 are architecture (main library, structure, fil
 
 ## Next step
 
-Functions with values: the code, its tests and these pages were written without a compiler. Run 53181350318 of `bug/graph-functions` is the first that compiles them, on Windows and Linux.
+Functions with values are built and tested. They add members to the graph file, so they are joined to `main` after Felipe has said yes ("Functions of graphs" in `notes/overnight-decisions.md`).
 
-1. `gh run view 53181350318 -R fcarvajalbrown/Tickora --log-failed`. *Layout* prints what rustfmt would change; put that in first.
-2. Mend what does not compile, then what fails, in this order: `tickora-script`, `tickora-objects` (`graph_functions.rs`, `live_functions.rs`), `tickora-mcp`, `tickora-editor` (`graph.rs`). `SAME_GRAPHS` in `tests/graphs.rs` has to stay as it is.
-3. Look at `graph-panel-values.png` in the run's files: the small lists beside the fields and the values that are led in.
-4. Only when the run is green, fill row 57 of `docs/research/what-1.0-still-needs.md` with the names of the tests.
-
-Without a test: a double click on a *Run a Function* box, the list *Value It Gives*, *For every level*, and functions with values in a level of the starter. The random calls of `tickora-mcp` are not asked to make `tickora_change_function` succeed.
+Without a test: a double click on a *Run a Function* box, the list *Value It Gives*, *For every level*, and functions with values in a level of the starter.

@@ -129,7 +129,8 @@ fn a_function_of_every_level_gets_its_lamp_and_door_and_keeps_them_while_it_wait
         if !with_loads {
             assert!(!game.world.query::<LampState>()[0].1.lit);
             let mut trace = game.objects.trace();
-            let is_shut = trace.any(|it| it.object == "door-n7qe" && it.what == "shut" && it.tick == 30);
+            let is_shut =
+                trace.any(|it| it.object == "door-n7qe" && it.what == "shut" && it.tick == 30);
             assert!(is_shut);
         }
         hashes
@@ -206,7 +207,8 @@ fn a_box_can_wait_until_the_function_it_runs_is_done_and_a_load_changes_nothing(
     let at_once = text.replace(", \"until\": \"done\"", "");
     let told = found(&[(GRAPH, &at_once)]);
     assert!(
-        told.iter().any(|it| it.contains("that function waits first")),
+        told.iter()
+            .any(|it| it.contains("that function waits first")),
         "{told:#?}"
     );
     let told = mistake(&[(GRAPH, &at_once)], 3);
@@ -385,20 +387,33 @@ fn boxes_made_into_a_function_do_the_same_at_the_same_ticks() {
         &["do-a", "wait-b"],
         &["do-e", "wait-f", "set-g"],
         &["ask-c"],
-        &["do-a", "wait-b", "ask-c", "set-d", "do-e", "wait-f", "set-g"],
+        &[
+            "do-a", "wait-b", "ask-c", "set-d", "do-e", "wait-f", "set-g",
+        ],
     ] {
         let chosen: BTreeSet<String> = chosen.iter().map(|id| id.to_string()).collect();
         let gives = |_: &str| None;
         let made = graph_functions::made_of(&before, "f", &chosen, "part", gives, &mut rng);
         let made = made.unwrap();
         let after = made.graph.write();
-        assert!(matches!(made.graph.functions["f"].boxes[&made.run].step, Step::Run(_)));
-        assert!(chosen.iter().all(|id| made.graph.functions["part"].boxes.contains_key(id)));
+        assert!(matches!(
+            made.graph.functions["f"].boxes[&made.run].step,
+            Step::Run(_)
+        ));
+        assert!(
+            chosen
+                .iter()
+                .all(|id| made.graph.functions["part"].boxes.contains_key(id))
+        );
         assert_eq!(played(&after), wanted, "{chosen:?}");
     }
     let two_firsts: BTreeSet<String> = ["do-a", "ask-c"].map(str::to_string).into();
     let refused = graph_functions::made_of(&before, "f", &two_firsts, "part", |_| None, &mut rng);
-    assert!(refused.unwrap_err().contains("more than one of these boxes"));
+    assert!(
+        refused
+            .unwrap_err()
+            .contains("more than one of these boxes")
+    );
 }
 
 #[test]

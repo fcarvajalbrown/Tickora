@@ -4,8 +4,8 @@ use std::hash::{BuildHasher, Hasher};
 use std::rc::Rc;
 
 use egui::{
-    Area, ComboBox, Context, Event, Frame, Id, Key, LayerId, Modifiers, Order, PointerButton, Popup,
-    Pos2, Rect, ScrollArea, Sense, Stroke, StrokeKind, TextEdit, Ui, UiBuilder, Vec2,
+    Area, ComboBox, Context, Event, Frame, Id, Key, LayerId, Modifiers, Order, PointerButton,
+    Popup, Pos2, Rect, ScrollArea, Sense, Stroke, StrokeKind, TextEdit, Ui, UiBuilder, Vec2,
     ViewportCommand, emath::TSTransform, vec2,
 };
 use egui_snarl::ui::SnarlWidget;
@@ -621,7 +621,10 @@ impl GraphPanel {
         ui.strong("Values It Takes");
         for input in &shown.takes {
             ui.label(format!("{}: {}", input.name, input.sort.what()));
-            if ui.small_button(format!("Take {} Away", input.name)).clicked() {
+            if ui
+                .small_button(format!("Take {} Away", input.name))
+                .clicked()
+            {
                 wanted = Some(Reshape::TakeNoMore(input.name.clone()));
             }
         }
