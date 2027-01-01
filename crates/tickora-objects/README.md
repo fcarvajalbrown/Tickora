@@ -37,6 +37,9 @@ What the rest of the game asks after the stages:
 | `is_in_water` | Whether feet at a place stand in water, for the length of a stride |
 | `wet_step` | The sound of a step there and how much louder it is, or nothing on dry ground |
 | `puts_out_his_lamp` | Whether the lamp in his hand goes out now, where the level has `water_puts_out_lamp` |
+| `ropes` | Every rope with its points, in two pieces once it is cut. One that is switched off is left out |
+| `carts` | Every cart and trolley without a model of its own, with place and turn |
+| `tracks`, `tracks_of` | The points of every track, for drawing |
 | `oil_ticks` | Light poured into the player's lamp in this tick; the game fills its `Charge` with it right after Use, in stage 1, because a note that opens in the same tick would make it leave out its lamp |
 
 ## Creatures

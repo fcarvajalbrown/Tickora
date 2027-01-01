@@ -17,7 +17,8 @@ const MOVED: Fx = Fx::from_raw(Fx::ONE.raw() / 50);
 const PRESSED: Fx = Fx::from_raw(Fx::ONE.raw() / 2);
 const RUBS: Fx = Fx::from_raw(Fx::ONE.raw() / 2);
 const MOST_IN_A_TICK: Fx = Fx::from_int(50);
-const TICKS_TO_SETTLE: u32 = 400;
+const TICKS_TO_SETTLE: u32 = 60;
+const STILL_TICKS_TO_SETTLE: u32 = 5;
 const SETTLING_KEEPS: Fx = Fx::from_raw(Fx::ONE.raw() / 10 * 9);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -80,7 +81,30 @@ impl Rope {
         }
     }
 
+    fn sag(&mut self, start: Location, end: Location) {
+        let count = self.points.len() as i64 - 1;
+        let (long, far) = (
+            self.segment * Fx::from_int(count as i32),
+            length(minus(end, start)),
+        );
+        let deep = (far * (long - far).max(Fx::ZERO) * Fx::from_ratio(3, 8)).sqrt();
+        let most = (long - far).max(Fx::ZERO) / Fx::from_int(2);
+        let deep = if far < long / Fx::from_int(4) {
+            most
+        } else {
+            deep
+        };
+        for (index, point) in (0..).zip(&mut self.points) {
+            let share = Fx::from_ratio(index, count);
+            point.at.z -= deep * share * (Fx::ONE - share) * Fx::from_int(4);
+            point.before = point.at;
+        }
+    }
+
     pub fn settle(&mut self, ends: &RopeEnds) {
+        if let Some((start, end)) = ends.start.zip(ends.end) {
+            self.sag(start, end);
+        }
         let nothing = PhysicsWorld::new();
         let tuning = RopeTuning {
             radius: Fx::ONE,
@@ -88,8 +112,8 @@ impl Rope {
         };
         for _ in 0..TICKS_TO_SETTLE {
             self.step(&nothing, &tuning, ends, &[], &[]);
-            if self.asleep {
-                return;
+            if self.still_ticks >= STILL_TICKS_TO_SETTLE {
+                break;
             }
         }
         for point in &mut self.points {

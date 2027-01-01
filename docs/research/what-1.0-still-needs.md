@@ -7,7 +7,7 @@ Every feature of [engine-1.0-answers.md](engine-1.0-answers.md), without the eig
 - **109 features** once every line of the answers page is split. **76 work for a maker without Rust, none only in the mine or only from Rust, 8 work partly, 25 are not there.** Features differ much in size, so this is no measure of the work left.
 - **How it was counted:** the third column of the 109 numbered rows below, one row for one feature.
 - The strong part is the one a maker touches first: the editor, placed objects with events and scripts, doors, drawers, notes, the pack and journal, several levels that remember, saving, grabbing and throwing, an agent working in the open editor.
-- The weak parts are whole areas with nothing in them: graphs (5 of 6 missing), text and accessibility (1 of 9 missing), ropes and carts.
+- The weak parts are whole areas with nothing in them: graphs (5 of 6 missing), text and accessibility (1 of 9 missing).
 - **No test was run on this computer for this page.** The states are read from the code and from the name and body of a test. On GitHub every job passed on `main` with fonts, machines, meters, the placed hunter and baked light (run 52749115433 on 791c2689), on Windows and Linux.
 - The rules that make a level playable are still in the template, not in the engine: `templates/starter/src/cellar.rs`, `level.rs` and `things.rs`, about 2,000 lines that every new game copies. So "without Rust" means today "without writing Rust": a maker still installs Rust and builds. The editor as a zip, mods and custom stories all wait for that to change.
 - Beside the engine, 1.0.0 needs a game worth 5 USD and a frame time measured on a real GTX 1080. Neither exists.
@@ -77,7 +77,7 @@ Test names are shortened where they are long; the file is always given. Paths un
 | 43 | Separate levels, loaded one at a time, that remember everything | Works | `starter/tests/store_room.rs`: `he_comes_back_and_finds_the_room_as_he_left_it`; `tickora-objects/tests/away.rs` |
 | 44 | Water | Works | The kind `water`: it slows, floats things, puts out lamps, rises and sinks, mirrors the room: `tickora-objects/tests/water.rs`, `tickora-render/tests/water.rs`, `starter/tests/flooded_room.rs` |
 | 45 | Swimming | Works | `starter/tests/flooded_room.rs`: `a_bot_wades_swims_dives_and_climbs_out_of_the_flooded_room`, `who_stays_under_runs_out_of_air` |
-| 46 | Ropes and chains | None | The solver has a distance joint (`tickora-solver/src/joint/distance.rs`); `tickora-physics` does not reach it |
+| 46 | Ropes and chains | Works, on `overnight/ropes` | `docs/design/ropes-and-carts.md`; tests `ropes.rs` in `tickora-physics`, `ropes_and_carts.rs` in `tickora-objects`, `rail_room.rs` in the starter. Nobody climbs them, and none winds |
 
 ## Physics
 
@@ -88,7 +88,7 @@ Test names are shortened where they are long; the file is always given. Paths un
 | 49 | Grab, drag and throw | Works | `starter/tests/workshop.rs`: `the_left_button_holds_a_crate_the_wheel_moves_it_and_the_right_one_throws_it` |
 | 50 | Noise from impacts, heard by creatures | Works | `starter/tests/workshop.rs`, first test; `tickora-objects/tests/holding.rs`: `a_crate_is_picked_up_carried_and_thrown_and_its_blow_is_heard` |
 | 51 | Pushing by walking, standing and riding on things, lifts | Works | The kind `lift` and `pushes_things` of a level: `starter/tests/machine_room.rs`; `tickora-physics/tests/riding.rs`; crates and a lift in `rooms` (`rooms/tests/climbs.rs`). |
-| 52 | Carts and trolleys | None | |
+| 52 | Carts and trolleys | Works, on `overnight/ropes` | The same. A cart cannot be towed or coupled |
 
 Climbing is row 23, levers and wheels rows 31 and 32, breakables row 36.
 

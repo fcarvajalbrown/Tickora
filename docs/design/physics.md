@@ -1,6 +1,6 @@
 # 3D collision and physics
 
-Status: steps 1 to 18, the solver, are built, and so are steps 22 to 26 and 28: `tickora-physics`, collision from levels, the walking player, and the game `rooms`. GitHub runs every test on Windows and Linux. Felipe has not walked through `rooms` yet. `rooms` and the levels of the starter with solid things use physics; the mine does not. Steps 30 to 32, the hand, hinges, slides and impact noise, are built for the starter and new games: "As built: the hand". Research: `docs/research/physics-solver.md` and `docs/research/physics-shapes.md`; what is said there is not repeated here.
+Status: steps 1 to 18, the solver, are built, and so are steps 22 to 26 and 28: `tickora-physics`, collision from levels, the walking player, and the game `rooms`. GitHub runs every test on Windows and Linux. Felipe has not walked through `rooms` yet. `rooms` and the levels of the starter with solid things use physics; the mine does not. Ropes, carts and trolleys are in [ropes-and-carts.md](ropes-and-carts.md). Steps 30 to 32, the hand, hinges, slides and impact noise, are built for the starter and new games: "As built: the hand". Research: `docs/research/physics-solver.md` and `docs/research/physics-shapes.md`; what is said there is not repeated here.
 
 Decided:
 

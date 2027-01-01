@@ -1855,3 +1855,17 @@ On `overnight/water`, `docs/design/water.md`. "Amnesia" is its public source.
 | Creatures in deep water | a. They stop at a depth the water sets, 120 cm (recommended). b. They swim. c. They walk on the bed | a | Its creatures only walk, one lives in water | `creatures_wade_to` |
 | How deep before he swims | a. 140 cm, when he could only just keep his head out (recommended). b. At the chest, 120 cm | a | No swimming | `SWIMS_BEFORE_HE_FLOATS` in `swim.rs` |
 | A player's own switch for the look of water | a. None, the setting for mirrors covers the dear part (recommended). b. A switch of its own | a | On and off for the reflection | `Field::Mirrors` |
+
+## Ropes and carts (open, for Felipe)
+
+On `overnight/ropes`, `docs/design/ropes-and-carts.md`. "Amnesia" is its public source.
+
+| Question | Options | Taken, and why | Amnesia | Undo |
+| --- | --- | --- | --- | --- |
+| What a rope is made of | a. Points for what is seen and the solver's distance joint for the weight (recommended: cheap, and a heavy load does not stretch it). b. Small bodies joined by ball joints, which also touch loose things. c. Points that pull the load by a force, as HPL2 | a | c for ropes, b for chains | `tied.rs` and `rope.rs` in `tickora-physics` |
+| What keeps a cart on its rails | a. It is led along the track and cannot leave it (recommended: no cart lies on its side by accident). b. A loose thing that may jump the rails | a | It has no rails | `cart.rs` in `tickora-objects` |
+| A cart that runs into the player | a. It stops (recommended until it is tried). b. It pushes him aside. c. It hurts him, by an event with its speed | a; `bumped` already names him | Nothing | `Ride::meets` in `cart.rs` |
+| A switch under a cart that comes from the other side | a. The cart moves it (recommended, as real ones may). b. It stops the cart | a | Nothing | `drive` in `cart.rs` |
+| Winding a rope, for a winch | a. As the next piece of work (recommended: Amnesia has it, and a cage or a bucket needs it). b. After 1.0 | Not built | It winds by a motor | Nothing |
+| Climbing a rope | a. Not in 1.0, a ladder serves (recommended). b. As a ladder that swings | a | None | Nothing |
+| The sound of rolling and of chains | a. Wood sliding and thuds that are there already (taken, as the task said; they do not sound like iron). b. Three or four real recordings, which shifts the recorded hashes once (recommended as the next step) | a | It has a motor sound for ropes | The sounds of `rail_room` |

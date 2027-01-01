@@ -358,6 +358,33 @@ Play it first: `cargo run --release -- --start flooded_room`. Wade in, swim to t
 
 [water.md](design/water.md) has the rest.
 
+
+### Ropes, chains and carts
+
+Play it first: `cargo run --release -- --start rail_room`. Walk through the rope, pull the two levers on the left, then jump on the flat cart and pull the rope that hangs beside it.
+
+**A rope.** *Add*, *Rope*, and move it up to where it hangs from. *Look* makes it a chain. *Holds* names a loose thing or a trolley that hangs on it: place the thing below, no farther than *Length*. For a rope between two hooks set *Far End* to `fixed` and *Ends At* to where the other hook is, and make it longer than the way. For a bell, run a function on `pulled`.
+
+**A track.** *Add*, *Rail* for each point, on the floor, and name the following one in *Next*. Curves want a point every few metres, slopes one where they begin and one where they end. *Other Way* makes a point a switch.
+
+**A cart.** *Add*, *Cart*, less than a metre from the track, its arrow along it. Without a model a plain one is drawn. Park it on a slope with *Starts Braked*.
+
+A function moves the rest:
+
+```
+fn lets_the_tub_go(me, who) { object("Tub cart").release(); }
+fn sets_the_switch(me, who) { object("Switch").set_aside(); }
+fn drops_the_crate(me, who) { object("Chain").drop(); }
+```
+
+**A trolley** needs nothing but a floor.
+
+Carts carry him and give way to his body as they are. For a trolley to do so, switch on *Pushes Things* of the level.
+
+**It worked when** the cart stands on the rails as you press Play.
+
+**If it stands still beside them**, the terminal says that no rail is within 100 cm. [ropes-and-carts.md](design/ropes-and-carts.md) has the rest.
+
 ### Your own font
 
 1. Put a `.ttf` or `.otf` file in a folder `fonts/` of your game.

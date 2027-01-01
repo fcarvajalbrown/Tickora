@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::fs;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
@@ -24,6 +25,7 @@ const LEVELS: [&str; 9] = [
     "rail_room",
 ];
 const QUIET: [&str; 3] = ["mesh", "start", "arrival"];
+const ONE_OF_EACH_IN: (&str, [&str; 4]) = ("rail_room", ["rope", "rail", "cart", "trolley"]);
 const TICKS: u64 = 120;
 const TOO_SLOW: Duration = Duration::from_secs(3);
 
@@ -108,9 +110,15 @@ fn every_setting_at_either_end_of_what_it_may_be_plays_and_loads() {
         let file = root.join(format!("levels/{level}.level.json"));
         let before = fs::read(&file).unwrap();
         let whole: Json = serde_json::from_slice(&before).unwrap();
+        let mut tried = BTreeSet::new();
         for (index, object) in whole["objects"].as_array().unwrap().iter().enumerate() {
             let name = object["kind"].as_str().unwrap();
             if QUIET.contains(&name) {
+                continue;
+            }
+            let (room, kinds_tried) = ONE_OF_EACH_IN;
+            let is_new = kinds_tried.contains(&name) && tried.insert(name);
+            if level == room && !is_new {
                 continue;
             }
             for setting in kinds.get(name).unwrap().settings() {

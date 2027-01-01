@@ -44,7 +44,20 @@ A loose thing on four wheels without friction. Under each wheel a push holds it 
 
 `rope`, `rail` and `cart` are components. The joint is saved as `physics_tied`, only when something hangs. A level without them has no component, hash or save that differs. After an update of the game (ADR 0029) a rope keeps whether it is cut or has let go, a switch its side, a cart its place and brake; a loose thing and a trolley start again.
 
-COST_TABLE
+## Cost
+
+`cargo run --release -p tickora-objects --example ropes_cost`, a tick with nothing else in the level, on a Ryzen 5 5500. Awake, all of them are stirred every two seconds:
+
+| Things | | Median ms | 99th percentile ms |
+| --- | --- | --- | --- |
+| Ten chains of 200 cm | asleep | 0.003 | 0.003 |
+| | awake | 0.321 | 0.335 |
+| Five carts | asleep | 0.003 | 0.003 |
+| | awake | 0.048 | 0.056 |
+| Both | asleep | 0.006 | 0.008 |
+| | awake | 0.371 | 0.406 |
+
+Most of a rope's share is its points looking for solid things. A rope that moves is drawn from a mesh made again in each picture; at rest it is kept. The time of a picture was not measured.
 
 ## Limits
 
