@@ -5,6 +5,8 @@ use std::rc::Rc;
 pub const MOST_MOMENTS: usize = 1_000;
 pub const MOST_ROWS: usize = 500;
 
+const STEP_INTO: &str = "step_into";
+
 pub type Watched = Rc<RefCell<Debugger>>;
 pub type Named = (String, String);
 
@@ -70,6 +72,7 @@ pub enum Order {
     Stand,
     GoOn,
     NextLine,
+    StepOver,
     LineBefore,
     NextTick,
 }
@@ -95,10 +98,11 @@ pub struct Debugger {
 }
 
 impl Order {
-    pub const ALL: [Order; 5] = [
+    pub const ALL: [Order; 6] = [
         Order::Stand,
         Order::GoOn,
         Order::NextLine,
+        Order::StepOver,
         Order::LineBefore,
         Order::NextTick,
     ];
@@ -108,12 +112,21 @@ impl Order {
             Order::Stand => "stand_still",
             Order::GoOn => "go_on",
             Order::NextLine => "next_line",
+            Order::StepOver => "step_over",
             Order::LineBefore => "line_before",
             Order::NextTick => "next_tick",
         }
     }
 
+    pub fn names() -> impl Iterator<Item = &'static str> {
+        let names = Order::ALL.into_iter().map(Order::name);
+        names.chain([STEP_INTO])
+    }
+
     pub fn named(name: &str) -> Option<Order> {
+        if name == STEP_INTO {
+            return Some(Order::NextLine);
+        }
         Order::ALL.into_iter().find(|order| order.name() == name)
     }
 }
@@ -140,6 +153,14 @@ impl Mark {
 impl Debugger {
     pub fn set_marks(&mut self, marks: impl IntoIterator<Item = Mark>) {
         self.marks = marks.into_iter().collect();
+    }
+
+    pub fn mark(&mut self, mark: Mark) {
+        self.marks.insert(mark);
+    }
+
+    pub fn take_away(&mut self, mark: &Mark) -> bool {
+        self.marks.remove(mark)
     }
 
     pub fn marks(&self) -> &BTreeSet<Mark> {
@@ -237,20 +258,30 @@ impl Debugger {
     }
 
     pub fn follow(&mut self, order: Order) {
-        let next = self.at + 1;
         match order {
             Order::Stand => self.stands = true,
             Order::LineBefore => self.at = self.at.saturating_sub(1),
-            Order::NextLine if self.stands && next < self.moments.len() => self.at = next,
-            Order::NextLine => self.leave(Goes::ToTheNextLine),
-            Order::NextTick => self.leave(Goes::ForATick),
-            Order::GoOn => {
-                let later = self.moments.iter().skip(next);
-                match later.clone().position(|moment| moment.is_marked) {
-                    Some(after) if self.stands => self.at = next + after,
-                    _ => self.let_go(),
-                }
+            Order::NextLine => self.go_to(self.later(|_| true), Goes::ToTheNextLine),
+            Order::StepOver => {
+                let depth = self.now().map_or(0, |now| now.callers.len());
+                let ends = |later: &Moment| later.is_marked || later.callers.len() <= depth;
+                self.go_to(self.later(ends), Goes::ToTheNextLine);
             }
+            Order::NextTick => self.leave(Goes::ForATick),
+            Order::GoOn => self.go_to(self.later(|later| later.is_marked), Goes::On),
+        }
+    }
+
+    fn later(&self, is_wanted: impl Fn(&Moment) -> bool) -> Option<usize> {
+        let next = self.at + 1;
+        let after = self.moments.iter().skip(next).position(is_wanted)?;
+        self.stands.then_some(next + after)
+    }
+
+    fn go_to(&mut self, found: Option<usize>, otherwise: Goes) {
+        match found {
+            Some(at) => self.at = at,
+            None => self.leave(otherwise),
         }
     }
 
@@ -318,6 +349,62 @@ mod tests {
         assert_eq!(line(&debugger), Some(&Spot::Line(7)));
         debugger.follow(Order::GoOn);
         assert!(!debugger.stands());
+    }
+
+    #[test]
+    fn a_step_over_passes_what_is_called_but_not_a_mark_in_it() {
+        let called = |line: usize, depth: usize| {
+            let caller = Caller {
+                file: "levels/a.rhai".to_string(),
+                function: "bang".to_string(),
+                spot: None,
+            };
+            Moment {
+                callers: vec![caller; depth],
+                ..reached(line)
+            }
+        };
+        let tick = |debugger: &mut Debugger| {
+            debugger.begin_tick();
+            for (line, depth) in [(1, 0), (2, 0), (11, 1), (21, 2), (12, 1), (3, 0)] {
+                let moment = called(line, depth);
+                if debugger.wants(&moment.mark) {
+                    debugger.reach(moment);
+                }
+            }
+            debugger.end_tick();
+        };
+        let mut debugger = Debugger::default();
+        debugger.mark(Mark::line("levels/a.rhai", 1));
+        tick(&mut debugger);
+        debugger.follow(Order::StepOver);
+        assert_eq!(line(&debugger), Some(&Spot::Line(2)));
+        debugger.follow(Order::StepOver);
+        assert_eq!(line(&debugger), Some(&Spot::Line(3)));
+        debugger.follow(Order::StepOver);
+        assert!(!debugger.stands() && debugger.is_on_its_way());
+
+        tick(&mut debugger);
+        debugger.follow(Order::NextLine);
+        debugger.follow(Order::NextLine);
+        assert_eq!(line(&debugger), Some(&Spot::Line(11)));
+        debugger.follow(Order::StepOver);
+        assert_eq!(line(&debugger), Some(&Spot::Line(12)));
+
+        debugger.mark(Mark::line("levels/a.rhai", 21));
+        tick(&mut debugger);
+        debugger.follow(Order::StepOver);
+        debugger.follow(Order::StepOver);
+        assert_eq!(line(&debugger), Some(&Spot::Line(21)));
+        assert!(debugger.take_away(&Mark::line("levels/a.rhai", 21)));
+    }
+
+    #[test]
+    fn the_older_name_of_a_step_into_a_function_still_works() {
+        for name in ["next_line", "step_into"] {
+            assert_eq!(Order::named(name), Some(Order::NextLine));
+        }
+        assert!(Order::names().all(|name| Order::named(name).is_some()));
     }
 
     #[test]

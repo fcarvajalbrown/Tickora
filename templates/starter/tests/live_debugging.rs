@@ -239,6 +239,21 @@ fn a_maker_clicks_a_line_and_the_game_stands_there_and_goes_on_as_he_says() {
 }
 
 #[test]
+fn a_maker_steps_over_a_function_that_a_line_calls() {
+    let mut maker = Maker::new("debug-over");
+    maker.click_the_line(8);
+    maker.play();
+    maker.until_it_stands();
+    assert_eq!(maker.line(), Some(8));
+    maker.press("Step Over");
+    assert_eq!(maker.line(), Some(9));
+    maker.press("Line Before");
+    assert_eq!(maker.line(), Some(14));
+    maker.press("Step Over");
+    assert_eq!(maker.line(), Some(9));
+}
+
+#[test]
 fn a_stopped_game_ends_with_play_with_another_level_and_with_the_editor() {
     let mut maker = Maker::new("debug-ends");
     maker.click_the_line(2);

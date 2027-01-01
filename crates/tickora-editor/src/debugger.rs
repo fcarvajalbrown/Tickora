@@ -128,6 +128,7 @@ impl DebuggerPanel {
         let orders = [
             (go, if stands { "Go On" } else { "Stand Still" }, true),
             (Order::NextLine, "Next Line", true),
+            (Order::StepOver, "Step Over", true),
             (
                 Order::LineBefore,
                 "Line Before",
@@ -440,7 +441,8 @@ fn about(order: Order) -> &'static str {
     match order {
         Order::Stand => "Stop the game where it is",
         Order::GoOn => "Run to the next mark",
-        Order::NextLine => "To the next line or box that runs, in any function",
+        Order::NextLine => "To the next line or box that runs, into a function that is called",
+        Order::StepOver => "To the next line or box here, past the functions that this one calls",
         Order::LineBefore => "Back to the line that ran before this one, to read its values",
         Order::NextTick => "Let the game run for a sixtieth of a second",
     }

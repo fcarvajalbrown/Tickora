@@ -146,6 +146,22 @@ fn the_next_line_walks_every_line_once_a_pass_and_into_other_functions() {
 }
 
 #[test]
+fn a_step_over_stays_out_of_the_functions_that_a_line_calls() {
+    let by = watched(&[Mark::line(SCRIPT, 2)]);
+    let mut game = game();
+    until_it_stands(&mut game, &by, 0);
+    let mut lines = vec![line(&by)];
+    for _ in 0..12 {
+        by.borrow_mut().follow(Order::StepOver);
+        if by.borrow().now().is_none() {
+            break;
+        }
+        lines.push(line(&by));
+    }
+    assert_eq!(lines, [2, 3, 4, 4, 6, 8, 9, 10, 11]);
+}
+
+#[test]
 fn a_box_of_a_graph_is_marked_by_its_name_and_leads_into_a_script() {
     let by = watched(&[Mark::of_a_box(GRAPH, "drawn", "run-bbbb")]);
     let mut game = game();

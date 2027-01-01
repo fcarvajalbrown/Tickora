@@ -21,14 +21,13 @@ const NO_EDITOR: &str = "no Tickora editor has this project open, so there is no
 
 pub(crate) fn tools() -> Vec<Value> {
     let text = |about: &str| json!({ "type": "string", "description": about });
-    let orders = Order::ALL.map(Order::name);
     let all: Vec<&str> = [LOOK, MARK, TAKE_AWAY, SAY]
         .into_iter()
-        .chain(orders)
+        .chain(Order::names())
         .collect();
     vec![tool(
         "tickora_debug",
-        "Look into the game that plays in the 3D view of the open Tickora editor, as its Debugger panel does. look tells ran, the events and functions that ran, newest first, with object, tick and how often; values, what scripts keep, the items, the meters and with object its readings; marks; and now, where the game stands. mark makes the game stand still when a line of a script (file and line) or a box of a graph (file, function and box) is reached; take_away takes the mark back. A line where nothing runs gives the mark to the next one that does. While it stands: next_line goes to the next line or box, line_before back by one, next_tick lets one sixtieth of a second pass, go_on runs to the next mark. stand_still stops it at once. The tick in which a mark is reached is finished before the game stands, so now has the values at that line, and values those at the end of the tick. say gives a line of the developer console, such as \"value bangs 3\" or \"act door-n7qe open\"; it is recorded, and done in the next tick. Marks are kept for the person too, outside the levels.",
+        "Look into the game that plays in the 3D view of the open Tickora editor, as its Debugger panel does. look tells ran, the events and functions that ran, newest first, with object, tick and how often; values, what scripts keep, the items, the meters and with object its readings; marks; and now, where the game stands. mark makes the game stand still when a line of a script (file and line) or a box of a graph (file, function and box) is reached; take_away takes the mark back. A line where nothing runs gives the mark to the next one that does. While it stands: step_into, or next_line, its older name, goes to the next line or box, also into a function that is called; step_over goes to the next one with no more callers than now, past what is called, unless a mark is in there; line_before goes back by one, next_tick lets one sixtieth of a second pass, go_on runs to the next mark. stand_still stops it at once. The tick in which a mark is reached is finished before the game stands, so now has the values at that line, and values those at the end of the tick. say gives a line of the developer console, such as \"value bangs 3\" or \"act door-n7qe open\"; it is recorded, and done in the next tick. Marks are kept for the person too, outside the levels.",
         json!({
             "do": { "type": "string", "enum": all, "default": LOOK },
             "file": text("With mark and take_away: the script or graph, such as levels/cellar.rhai."),
@@ -163,6 +162,8 @@ mod tests {
         assert_eq!(of(&json!({})), Ok(Debug::Look));
         let next = json!({ "do": "next_line" });
         assert_eq!(of(&next), Ok(Debug::Order(Order::NextLine)));
+        let over = json!({ "do": "step_over" });
+        assert_eq!(of(&over), Ok(Debug::Order(Order::StepOver)));
         for wrong in [
             json!({ "do": "mark", "file": "a" }),
             json!({ "do": "mark", "line": 3 }),

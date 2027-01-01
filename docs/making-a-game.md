@@ -404,7 +404,7 @@ Carts carry him and give way to his body as they are. For a trolley to do so, sw
 When something in a level does not happen, or happens twice, play the level in the editor and open *Window > Debugger*.
 
 - *What Ran* says whether the event came and the function ran, when and how often.
-- Click left of a line in the *Script* panel, or press F9 on it. The next time the line is reached the game stands still and shows the variables, what scripts keep and who called. *Next Line* goes on by one, *Go On* to the next mark.
+- Click left of a line in the *Script* panel, or press F9 on it. The next time the line is reached the game stands still and shows the variables, what scripts keep and who called. *Next Line* goes on by one, also into a function that the line calls; *Step Over* goes past that function; *Go On* goes to the next mark.
 - *Values* changes what scripts keep, items and meters while the game plays.
 
 More is in [live-debugging.md](design/live-debugging.md).
