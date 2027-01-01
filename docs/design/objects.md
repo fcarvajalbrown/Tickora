@@ -593,6 +593,7 @@ The hunter of the starter, with its numbers as settings. ADR 0012 asks for a rea
 | `comes_along` | text | empty | A name. Creatures of one name in different levels are one creature, which follows the player through the door while it hunts him |
 | `comes_after` | seconds, 0.5 to 60 | 3 | The least time between his arrival and its own |
 | `catches_at` | cm, 20 to 500 | 95 | |
+| `catch_ends` | yes or no | yes | Whether the game is lost when it catches the player. If not, only the event `caught` happens, and a function says what follows |
 | `ending` | text | It found you. | |
 | `alert_sound`, `breath_sound`, `caught_sound` | sound file | none | |
 | `step_sound`, `step_sound_2`, `step_sound_3` | sound file | none | One at random each step |
@@ -952,6 +953,7 @@ A script file holds functions and nothing else. A function that an object runs t
 | `run("door_slams")` | Runs a function of another file, or a graph, there and then with the same `me` and `who` |
 | `get("levers", 0)`, `set("levers", 2)` | The table of the level. `get` names what to answer when nothing is there |
 | `say("It is locked.")` | A line of text for 4 seconds. When games have language files (0.15.0), a text found there as a key is translated |
+| `tell_game("weather", 3)` | Tells the game's own Rust code something: a name, and a number, a yes or no, a text or an object. The code reads it in the same tick with `Objects::told_to_the_game`. The other way, `Objects::set_in_the_table` keeps a value for `get`, and `Objects::run_next_tick` starts a function |
 | `has("fuse")`, `count_of("fuse")` | Whether, and how many, the player carries |
 | `give("fuse", 1)`, `take_away("fuse", 1)` | Answers how many it could. A name that is no item is a mistake, told when the function runs |
 | `dice(6)` | 1 to 6, from the game's seed |

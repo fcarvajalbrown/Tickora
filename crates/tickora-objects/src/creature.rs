@@ -142,6 +142,7 @@ pub(crate) struct CreaturePlan {
     pub hears_to: Fx,
     pub comes_along: String,
     pub comes_after: u32,
+    catch_ends: bool,
     ending: String,
     alert_sound: String,
     breath_sound: String,
@@ -510,6 +511,7 @@ impl CreaturePlan {
             hears_to: row.number("hears_to").to_fx(),
             comes_along: row.text("comes_along"),
             comes_after: ticks(row.number("comes_after")),
+            catch_ends: row.flag("catch_ends"),
             ending: row.text("ending"),
             alert_sound: row.text("alert_sound"),
             breath_sound: row.text("breath_sound"),
@@ -1209,7 +1211,9 @@ pub(crate) fn step(
     if report.caught {
         objects.raise(row, "caught", player());
         objects.sound(&creature.caught_sound, now_at);
-        objects.end(false, &creature.ending);
+        if creature.catch_ends {
+            objects.end(false, &creature.ending);
+        }
     }
 }
 

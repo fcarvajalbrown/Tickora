@@ -7,7 +7,7 @@ use tickora_project::{Hundredths, Kind, Kinds, SCRIPT_FOLDER};
 
 use crate::number;
 
-pub const WORDS: [(&str, usize); 20] = [
+pub const WORDS: [(&str, usize); 21] = [
     ("object", 1),
     ("level", 0),
     ("after", 2),
@@ -17,6 +17,7 @@ pub const WORDS: [(&str, usize); 20] = [
     ("get", 2),
     ("set", 2),
     ("say", 1),
+    ("tell_game", 2),
     ("dice", 1),
     ("has", 1),
     ("count_of", 1),
@@ -62,6 +63,7 @@ pub trait Hands: 'static {
     fn get(&self, name: &str) -> Option<Kept>;
     fn set(&mut self, name: &str, value: Kept) -> Result<(), String>;
     fn say(&mut self, text: &str);
+    fn tell_game(&mut self, _about: &str, _value: Kept) {}
     fn count_of(&self, item: &str) -> Result<u32, String>;
     fn give(&mut self, item: &str, count: u32) -> Result<u32, String>;
     fn take_away(&mut self, item: &str, count: u32) -> Result<u32, String>;
@@ -238,6 +240,11 @@ pub fn add_words<H: Hands>(engine: &mut Engine, kinds: &Kinds, hands: &Rc<RefCel
     let here = Rc::clone(hands);
     engine.register_fn("say", move |text: ImmutableString| {
         here.borrow_mut().say(&text);
+    });
+    let here = Rc::clone(hands);
+    engine.register_fn("tell_game", move |about: &str, value: Dynamic| -> Outcome<()> {
+        let value = Kept::from_script(&value);
+        told(value.map(|value| here.borrow_mut().tell_game(about, value)))
     });
     let here = Rc::clone(hands);
     engine.register_fn("dice", move |sides: INT| -> Outcome<INT> {

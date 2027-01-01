@@ -160,6 +160,7 @@ struct State {
 struct Told {
     trace: Trace,
     said: Option<String>,
+    for_the_game: Vec<(String, Kept)>,
     sounds: Vec<Heard>,
     oil_ticks: u32,
     wanted: Vec<Wanted>,
@@ -223,6 +224,7 @@ impl Objects {
     pub fn begin_tick(&mut self, tick: u64) {
         self.tick = tick;
         self.told.said = None;
+        self.told.for_the_game.clear();
         self.told.sounds.clear();
         if !self.stands_still() {
             self.state.noises.clear();
@@ -576,6 +578,14 @@ impl Objects {
 
     pub fn said(&self) -> Option<&str> {
         self.told.said.as_deref()
+    }
+
+    pub fn set_in_the_table(&mut self, name: &str, value: Kept) -> Result<(), String> {
+        table::set(&mut self.state.table, name, value)
+    }
+
+    pub fn told_to_the_game(&self) -> &[(String, Kept)] {
+        &self.told.for_the_game
     }
 
     pub fn sounds(&self) -> &[Heard] {
@@ -954,7 +964,7 @@ impl Objects {
         });
     }
 
-    pub(crate) fn run_next_tick(&mut self, function: &str) {
+    pub fn run_next_tick(&mut self, function: &str) {
         self.state.late.push_back(Call {
             ticks_left: 0,
             function: function.to_string(),
@@ -1026,6 +1036,7 @@ impl Objects {
         }
         self.tick = before.tick;
         self.told.said = before.told.said.take();
+        self.told.for_the_game = std::mem::take(&mut before.told.for_the_game);
     }
 
     pub(crate) fn say(&mut self, text: &str) {
@@ -1517,6 +1528,11 @@ impl Hands for Room {
 
     fn say(&mut self, text: &str) {
         self.objects.say(text);
+    }
+
+    fn tell_game(&mut self, about: &str, value: Kept) {
+        let told = &mut self.objects.told.for_the_game;
+        told.push((about.to_string(), value));
     }
 
     fn count_of(&self, item: &str) -> Result<u32, String> {
