@@ -92,8 +92,8 @@ pub(crate) fn water() -> Result<Kind, String> {
         "clear_to",
         between(10.0, 5_000.0),
         Unit::Centimetres,
-        amount(180.0),
-        "How far one sees in it",
+        amount(360.0),
+        "How far one sees in it from under the surface",
     )?
     .has(
         "waves",

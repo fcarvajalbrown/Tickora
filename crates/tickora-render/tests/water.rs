@@ -149,7 +149,12 @@ fn under_water_what_is_far_is_lost_and_a_lamp_lights_the_murk() {
     };
     let (clear, murky) = (near_and_far(4_000.0), near_and_far(150.0));
     assert!(clear[1] > murky[1] + 60, "{clear:?} {murky:?}");
-    let mut dark = scene(-100.0, 0.0, Vec::new(), vec![pool()]);
+    let clear = Water {
+        clear_to: 700.0,
+        ..pool()
+    };
+    let black = wall("red", -300.0, 300.0);
+    let mut dark = scene(-100.0, 0.0, vec![black], vec![clear]);
     let unlit = middle(&dark);
     dark.lights.push(PointLight {
         location: [0.0, 60.0, -100.0],
@@ -162,6 +167,24 @@ fn under_water_what_is_far_is_lost_and_a_lamp_lights_the_murk() {
         affected_by_ssao: false,
     });
     assert!(middle(&dark)[1] > unlit[1] + 15);
+}
+
+#[test]
+fn a_diver_sees_a_wall_four_metres_off_and_lit_murk_darkens_with_distance() {
+    let seen = |instances: Vec<MeshInstance>| {
+        let water = Water {
+            clear_to: 700.0,
+            ..pool()
+        };
+        let mut scene = scene(-100.0, 0.0, instances, vec![water]);
+        scene.ambient = [1.0; 3];
+        middle(&scene)[1]
+    };
+    let bright = seen(vec![wall("bright", -300.0, 300.0)]);
+    let black = seen(vec![wall("red", -300.0, 300.0)]);
+    let nothing = seen(Vec::new());
+    assert!(bright > black + 40, "{bright} {black}");
+    assert!(nothing < black, "{nothing} {black}");
 }
 
 #[test]

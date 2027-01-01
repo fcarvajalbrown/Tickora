@@ -853,7 +853,7 @@ A box full of water. Its top is where it stands when it is full. [water.md](wate
 | `step_sound` | sound file | none | Every step and stroke, his and the creatures'. Empty keeps their own |
 | `splash_sound` | sound file | none | He or a thing falls in |
 | `color` | colour | 0.05, 0.085, 0.075 | Of the murk |
-| `clear_to` | cm, 10 to 5,000 | 180 | How far one sees in it |
+| `clear_to` | cm, 10 to 5,000 | 360 | How far one sees in it from under the surface. From above half as far, because the light goes down and up again |
 | `waves` | percent, 0 to 400 | 100 | Only seen |
 | `reflects` | yes or no | yes | Only seen |
 

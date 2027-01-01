@@ -37,6 +37,7 @@ Creatures walk in no deeper than `creatures_wade_to`. They lose speed as he does
 3. The surface mirrors the room with the one mirror of the engine ([mirrors.md](mirrors.md)), when it is the largest in view. Else it takes the soft light of the room. The player's setting *Mirrors* switches it.
 4. Lamps glint on seven ripples that move with the clock of the game. Ripples too fine for a pixel are left out.
 5. From below, the room is seen through a round window overhead, and beside it only murk.
+6. Under water he sees as far as `clear_to`, and from above half as far, because the light goes down and up again. The murk is faint before near things and darker with distance and depth, so walls and openings stand out from it.
 
 Within 11 cm of the eye the surface is drawn a little lower, or the picture would cut a hole in it.
 
@@ -47,9 +48,9 @@ Within 11 cm of the eye the surface is drawn a little lower, or the picture woul
 | View | Water | Mirror in it | Whole picture |
 | --- | --- | --- | --- |
 | No water | 0 | 0 | 0.84 ms |
-| Water up to the far wall | 0.49 ms | 0.02 ms | 1.31 ms |
+| Water up to the far wall | 0.51 ms | 0.02 ms | 1.37 ms |
 | The same, mirrors off | 0.54 ms | 0 | 1.33 ms |
-| Water over the whole view | 0.56 ms | 0.00 ms | 1.96 ms |
+| Water over the whole view | 0.56 ms | 0.00 ms | 1.95 ms |
 | From under the surface | 0.19 ms | 0 | 0.70 ms |
 
 The mirror is cheap here because the scene is small; in a full room it costs what mirrors.md measured.
@@ -74,7 +75,7 @@ Air is a meter of the project, `meters/breath.meter.json` in the starter. A mete
 
 ## The sample room
 
-`flooded_room` in the starter: a shore, a shallow part, a deep pool, a wall that reaches into the water, a lever that lets the water rise, a lamp it puts out, a light and a heavy crate, and a hunter that the lever wakes. It is a blockout.
+`flooded_room` in the starter: a shore, a shallow part, a deep pool, a wall that reaches into the water, a lever that lets the water rise, a lamp it puts out, one beyond the wall that burns under water to swim towards, a light and a heavy crate, and a hunter that the lever wakes. It is a blockout.
 
 ## Next step
 

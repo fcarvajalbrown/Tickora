@@ -40,6 +40,8 @@ const AIR_TO_WATER: f32 = 1.33;
 const MOST_ASIDE: f32 = 0.08;
 const HARDLY_ANYTHING_LEFT: f32 = 2.5;
 const THROWN_BACK_BY_MURK: f32 = 0.3;
+const DOWN_AND_UP_AGAIN: f32 = 2.0;
+const FAR_IN_THE_MURK: f32 = 0.12;
 const LEAST_LEFT: f32 = 0.001;
 const TAKEN_BY_COLOUR: vec3<f32> = vec3<f32>(1.35, 1.0, 1.1);
 const RIPPLES: array<vec4<f32>, 7> = array<vec4<f32>, 7>(
@@ -74,7 +76,7 @@ fn vs_water(@builtin(vertex_index) index: u32) -> Surface {
     let turn = pool.half_sin_cos.zw;
     let world = pool.middle_deep.xyz
         + vec3<f32>(turn.y * at.x - turn.x * at.y, turn.x * at.x + turn.y * at.y, 0.0);
-    let lower = vec3<f32>(0.0, 0.0, min(0.5 * pool.middle_deep.w, 0.15 * pool.murk_clear.w));
+    let lower = vec3<f32>(0.0, 0.0, min(0.5 * pool.middle_deep.w, 0.075 * pool.murk_clear.w));
     return Surface(frame.view_projection * vec4<f32>(world, 1.0), world, murk_lit_at(world - lower));
 }
 
@@ -85,7 +87,8 @@ fn vs_under_water(@builtin(vertex_index) index: u32) -> Surface {
     let at = min(vec2<i32>(place * size), vec2<i32>(size) - 1);
     let seen = seen_through(at);
     let far = min(0.5 * seen.reach, 0.25 * pool.murk_clear.w);
-    let murk = murk_lit_at(air.eye_near.xyz + seen.direction * far);
+    let middle = air.eye_near.xyz + seen.direction * far;
+    let murk = murk_lit_at(middle) * left_after(max(pool.middle_deep.z - middle.z, 0.0));
     let position = vec4<f32>(place.x * 2.0 - 1.0, 1.0 - place.y * 2.0, 0.5, 1.0);
     return Surface(position, air.eye_near.xyz + seen.direction, murk);
 }
@@ -195,7 +198,7 @@ fn fs_water(input: Surface) -> @location(0) vec4<f32> {
         way = under;
     }
     let behind = textureSampleLevel(lit_buffer, behind_sampler, place, 0.0).rgb;
-    let left = left_after(way);
+    let left = left_after(way * DOWN_AND_UP_AGAIN);
     let murk = input.murk;
     let shade = shade_of(WATER, vec4<f32>(1.0), vec3<f32>(0.0), normal, to_camera, normal_spread(normal));
     let own = shade.mirror * mirrored_in_it(input, normal, to_camera) + glints(input.world, shade, normal, to_camera);
@@ -233,7 +236,8 @@ fn fs_under_water(input: Surface) -> @location(0) vec4<f32> {
     }
     let behind = textureSampleLevel(lit_buffer, behind_sampler, clamp(place, 0.5 / size, 1.0 - 0.5 / size), 0.0).rgb;
     let left = left_after(way);
-    let colour = mix(murk * 1.4, behind, shown) * left + murk * (1.0 - left);
+    let veil = murk * (1.0 - left) * mix(vec3<f32>(FAR_IN_THE_MURK), vec3<f32>(1.0), left);
+    let colour = mix(murk, behind, shown) * left + veil;
     return vec4<f32>(min(colour, vec3<f32>(MOST_LIGHT)), 1.0);
 }
 ";

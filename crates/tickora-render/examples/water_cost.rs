@@ -88,7 +88,7 @@ fn main() -> Result<(), String> {
         half: [700.0; 2],
         deep: 250.0,
         color: [0.05, 0.085, 0.075],
-        clear_to: 180.0,
+        clear_to: 360.0,
         waves: 1.0,
         reflects: true,
     };
