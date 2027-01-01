@@ -1,0 +1,14 @@
+{
+  "format": "tickora-music",
+  "beats_per_minute": 75,
+  "beats_per_bar": 4,
+  "change_on": "beat",
+  "rises_after": 0.1,
+  "rise": 0.8,
+  "falls_after": 1.2,
+  "fall": 4,
+  "layers": [
+    {"sound": "audio/thud_hard.wav", "calm": 20, "searched": 60, "hunted": 100},
+    {"sound": "audio/wood_break.wav", "hunted": 60}
+  ]
+}

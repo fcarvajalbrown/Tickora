@@ -1,0 +1,405 @@
+{
+  "format": "tickora-level 0",
+  "name": "Hunting room",
+  "world": {
+    "bloom_strength": 1.2,
+    "bloom_threshold": 1.95,
+    "bloom_tint": [1, 0.95, 0.86],
+    "bloom_width": 1.5,
+    "exposure": 0.9,
+    "fog_density": 0.6,
+    "fog_end": 3000,
+    "fog_start": 400,
+    "grain": 0.06,
+    "music": "music/hunt.music.json",
+    "saturation": 0.85,
+    "vignette": 0.3,
+    "white_point": 1.137
+  },
+  "objects": [
+    {
+      "id": "box_shape-hu01",
+      "kind": "box_shape",
+      "name": "Floor",
+      "folder": "Room",
+      "at": [670, 700, -20],
+      "set": {
+        "material": "materials/slate.material.json",
+        "size": [2300, 1440, 20]
+      }
+    },
+    {
+      "id": "box_shape-hu02",
+      "kind": "box_shape",
+      "name": "Ceiling",
+      "folder": "Room",
+      "at": [900, 700, 320],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [1840, 1440, 20]
+      }
+    },
+    {
+      "id": "box_shape-hu03",
+      "kind": "box_shape",
+      "name": "Near wall, left of the passage",
+      "folder": "Room",
+      "at": [-10, 300, 0],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [20, 640, 320]
+      }
+    },
+    {
+      "id": "box_shape-hu04",
+      "kind": "box_shape",
+      "name": "Near wall, right of the passage",
+      "folder": "Room",
+      "at": [-10, 1100, 0],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [20, 640, 320]
+      }
+    },
+    {
+      "id": "box_shape-hu05",
+      "kind": "box_shape",
+      "name": "Lintel of the passage",
+      "folder": "Room",
+      "at": [-10, 700, 220],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [20, 160, 100]
+      }
+    },
+    {
+      "id": "box_shape-hu06",
+      "kind": "box_shape",
+      "name": "Left wall",
+      "folder": "Room",
+      "at": [900, -10, 0],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [1800, 20, 320]
+      }
+    },
+    {
+      "id": "box_shape-hu07",
+      "kind": "box_shape",
+      "name": "Right wall",
+      "folder": "Room",
+      "at": [900, 1410, 0],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [1800, 20, 320]
+      }
+    },
+    {
+      "id": "box_shape-hu08",
+      "kind": "box_shape",
+      "name": "Far wall",
+      "folder": "Room",
+      "at": [1810, 700, 0],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [20, 1440, 320]
+      }
+    },
+    {
+      "id": "box_shape-hu09",
+      "kind": "box_shape",
+      "name": "First wall to go round",
+      "folder": "Room",
+      "at": [600, 700, 0],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [60, 560, 320]
+      }
+    },
+    {
+      "id": "box_shape-hu10",
+      "kind": "box_shape",
+      "name": "Second wall to go round",
+      "folder": "Room",
+      "at": [1200, 700, 0],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [60, 560, 320]
+      }
+    },
+    {
+      "id": "box_shape-hu11",
+      "kind": "box_shape",
+      "name": "Crate by the near wall",
+      "folder": "Things",
+      "at": [180, 1170, 0],
+      "set": {
+        "material": "materials/timber.material.json",
+        "size": [120, 100, 110]
+      }
+    },
+    {
+      "id": "box_shape-hu12",
+      "kind": "box_shape",
+      "name": "Crates in the far corner",
+      "folder": "Things",
+      "at": [1620, 180, 0],
+      "set": {
+        "material": "materials/timber.material.json",
+        "size": [120, 120, 130]
+      }
+    },
+    {
+      "id": "box_shape-hu13",
+      "kind": "box_shape",
+      "name": "Left wall of the passage",
+      "folder": "Hiding place",
+      "at": [-160, 610, 0],
+      "set": {
+        "material": "materials/timber.material.json",
+        "size": [280, 20, 220]
+      }
+    },
+    {
+      "id": "box_shape-hu14",
+      "kind": "box_shape",
+      "name": "Right wall of the passage",
+      "folder": "Hiding place",
+      "at": [-250, 790, 0],
+      "set": {
+        "material": "materials/timber.material.json",
+        "size": [460, 20, 220]
+      }
+    },
+    {
+      "id": "box_shape-hu15",
+      "kind": "box_shape",
+      "name": "Back wall",
+      "folder": "Hiding place",
+      "at": [-470, 580, 0],
+      "set": {
+        "material": "materials/timber.material.json",
+        "size": [20, 400, 220]
+      }
+    },
+    {
+      "id": "box_shape-hu16",
+      "kind": "box_shape",
+      "name": "Wall behind the start",
+      "folder": "Hiding place",
+      "at": [-370, 390, 0],
+      "set": {
+        "material": "materials/timber.material.json",
+        "size": [180, 20, 220]
+      }
+    },
+    {
+      "id": "box_shape-hu17",
+      "kind": "box_shape",
+      "name": "Wall beside the start",
+      "folder": "Hiding place",
+      "at": [-290, 500, 0],
+      "set": {
+        "material": "materials/timber.material.json",
+        "size": [20, 200, 220]
+      }
+    },
+    {
+      "id": "box_shape-hu18",
+      "kind": "box_shape",
+      "name": "Low ceiling",
+      "folder": "Hiding place",
+      "at": [-250, 590, 220],
+      "set": {
+        "material": "materials/timber.material.json",
+        "size": [460, 420, 20]
+      }
+    },
+    {
+      "id": "creature-hu32",
+      "kind": "creature",
+      "name": "Hunter",
+      "at": [1500, 1200, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "alert_sound": "audio/creature_alert.wav",
+        "breath_sound": "audio/creature_breath.wav",
+        "caught_sound": "audio/caught.wav",
+        "combs_places": 3,
+        "combs_within": 900,
+        "mind": "hunter",
+        "moves_on_after": 20,
+        "path": "path_node-hu75",
+        "step_sound": "audio/creature_step_1.wav",
+        "step_sound_2": "audio/creature_step_2.wav",
+        "step_sound_3": "audio/creature_step_3.wav"
+      }
+    },
+    {
+      "id": "exit-hu34",
+      "kind": "exit",
+      "name": "Way out",
+      "at": [1785, 700, 105],
+      "set": {
+        "size": [40, 172, 210]
+      }
+    },
+    {
+      "id": "light_box-hu20",
+      "kind": "light_box",
+      "name": "Light of the room",
+      "folder": "Lights",
+      "at": [900, 700, 160],
+      "set": {
+        "size": [1800, 1400, 320]
+      }
+    },
+    {
+      "id": "light_box-hu21",
+      "kind": "light_box",
+      "name": "Light of the hiding place",
+      "folder": "Lights",
+      "at": [-240, 590, 110],
+      "set": {
+        "size": [440, 380, 220]
+      }
+    },
+    {
+      "id": "no_go_area-hu19",
+      "kind": "no_go_area",
+      "name": "No creature comes in here",
+      "folder": "Hiding place",
+      "at": [-240, 590, 120],
+      "set": {
+        "size": [480, 420, 240]
+      }
+    },
+    {
+      "id": "path_node-hu71",
+      "kind": "path_node",
+      "name": "Round 1",
+      "folder": "Round",
+      "at": [300, 200, 0],
+      "set": {
+        "next": "path_node-hu72"
+      }
+    },
+    {
+      "id": "path_node-hu72",
+      "kind": "path_node",
+      "name": "Round 2",
+      "folder": "Round",
+      "at": [900, 200, 0],
+      "set": {
+        "next": "path_node-hu73"
+      }
+    },
+    {
+      "id": "path_node-hu73",
+      "kind": "path_node",
+      "name": "Round 3",
+      "folder": "Round",
+      "at": [1500, 330, 0],
+      "set": {
+        "next": "path_node-hu74"
+      }
+    },
+    {
+      "id": "path_node-hu74",
+      "kind": "path_node",
+      "name": "Round 4",
+      "folder": "Round",
+      "at": [1500, 1200, 0],
+      "set": {
+        "next": "path_node-hu75"
+      }
+    },
+    {
+      "id": "path_node-hu75",
+      "kind": "path_node",
+      "name": "Round 5",
+      "folder": "Round",
+      "at": [900, 1200, 0],
+      "set": {
+        "next": "path_node-hu76"
+      }
+    },
+    {
+      "id": "path_node-hu76",
+      "kind": "path_node",
+      "name": "Round 6",
+      "folder": "Round",
+      "at": [330, 1200, 0],
+      "set": {
+        "next": "path_node-hu71"
+      }
+    },
+    {
+      "id": "point_light-hu22",
+      "kind": "point_light",
+      "name": "Lamp on the left",
+      "folder": "Lights",
+      "at": [300, 280, 260],
+      "set": {
+        "attenuation_radius": 900,
+        "color": [1, 0.86, 0.68],
+        "falloff_pow": 2.5,
+        "glow": "meshes/things/hanging_lamp_glow.glb",
+        "intensity": 6,
+        "model": "meshes/things/hanging_lamp.glb"
+      }
+    },
+    {
+      "id": "point_light-hu23",
+      "kind": "point_light",
+      "name": "Lamp on the right",
+      "folder": "Lights",
+      "at": [900, 1130, 260],
+      "set": {
+        "attenuation_radius": 900,
+        "color": [1, 0.86, 0.68],
+        "falloff_pow": 2.5,
+        "glow": "meshes/things/hanging_lamp_glow.glb",
+        "intensity": 6,
+        "model": "meshes/things/hanging_lamp.glb"
+      }
+    },
+    {
+      "id": "point_light-hu24",
+      "kind": "point_light",
+      "name": "Lamp at the end",
+      "folder": "Lights",
+      "at": [1500, 560, 260],
+      "set": {
+        "attenuation_radius": 900,
+        "color": [1, 0.86, 0.68],
+        "falloff_pow": 2.5,
+        "glow": "meshes/things/hanging_lamp_glow.glb",
+        "intensity": 6,
+        "model": "meshes/things/hanging_lamp.glb"
+      }
+    },
+    {
+      "id": "point_light-hu25",
+      "kind": "point_light",
+      "name": "Lamp of the hiding place",
+      "folder": "Lights",
+      "at": [-380, 700, 160],
+      "set": {
+        "attenuation_radius": 900,
+        "color": [1, 0.86, 0.68],
+        "falloff_pow": 2.5,
+        "glow": "meshes/things/hanging_lamp_glow.glb",
+        "intensity": 1.5,
+        "model": "meshes/things/hanging_lamp.glb"
+      }
+    },
+    {
+      "id": "start-hu33",
+      "kind": "start",
+      "name": "Start",
+      "at": [-380, 460, 0],
+      "turn": [0, 90, 0]
+    }
+  ]
+}

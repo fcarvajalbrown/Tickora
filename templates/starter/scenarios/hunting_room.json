@@ -1,0 +1,11 @@
+{
+  "name": "wait in the passage no creature enters while the hunter walks its round",
+  "host": "starter-game",
+  "seed": 1,
+  "start": "hunting_room",
+  "inputs": [],
+  "run_to": 1200,
+  "expect": [
+    {"at": 1200, "entity": {"index": 0, "generation": 0}, "field": "player.outcome", "value": {"eq": "playing"}}
+  ]
+}
