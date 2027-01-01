@@ -9,6 +9,8 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 - **Step over a function** in the debugger: *Step Over*, and `step_over` of `tickora_debug`, go past what a line calls; *Next Line*, and `step_into`, go into it.
 - **Marks in the Graph panel**: a right click on a box marks it or takes the mark away, a dot shows it, and the box where the game stands is coloured.
 - **Marks for the game an agent plays alone**: `tickora_debug` with `"game": "alone"` marks a line or a box, and `tickora_step` ends there and tells where it stands, with the values and who called. New games start their server with the feature `live-debugging`; the game itself has none of it.
+
+- **Projects of an older Tickora** (`docs/design/old-projects.md`): the editor lists what would change and asks; a yes keeps a backup of the whole project, converts it and shows the list. An agent does the same with `tickora_open_project`, and `convert_project` without an editor, which also takes it back. Rooms drawn with letters become placed pieces. A project of a newer Tickora is refused and not touched.
 - **A debugger** in the editor (`docs/design/live-debugging.md`): while a level plays, the *Debugger* panel lists the events and functions that run, shows and changes what scripts keep, items and meters, and reads the chosen object. A click left of a line in the *Script* panel, or F9, stops the game there, with its variables and how it was called; then the next line, the line before, the next tick or on. Boxes of a graph are marked by name. Agents do the same with `tickora_debug`. A game built without the editor has none of it.
 - **A winch** (`docs/design/ropes-and-carts.md`): a rope is wound and let out by a wheel, a lever or a script, at a speed, between two ends with events. Its load holds when it is let go, or runs back. `rail_room` has one.
 - **Using things near a zoom area** (`docs/design/stick-and-zoom.md`): buttons, levers, loose things and an item of the pack, by the middle of the view or by a pointer that mouse and controller move. `socket_room` has a switchboard.
@@ -200,7 +202,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Changed
 
-- Rooms are no longer drawn with letters: the kind `tiles` is gone. An old level that has one still opens and stays as it is, and the editor, the game and the agent's tools say what to do. No released version had the kind. A floor whose `collision` is `none` can no longer be walked on. Saved games and recordings of the starter made before this do not fit any more (`docs/design/objects.md`, step 27).
+- Rooms are no longer drawn with letters: the kind `tiles` is gone. An old level with the letters of the starter is converted when the editor opens the project; any other still opens and stays as it is, and the editor, the game and the agent's tools say what to do. No released version had the kind. A floor whose `collision` is `none` can no longer be walked on. Saved games and recordings of the starter made before this do not fit any more (`docs/design/objects.md`, step 27).
 - A game made earlier with `tickora-new` no longer compiles against this engine. To keep such a game, or one with a map of letters, as it is, stay on commit c6472148, the last with letters. Otherwise change its own files:
   - `ways::wrong_way(file, (level, kinds), &way, there)` is now `wrong_way(&way, there)`.
   - `Around::lights_up` is gone; `Objects::lights_the_player` says whether a placed lamp shines on the player.

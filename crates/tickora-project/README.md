@@ -58,6 +58,7 @@ Each `Step` has its name, who made it, and for every change the command and the 
 - It deletes a file that was there when the project was opened only after `let_go` named it, which the editor does when the person agreed; any other that was deleted or moved makes it refuse. `was_undone` and `was_redone` take that leave back and give it again. A script that this project saved first, and that was undone since, is taken away again.
 - `look_outside` finds what another program changed since, and `take_outside` makes it one step. Where the same setting has an unsaved change, `Outside::clashes` holds both and the caller says which one stays.
 - `Backups` keeps dated copies of the files that changed in `work/editor/backups/`, and `bring_back` turns one into a step.
+- `Conversion::look` lists what a project of an older engine needs and `convert` does it after a backup of the whole project, or leaves every file as it was. `convert_project` is the command for it.
 - Links that leave the folder are not followed. `warnings` lists the ones it skipped.
 
 ## Kinds of a project

@@ -149,6 +149,7 @@ A function that is more than a list of steps is told without `do`, and `tickora_
 | `tickora_read_item`, `tickora_set_item` | The items of the project and every value one can hold; a new one, or changed values, each one step | The same |
 | `tickora_read_meter`, `tickora_set_meter` | The same for meters, such as fear or air | The same |
 | `tickora_rename` | Another name for an item, a meter or an object such as an arrival, followed wherever it is used, see [Another name](#another-name) | The same |
+| `tickora_open_project` with `"convert": true` | Opens a project of an older Tickora. Without it the answer is a refusal with the list of what would change. A backup of the whole project comes first, and `converted` tells what changed ([old-projects.md](design/old-projects.md)). Refused while an editor has the project open | The same |
 | `tickora_read_backups` | The backups of the project, what is in one, and one file as it was | The same |
 | `tickora_bring_back` | Brings back a whole backup. The person is asked first, see [Bringing a backup back](#bringing-a-backup-back) | Refused |
 | `tickora_new_project` | A whole new game from the engine's starter, through the same code as *New Project* in the editor, and opened in the server. It is on the disk at once. An editor that is open keeps its own project | The same |

@@ -185,6 +185,7 @@ A backup is a folder in `work/editor/backups/` with plain copies of the files, n
 | Before each Play | The same, with what is not saved yet. Nothing changed: no new backup |
 | Before saving, and before a change from outside is taken | The files that are written over or changed |
 | Before a backup is brought back | What is there now |
+| Before a project of an older Tickora is converted | The whole project without its assets. It is never removed by itself (`old-projects.md`) |
 | Before an agent deletes or writes over something the person changed and did not save, before a deletion he agreed to | All that is not saved, and what goes |
 | Before the person deletes or renames an item or a meter | The same, under its own reason, "Before you deleted or renamed something" |
 | Before Redo ends while it holds steps the person took back, by anything but his own next change: an agent's step, an agreed deletion, a file that another program changed, a backup brought back | The files as Redo would make them. The status bar says so. A change that makes no step, an agent's save and Play leave Redo as it is. When no copy can be made, the step of the agent is refused, and the change of the other program waits and the status bar says why |

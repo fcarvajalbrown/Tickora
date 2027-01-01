@@ -1914,3 +1914,18 @@ On `overnight/live-debugging`, `docs/design/live-debugging.md`. HPL2's page on d
 | Whose marks the game has that an agent plays alone | a. Its own, asked for with `"game": "alone"`, gone when the server ends (recommended: a mark of the person never stops a test of the agent). b. The same as in the editor | a | Nothing | `Session` in `tickora-mcp` |
 | Is the agent's server of a new game built for marks | a. Yes, by a feature in its `.mcp.json` (recommended: marks are there when needed; the game itself has none). b. Only when somebody adds it: scripts in the server then run 2 to 6 percent faster, by what was measured in the editor's program | a | Nothing | `live-debugging` in `.mcp.json` of the starter |
 | Marks in *Play in Window* | a. Leave it: the 3D view has them (recommended: it needs a line in both directions between two programs, and a word from you on which part knows which). b. Build it, as `docs/design/live-debugging.md` lists it | a | Nothing | Nothing is built |
+
+| *Next Line* at a call of another function | a. It goes in (built). b. Two buttons, into it and over it, as Godot has (recommended as the next step) | a | Nothing | `Debugger::follow` |
+| Marks in the game an agent plays alone | a. Only in the editor's Play (built, as the panel is). b. Also in `tickora_step` (recommended after the next step above) | a | Nothing | `debugging.rs` in `tickora-mcp` |
+
+## Old projects (open, for Felipe)
+
+On `overnight/old-projects`, `docs/design/old-projects.md`. Amnesia's public editor source names no version in a map and has no conversion, so nothing leads here.
+
+| Question | Options | Taken, and why | Amnesia | Undo |
+| --- | --- | --- | --- | --- |
+| When the number of a file format goes up. All are 0 today, so an old lamp that shines down without `hangs` and an old `cancel` cannot be told from new ones | a. Once, to 1, with the release of 1.0, and from then on with every change that gives an old file another meaning (recommended: one clear line between before and after 1.0, and no number changes until then). b. Now, for levels, so that lamps of older levels get their wire back by themselves. c. Never; only what shows in the file is converted | None: no number was raised. Only what shows in the file is converted | No number in maps | Nothing to undo |
+| Who says yes when an agent opens an old project | a. The agent, by calling again with `convert` true after it got the list; the whole project is backed up (recommended: it works with no editor open, and one command takes it back). b. Only a person, in the editor or by the command | a | Not applicable | `bring_up_to_date` in `editing.rs` of `tickora-mcp` |
+| Rooms from letters | a. Converted when they use the starter's letters and the project has the models (recommended: otherwise no old game can be played). b. Left alone with a message, as until now | a | It never had them | Take the step out of `Chain::engine` |
+| How long the backup of a conversion stays | a. For good, until you delete it (recommended: it is small, and the only way back). b. As the others, 30 days and 500 MB | a | Not applicable | `stays_for_good` in `backup.rs` |
+| Music files and scripts have no number at all | a. A number in music files with the first change of any format (recommended, with the first question). b. Leave them without | None | Not applicable | Nothing to undo |
