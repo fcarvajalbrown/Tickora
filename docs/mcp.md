@@ -137,6 +137,7 @@ The link is on `127.0.0.1` only and needs the secret word from `link.json`, whic
 | --- | --- |
 | `tickora_set_event` | Says what is done when something happens to an object or the level: `{"id": "trigger-m4kd", "when": "entered", "once": true, "do": [{"object": "door-n7qe", "action": "shut"}, {"wait": 1.5}, {"object": "Lamp", "action": "put_out"}]}`. `{"only_if": {"object": "Lamp", "reads": "is_lit"}, "otherwise": [{"say": "Too dark."}]}` ends the steps there when it is not so, and `{"remember": "the bang"}` is asked for with `{"only_if": {"remembered": "the bang"}}`. `{"only_if": {"has": "fuse", "least": 2}}` asks what the player carries. It writes the function and the line under `on` as one step. The Details panel of the editor makes the same change through the same code, so both refuse the same things |
 | `tickora_read_script`, `tickora_write_script` | The script of a level as text, or one function of it, for what is more than a list of steps. With `file` they read and write a script that all levels share, such as `scripts/doors.rhai`, or a graph, such as `levels/cellar.graph.json`; `files` lists them all |
+| `tickora_change_function` | Changes a function of a graph with all that runs it, as one step: `rename_to`; `boxes` and `name` make a new function of some boxes; `take`, `take_no_more` and `gives` change its values. `by_hand` names files that still have the old name. `tickora_check` lists what each function takes and gives |
 | `tickora_check` | Every mistake in a level with file, line and object, and who runs each function |
 | `tickora_read_material`, `tickora_set_material` | The materials of the project and every value one can hold; new ones, copies and changed values, each one step |
 
@@ -212,6 +213,7 @@ Every action of the editor, by where it is, beside the tool that does the same. 
 | --- | --- |
 | *When Something Happens*, *Changed By* | `tickora_set_event`, `tickora_read_script` |
 | *Script* | `tickora_read_script`, `tickora_write_script`, graphs too |
+| *Graph*: *Make a Function*, *Rename This Function*, *Add a Value* | `tickora_change_function` |
 | Warnings at the bottom | `tickora_check` |
 | *Material*: change, *New*, *Copy*, *Make Its Material*, *Take Off* | `tickora_set_material`, and the setting `material` of an object |
 | *Item*, *Meter*: change, *New*, rows of a list | `tickora_set_item`, `tickora_set_meter` |

@@ -40,6 +40,8 @@ The editor and the game share one thread, and a tick cannot be left in the middl
 6. *Values*: type a new one and press Enter. With an object chosen its readings show, and *Do* does one of its actions.
 7. A box of a graph: right click on it in the *Graph* panel, *Mark This Box*. A dot shows on its corner; *Take Its Mark Away* takes it back. When the box is reached, its graph opens, the box is coloured and says *The game stands here*. The *Debugger* panel has the same under *Marks*, *Mark a Box of a Graph*.
 
+A graph that runs a function of a graph is walked the same way: *Next Line* goes into the function and *Step Over* past it. *Here* lists the values it was given, and what each *run* box gave, as `run-k3f9 gives`. After a wait inside a function that its caller waits for, the callers are still told.
+
 Esc ends a standing game as it ends a running one.
 
 Marks are kept in `work/editor/debugger/marks.json` of the project, which git leaves out. A mark follows its line when others are written above it.

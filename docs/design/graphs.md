@@ -116,7 +116,72 @@ Run 52984528728, on GitHub's computers, Windows and Linux: the lint is clean, an
 - at zoom 0.14 the boxes are plain grey bars and nothing tells one from another
 - a wire that leads back to an earlier row runs behind the boxes between, and is hard to follow
 
-**Not built:** from G15 the boxes in `tickora_describe_kind`, the box in `tickora_object_events`, and the count of ten repairs by an agent. A function is removed by a button, and renamed only in the file. The *point at it* button of the Details panel is not beside the object of a box.
+**Not built:** from G15 the boxes in `tickora_describe_kind`, the box in `tickora_object_events`, and the count of ten repairs by an agent. A function is removed and renamed by a button. The *point at it* button of the Details panel is not beside the object of a box.
+
+## Functions with values of their own
+
+A function of a graph can take up to six values and give one. Any graph or script that reaches it can run it. In the panel, chosen boxes become a function.
+
+### What others have, and what a small horror game does with it
+
+| Engine | Functions | Used again | Waits inside, several ways out |
+| --- | --- | --- | --- |
+| Unreal, [best practices](https://dev.epicgames.com/documentation/en-us/unreal-engine/blueprint-best-practices-in-unreal-engine), [function libraries](https://dev.epicgames.com/documentation/en-us/unreal-engine/blueprint-function-libraries-in-unreal-engine) | Values in and out | Function libraries; macros need a macro library | A function has no waits and ends at once ([Epic](https://www.unrealengine.com/en-US/blog/managing-complexity-in-blueprints)). A macro may wait, and may have several ways in and out |
+| Godot's VisualScript, [3.5 pages](https://docs.godotengine.org/en/3.5/tutorials/scripting/visual_script/nodes_purposes.html), removed in 4.0 because [too few used it](https://godotengine.org/article/godot-4-will-discontinue-visual-scripting) | Values in, a *Return* box that ends it | Not looked into | Waits suspend the function. A condition has the exits *true*, *false* and *done* |
+| HPL2, [execution flow](https://wiki.frictionalgames.com/page/HPL2/ScriptReference/Execution_Flow) | Text. A function is a callback that the map or a timer calls by name | No include of its own; makers copied code from map to map or ran a preprocessor ([forum](https://forum.frictionalgames.com/printthread.php?tid=31236)) | A timer calls another function later |
+
+These were read as the pages or as what a search told of them. No project was opened.
+
+What such a game needs is our own judgement: the same scare with another lamp and door, "flicker, then go on", "does he carry enough of it", a door that slams in six rooms. So a function takes objects, may wait, and can answer yes or no.
+
+### What a maker draws
+
+| | In the file | What it does |
+| --- | --- | --- |
+| Takes | `"takes": [{"name": "lamp", "kind": "object"}]` in the function | Up to 6 values, each `object`, `number`, `yes_or_no` or `text`, in the order a script gives them |
+| Gives | `"gives": "yes_or_no"` in the function | One value, of the same four kinds |
+| *Give a Value* | `{"give": true}` | Ends the function with that value |
+| *Compare a Value* | `{"compare": 0, "is": "more", "to": 2}` | Exits *yes* and *no* |
+| *Run a Function* | `"with": {"lamp": "point_light-w8de"}` | What the function gets, one field each |
+| The same, *goes on when it is done* | `"until": "done"` | The box goes on only when the function has ended, its waits included |
+| A value led into a field | `"values": {"do-k3f9.object": "start.lamp", "compare-m2pq.compare": "run-c8rt"}` in the function | The field takes what the function was given, or what that *run* box gave. What is written in the field rests |
+
+- A script writes `run("enough", 2)` and gets the value back. An object is given as `object("Lamp")`.
+- Values are kept through a wait, in the save and in the hash, with the waiting call. Its box is then written with its way in, `run-a2b3:flicker/wait-k3f9`.
+- *cancel* goes by the function that was begun, so `cancel("scare")` also ends a wait inside what *scare* runs until it is done.
+- A graph in `graphs/` may still name no object. It takes one, which is why objects are a kind of value.
+
+### Where functions for every level lie
+
+`graphs/<name>.graph.json` was there: every level reads all of them, and their functions are in its one list of names. New is *For every level* in the panel, which puts a new function in `graphs/functions.graph.json`.
+
+### Macros: a function does their work
+
+| A macro of Unreal | Here |
+| --- | --- |
+| Waits inside, and the caller goes on after | *goes on when it is done* |
+| Several ways out | The function gives *yes* or *no*, or a number or text, and *Compare a Value* splits. Making a function of boxes with two ways out draws both by itself |
+| Keeps something from run to run, such as *only once* | *Remember* and *Check Something Remembered* |
+| Takes any sort of value | No. One kind for each value, so that a mistake can be told |
+
+So there is no second sort of thing to learn, and no macro was built. A way out that the caller is led to while the function goes on running is the one thing left out.
+
+### Limits
+
+- Functions inside functions are 8 deep at most, and a *run* counts two, with values and without. 10,000 operations hold for all of them together. A function that runs itself is stopped, also when it waits each time: each round lies one deeper.
+- Only functions of graphs take values. One of a script can give a value to a graph, and its kind is not checked before play.
+- Whether the object that is given can do what the function tells it is found while playing, not before.
+- A text that is handed over has up to 200 letters.
+- No sums in a graph, as before: a script does them.
+- A value is led into a field with a small list beside it, not with a wire. The list shows only where there is something to lead in.
+- The lines that show in the Viewport what acts on what do not follow an object that is given as a value.
+- Marks of the debugger go by the name of a function, so a mark in a renamed function is lost.
+
+### What was added to the file
+
+Members only; the format line is the same, and a graph without values is written with the same bytes. An older Tickora reads such a file, keeps what it does not know and says so. It runs the function without the values, and a *give* or *compare* box is a mistake there when it is reached.
+
+`values` was the name kept for this in "The file" above. The test for unknown members used that word as one nobody knows; it uses `remarks` now.
 
 ## Choices taken while Felipe was away
 
@@ -335,7 +400,7 @@ This form is what the plan assumes (question 8). `levels/cellar.graph.json`, for
 - **A file that cannot be read** stays on disk untouched, the project opens, and none of its functions run, as with a script.
 - **A box without a place** is put in a column by its distance from *Start*. So an agent need not think of places. They are written at the next save after the maker moved something.
 - Places are whole numbers from -100,000 to 100,000.
-- **Room for values on wires, 0.18.0:** a fourth list, `values`, from an entry of a box to what feeds it. An older file simply has none.
+- **Values** are a fourth list, `values`, from a field of a box to what feeds it, see "Functions with values of their own".
 
 ### Where graph files lie
 
@@ -368,7 +433,7 @@ That is question 2. All functions of a level, scripts and graphs, are one list o
 - *Ask* on `who` also offers `is_player` and `is_creature`, which are *no* when it is nobody. Any other question or action on nobody is a mistake while running, with the words the script gives.
 - An exit without a wire ends the function. So does a wire that leads to a box that is gone, with a message.
 - **Run** goes there and back: the called function runs, then the next box. If the called one has a wait, only its part before the wait has run by then.
-- **Not in 0.17.0:** `dice`, `setting`, sums, comments, functions with values of their own, boxes made from boxes. What needs them is written as a script function and called with *run*. That is what standing side by side is for.
+- **Not in 0.17.0:** `dice`, `setting`, sums, comments, boxes made from boxes. Functions with values of their own came later, see above. What needs them is written as a script function and called with *run*. That is what standing side by side is for.
 
 ## The runner
 

@@ -6,6 +6,8 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Added
 
+- **Functions of graphs with values of their own** (`docs/design/graphs.md`): a function takes up to six values, objects too, and gives one. A box that runs it has a field for each, goes on at once or when the function is done, and *Compare a Value* splits by what it gave. Scripts hand values over with `run("scare", object("Lamp"), 1.5)`. A wrong kind or count is told before play, and the debugger steps into and over them.
+- **Make a Function** in the Graph panel: chosen boxes become a function, a double click opens it, a new name reaches every caller, and *For every level* keeps it in `graphs/`. An agent has `tickora_change_function`.
 - **Step over a function** in the debugger: *Step Over*, and `step_over` of `tickora_debug`, go past what a line calls; *Next Line*, and `step_into`, go into it.
 - **Marks in the Graph panel**: a right click on a box marks it or takes the mark away, a dot shows it, and the box where the game stands is coloured.
 - **Marks for the game an agent plays alone**: `tickora_debug` with `"game": "alone"` marks a line or a box, and `tickora_step` ends there and tells where it stands, with the values and who called. New games start their server with the feature `live-debugging`; the game itself has none of it.

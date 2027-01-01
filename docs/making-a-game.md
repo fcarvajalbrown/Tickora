@@ -401,6 +401,20 @@ Carts carry him and give way to his body as they are. For a trolley to do so, sw
 
 **If it stands still beside them**, the terminal says that no rail is within 100 cm. [ropes-and-carts.md](design/ropes-and-carts.md) has the rest.
 
+### The same scare with another lamp: a function that takes values
+
+1. Draw the scare once in the *Graph* panel: a lamp goes out, a wait, a door shuts. Choose the boxes, with Ctrl and a click or a rectangle, right click one and take *Make a Function*. One box, *Run a Function*, stands in their place.
+2. Right click that box and take *Open the Function*, or double click it. Type a name under *Rename This Function*; all that runs it follows. *Back to ...* above the list returns.
+3. Under *Values It Takes* type `lamp`, leave *an object*, and press *Add a Value*. In the box of the lamp, the small list at the right of *object* now offers *lamp*.
+4. Back in the first graph, the *Run a Function* box has a field *lamp*. Choose the lamp there. Another *Run a Function* box gets another lamp.
+5. *goes on: when it is done* holds the box until the function has ended, its waits included.
+
+**To ask something:** choose *yes or no* under *Value It Gives* and end each way with a *Give a Value* box. After the *Run a Function* box put *Compare a Value*, and take what the function gives from the small list at its *value*.
+
+**For every level:** tick *For every level* before *Create*. The function goes to `graphs/`, where all levels can run it. It cannot name an object, so give it one as a value.
+
+A script does the same with `run("scare", object("Lamp"), 1.5)`, and `if run("enough", 2) { ... }`. A value of the wrong kind, or one too few, is told under the box before you play. [graphs.md](design/graphs.md) has the rest.
+
 ### The debugger
 
 When something in a level does not happen, or happens twice, play the level in the editor and open *Window > Debugger*.

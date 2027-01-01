@@ -1929,3 +1929,17 @@ On `overnight/old-projects`, `docs/design/old-projects.md`. Amnesia's public edi
 | Rooms from letters | a. Converted when they use the starter's letters and the project has the models (recommended: otherwise no old game can be played). b. Left alone with a message, as until now | a | It never had them | Take the step out of `Chain::engine` |
 | How long the backup of a conversion stays | a. For good, until you delete it (recommended: it is small, and the only way back). b. As the others, 30 days and 500 MB | a | Not applicable | `stays_for_good` in `backup.rs` |
 | Music files and scripts have no number at all | a. A number in music files with the first change of any format (recommended, with the first question). b. Leave them without | None | Not applicable | Nothing to undo |
+
+## Functions of graphs (open, for Felipe)
+
+On `overnight/graph-functions`, `docs/design/graphs.md`, "Functions with values of their own". Amnesia's scripts are text; a function there is called by its name from the map or a timer.
+
+| Question | Options | Taken, and why | Amnesia | Undo |
+| --- | --- | --- | --- | --- |
+| What the graph file gains | a. New members and two new boxes, with the same format line (recommended: old files keep their bytes, and an older Tickora opens a new file, keeps what it does not know and says so, but runs it without the values). b. The number goes up, so that an older Tickora refuses the file | a: `takes`, `gives`, `values`, `with`, `until`, boxes `give` and `compare` | No graph file | `read_function` and `read_step` in `graph.rs` of `tickora-project` |
+| Macros | a. None: a function may wait, its caller can go on when it is done, and its answer splits the way (recommended: one thing to learn instead of two). b. Macros beside functions, as Unreal has them | a | None | Nothing was built |
+| What a save and the hash gain | a. A waiting call keeps the values of its function (recommended: a wait goes on with the same lamp after a load). Calls without values are saved and hashed as before. b. Values are lost at a wait, and such a function may not wait | a | A timer keeps only a name and a time | `values` of `Call` in `waiting.rs` |
+| How a value is led into a field | a. A small list beside the field (recommended for now: it is clear at any zoom). b. Wires of a second colour between the boxes, as Unreal has them. The file is the same for both | a | Nothing | `led_into` in `graph_fields.rs` |
+| A new value of a function in the boxes that run it | a. Each gets a first value: this object, 0, no, or empty words (recommended: nothing breaks, as in Unreal). b. Each stays as it is and is told as a mistake until it is filled in | a | Nothing | `reshape_callers` in `graph_functions.rs` |
+| Can functions of scripts take values from a graph | a. No, only those of graphs (recommended: a script does not say of what kind they are). b. Yes, unchecked | a | Not applicable | `run_inside` in `language.rs` |
+| Where new functions for every level go | a. All into `graphs/functions.graph.json`, more files by hand (recommended: one place to look). b. The maker types a file name each time | a | No sharing between maps of its own | `FOR_EVERY_LEVEL` in `graph.rs` of the editor |
