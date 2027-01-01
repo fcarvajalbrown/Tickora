@@ -23,6 +23,7 @@ const THINNEST: Fx = Fx::ONE;
 const HANDHOLD: Fx = Fx::from_int(7);
 const REACH: Fx = Fx::from_int(300);
 const SLIPS_BEYOND: Fx = Fx::from_int(60);
+const SLACK_FROM: Fx = Fx::from_int(3);
 const COMES_DOWN: Fx = Fx::from_int(3);
 const GOES_BACK: Fx = Fx::from_int(1);
 const IS_PULLED_FROM: Fx = Fx::from_raw(Fx::ONE.raw() / 10 * 8);
@@ -142,16 +143,32 @@ impl RopePlan {
         }
     }
 
-    pub fn at_start(&self, plan: &[Row]) -> RopeState {
+    fn starts_at(&self, plan: &[Row]) -> Location {
         let held = plan.iter().find(|row| row.id == self.holds);
         let end = held.and_then(|row| match &row.body {
             Body::Loose(loose) => Some(loose.top(&loose.pose_at_start())),
             _ => None,
         });
+        end.unwrap_or(self.end)
+    }
+
+    pub fn at_start(&self, plan: &[Row]) -> RopeState {
+        let end = self.starts_at(plan);
         let segments = (self.long / Fx::from_int(LEAST_SEGMENT_CM)).floor_to_int();
         let segments = segments.clamp(LEAST_SEGMENTS, MOST_SEGMENTS) as u32;
+        let mut rope = Rope::between(self.top, end, self.long, segments);
+        let is_slack = length(minus(end, self.top)) + SLACK_FROM < self.long;
+        let is_free = !self.is_fixed && self.holds.is_empty();
+        let hangs_straight = is_free && (end.x, end.y) == (self.top.x, self.top.y);
+        if hangs_straight || is_slack && !is_free {
+            rope.settle(&RopeEnds {
+                start: Some(self.top),
+                end: Some(end).filter(|_| !is_free),
+                hand: None,
+            });
+        }
         RopeState {
-            rope: Rope::between(self.top, end.unwrap_or(self.end), self.long, segments),
+            rope,
             dropped: false,
             is_pulled: false,
             gives: Fx::ZERO,
@@ -159,9 +176,7 @@ impl RopePlan {
     }
 
     pub fn is_too_short(&self, rows: &[Row]) -> bool {
-        let start = self.at_start(rows);
-        let end = start.rope.points().last().unwrap_or_default();
-        length(minus(end, self.top)) > self.long + Fx::ONE
+        length(minus(self.starts_at(rows), self.top)) > self.long + Fx::ONE
     }
 }
 

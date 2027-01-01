@@ -8,9 +8,12 @@ use tickora_project::{Items, ObjectId, Saving, Warning, WhileReading};
 use tickora_render::{MeshInstance, Rotator};
 
 use crate::parts::Added;
+use crate::rigging::rigging;
 use crate::view::Source;
 
-fn drawn(source: Source) -> Vec<Drawn> {
+type Rigged = Vec<(ObjectId, MeshInstance)>;
+
+fn drawn(source: Source) -> (Vec<Drawn>, Rigged) {
     let setup = Setup {
         level: source.level,
         kinds: source.kinds,
@@ -25,8 +28,11 @@ fn drawn(source: Source) -> Vec<Drawn> {
     };
     let mut world = World::new();
     match Objects::open(&setup, &mut world) {
-        Ok(objects) => objects.drawn(&world).collect(),
-        Err(_) => Vec::new(),
+        Ok(objects) => (
+            objects.drawn(&world).collect(),
+            rigging(source, &objects, &world),
+        ),
+        Err(_) => Default::default(),
     }
 }
 
@@ -39,7 +45,13 @@ fn about(id: &str, reason: String) -> Warning {
 
 pub fn add_placed_models(source: Source, added: &mut Added) {
     let drawn_by_the_game: BTreeSet<ObjectId> = added.meshes.keys().cloned().collect();
-    for thing in drawn(source).iter().filter(|thing| thing.glow.is_none()) {
+    let (things, rigged) = drawn(source);
+    for (id, instance) in rigged {
+        if !drawn_by_the_game.contains(&id) {
+            added.meshes.entry(id).or_default().push(instance);
+        }
+    }
+    for thing in things.iter().filter(|thing| thing.glow.is_none()) {
         let Ok(id) = ObjectId::new(&thing.id) else {
             continue;
         };

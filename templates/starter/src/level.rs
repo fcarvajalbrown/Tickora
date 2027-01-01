@@ -29,7 +29,7 @@ use tickora_project::{
     level_file, level_kinds, level_names, meter_file, missing_words, project_items,
     project_languages, project_meters, scripts_for, texts_of_the_game,
 };
-use tickora_render::{PerspectiveCamera, Scene3};
+use tickora_render::{MeshInstance, PerspectiveCamera, Scene3};
 
 use crate::hanging::about_lights_that_hung_by_themselves;
 use crate::{assets, screens, sounds, tuning};
@@ -338,6 +338,16 @@ impl Plan {
         let mut placed = Added::default();
         add_placed_models(self.source(assets), &mut placed);
         placed.warnings
+    }
+
+    pub fn rigging(
+        &self,
+        assets: &AssetSet,
+        objects: &Objects,
+        world: &World,
+    ) -> impl Iterator<Item = MeshInstance> {
+        let drawn = tickora_level::rigging(self.source(assets), objects, world);
+        drawn.into_iter().map(|(_, instance)| instance)
     }
 
     pub fn empty_scene(&self, camera: PerspectiveCamera) -> Scene3 {

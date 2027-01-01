@@ -131,9 +131,9 @@ pub(crate) fn acts_at_once(kind: &str, setting: &str) -> bool {
             "sleeper_material",
         ],
         "cart" => &[
-            "brakes", "by_hand", "fastest", "loudness", "shove", "slows", "weight",
+            "brakes", "by_hand", "fastest", "loudness", "material", "shove", "slows", "weight",
         ],
-        "trolley" => &["can_be_held", "grips", "loudness", "rolls"],
+        "trolley" => &["can_be_held", "grips", "loudness", "material", "rolls"],
         "wheel" => &["locked_text", "loudness"],
         "echo_zone" => &[
             "amount", "delay", "dullness", "fade", "priority", "ring", "size",

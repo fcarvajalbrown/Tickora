@@ -9,6 +9,7 @@ use tickora_shapes::Shapes;
 use crate::animations;
 use crate::decals;
 use crate::objects::{self, Table};
+use crate::rigging;
 use crate::view::{Part, Source, part_among};
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -100,6 +101,7 @@ impl Source<'_> {
             }
             parts.without_mesh.push(id.clone());
         }
+        parts.meshes.extend(rigging::tracks(self));
         for (id, reason) in decals::stick(&mut parts.meshes, &decals, self.assets) {
             parts.warnings.push(about(Some(&id), reason));
         }

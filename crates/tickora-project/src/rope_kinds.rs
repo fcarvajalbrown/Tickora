@@ -242,6 +242,7 @@ pub(crate) fn cart() -> Result<Kind, String> {
         amount(200.0),
         "In kilograms; a heavy one is slow to start and hard to stop",
     )?;
+    let kind = worn(kind, "material", "What a plain one is made of")?;
     let kind = flag(
         kind,
         "by_hand",
@@ -386,6 +387,7 @@ pub(crate) fn trolley() -> Result<Kind, String> {
         word("metal"),
         "What its deck is made of, for grip, bounce and how loud it strikes",
     )?;
+    let kind = worn(kind, "material", "What a plain one is made of")?;
     let kind = flag(
         kind,
         "can_be_held",

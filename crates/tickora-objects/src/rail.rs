@@ -132,61 +132,21 @@ fn unit(a: Location) -> Location {
     }
 }
 
-#[derive(Clone, Copy)]
-struct Heading {
-    flat: Location,
-    rises: Fx,
-}
-
 fn flat(a: Location) -> Location {
     Location::new(a.x, a.y, Fx::ZERO)
 }
 
-impl Heading {
-    fn along(way: Location) -> Heading {
-        Heading {
-            flat: unit(flat(way)),
-            rises: way.z / length(flat(way)).max(Fx::EPSILON),
-        }
-    }
-
-    fn between(self, next: Heading) -> Heading {
-        let (one, two) = (self.rises, next.rises);
-        let goes_on = one * two > Fx::ZERO;
-        let rises = if goes_on {
-            one * two * Fx::from_int(2) / (one + two)
-        } else {
-            Fx::ZERO
-        };
-        Heading {
-            flat: unit(plus(self.flat, next.flat)),
-            rises,
-        }
-    }
-
-    fn is_near(&self, other: &Heading) -> bool {
-        length(minus(self.flat, other.flat)) < STRAIGHT
-            && (self.rises - other.rises).abs() < STRAIGHT
-    }
-
-    fn over(&self, far: Fx) -> Location {
-        Location::new(self.flat.x * far, self.flat.y * far, self.rises * far)
-    }
-}
-
-fn bend(from: Location, to: Location, leaves: Heading, arrives: Heading) -> Vec<Location> {
-    let chord = minus(to, from);
-    let way = Heading::along(chord);
-    let far = length(flat(chord));
-    if far < Fx::ONE || way.is_near(&leaves) && way.is_near(&arrives) {
+fn bend(from: Location, to: Location, leaves: Location, arrives: Location) -> Vec<Location> {
+    let chord = flat(minus(to, from));
+    let far = length(chord);
+    let way = unit(chord);
+    let is_straight = |other: Location| length(minus(way, other)) < STRAIGHT;
+    if far < Fx::ONE || is_straight(leaves) && is_straight(arrives) {
         return vec![from, to];
     }
-    let (leaves, arrives) = (leaves.over(far), arrives.over(far));
-    (0..=PARTS_OF_A_BEND)
+    let (leaves, arrives) = (times(leaves, far), times(arrives, far));
+    let mut points: Vec<Location> = (0..=PARTS_OF_A_BEND)
         .map(|part| {
-            if part == PARTS_OF_A_BEND {
-                return to;
-            }
             let t = Fx::from_ratio(part, PARTS_OF_A_BEND);
             let (two, three) = (Fx::from_int(2), Fx::from_int(3));
             let (t2, t3) = (t * t, t * t * t);
@@ -197,7 +157,19 @@ fn bend(from: Location, to: Location, leaves: Heading, arrives: Heading) -> Vec<
             ];
             along.into_iter().fold(from, plus)
         })
-        .collect()
+        .collect();
+    let steps = points.windows(2).map(|two| length(minus(two[1], two[0])));
+    let steps: Vec<Fx> = steps.collect();
+    let whole = steps.iter().fold(Fx::ZERO, |sum, step| sum + *step);
+    let mut gone = Fx::ZERO;
+    for (point, step) in points.iter_mut().skip(1).zip(steps) {
+        gone += step;
+        point.z = from.z + (to.z - from.z) * (gone / whole);
+    }
+    if let Some(last) = points.last_mut() {
+        *last = to;
+    }
+    points
 }
 
 impl Bit {
@@ -280,11 +252,11 @@ impl Track {
             let at = rails[node].at;
             let before = ways.iter().find(|(_, to)| *to == node);
             let after = ways.iter().find(|(from, _)| *from == node);
-            let came = before.map(|(from, _)| Heading::along(minus(at, rails[*from].at)));
-            let goes = after.map(|(_, to)| Heading::along(minus(rails[*to].at, at)));
+            let came = before.map(|(from, _)| unit(flat(minus(at, rails[*from].at))));
+            let goes = after.map(|(_, to)| unit(flat(minus(rails[*to].at, at))));
             match (came, goes) {
-                (Some(came), Some(goes)) => came.between(goes),
-                (one, other) => one.or(other).unwrap_or(Heading::along(at)),
+                (Some(came), Some(goes)) => unit(plus(came, goes)),
+                (one, other) => one.or(other).unwrap_or_default(),
             }
         };
         for (from, to) in &ways {

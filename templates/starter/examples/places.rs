@@ -48,7 +48,7 @@ const fn under_water(view: View) -> View {
     }
 }
 
-const PLACES: [View; 36] = [
+const PLACES: [View; 40] = [
     view("start", "cellar", [2_540.0, 260.0], 140.0, -8.0),
     view("hall", "cellar", [1_300.0, 1_120.0], 90.0, -4.0),
     view("way_out", "cellar", [300.0, 960.0], -90.0, 4.0),
@@ -97,6 +97,10 @@ const PLACES: [View; 36] = [
         0.0,
         0.0,
     )),
+    view("rails", "rail_room", [60.0, 560.0], -8.0, -6.0),
+    view("rails_switch", "rail_room", [760.0, 420.0], -14.0, -22.0),
+    view("rails_chain", "rail_room", [1_240.0, 820.0], -128.0, 2.0),
+    view("rails_flat_cart", "rail_room", [360.0, 660.0], 20.0, -18.0),
 ];
 
 fn played(level: &str, lamp_is_lit: bool) -> Result<Runner<Cellar>, String> {

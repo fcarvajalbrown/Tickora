@@ -1,0 +1,586 @@
+{
+  "format": "tickora-level 0",
+  "name": "Rail room",
+  "world": {
+    "bloom_strength": 2,
+    "bloom_threshold": 1.95,
+    "bloom_tint": [1, 0.95, 0.86],
+    "bloom_width": 1.5,
+    "exposure": 0.8,
+    "fog_density": 0.7,
+    "fog_end": 2400,
+    "fog_start": 300,
+    "grain": 0.08,
+    "pushes_things": true,
+    "saturation": 0.85,
+    "vignette": 0.35,
+    "white_point": 1.137
+  },
+  "objects": [
+    {
+      "id": "box_shape-rr01",
+      "kind": "box_shape",
+      "name": "Floor",
+      "folder": "Room",
+      "at": [900, 500, -20],
+      "set": {
+        "material": "materials/slate.material.json",
+        "size": [1840, 1040, 20]
+      }
+    },
+    {
+      "id": "box_shape-rr02",
+      "kind": "box_shape",
+      "name": "Ceiling",
+      "folder": "Room",
+      "at": [900, 500, 400],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [1840, 1040, 20]
+      }
+    },
+    {
+      "id": "box_shape-rr03",
+      "kind": "box_shape",
+      "name": "Left wall",
+      "folder": "Room",
+      "at": [900, -10, 0],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [1840, 20, 400]
+      }
+    },
+    {
+      "id": "box_shape-rr04",
+      "kind": "box_shape",
+      "name": "Right wall",
+      "folder": "Room",
+      "at": [900, 1010, 0],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [1840, 20, 400]
+      }
+    },
+    {
+      "id": "box_shape-rr05",
+      "kind": "box_shape",
+      "name": "Wall behind the start",
+      "folder": "Room",
+      "at": [-10, 500, 0],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [20, 1000, 400]
+      }
+    },
+    {
+      "id": "box_shape-rr06",
+      "kind": "box_shape",
+      "name": "Wall of the way out",
+      "folder": "Room",
+      "at": [1810, 500, 0],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [20, 1000, 400]
+      }
+    },
+    {
+      "id": "box_shape-rr07",
+      "kind": "box_shape",
+      "name": "Top of the ramp",
+      "folder": "Room",
+      "at": [75, 150, 0],
+      "set": {
+        "material": "materials/timber.material.json",
+        "size": [150, 260, 140]
+      }
+    },
+    {
+      "id": "box_shape-rr09",
+      "kind": "box_shape",
+      "name": "Stop of the main track",
+      "folder": "Room",
+      "at": [1690, 150, 0],
+      "set": {
+        "material": "materials/timber.material.json",
+        "size": [30, 160, 60]
+      }
+    },
+    {
+      "id": "box_shape-rr10",
+      "kind": "box_shape",
+      "name": "Stop of the side track",
+      "folder": "Room",
+      "at": [1690, 480, 0],
+      "set": {
+        "material": "materials/timber.material.json",
+        "size": [30, 160, 60]
+      }
+    },
+    {
+      "id": "box_shape-rr11",
+      "kind": "box_shape",
+      "name": "Post of the brake",
+      "folder": "Room",
+      "at": [700, 290, 0],
+      "set": {
+        "material": "materials/timber.material.json",
+        "size": [20, 30, 140]
+      }
+    },
+    {
+      "id": "box_shape-rr12",
+      "kind": "box_shape",
+      "name": "Post of the switch",
+      "folder": "Room",
+      "at": [900, 290, 0],
+      "set": {
+        "material": "materials/timber.material.json",
+        "size": [20, 30, 140]
+      }
+    },
+    {
+      "id": "box_shape-rr13",
+      "kind": "box_shape",
+      "name": "Post of the chain",
+      "folder": "Room",
+      "at": [1200, 680, 0],
+      "set": {
+        "material": "materials/timber.material.json",
+        "size": [20, 30, 140]
+      }
+    },
+    {
+      "id": "cart-rr30",
+      "kind": "cart",
+      "name": "Tub cart",
+      "folder": "Carts",
+      "at": [300, 150, 98],
+      "set": {
+        "bump_sound": "audio/thud_hard.wav",
+        "moving_sound": "audio/wood_slide.wav",
+        "starts_braked": true,
+        "stop_sound": "audio/thud_soft.wav",
+        "weight": 300
+      }
+    },
+    {
+      "id": "cart-rr31",
+      "kind": "cart",
+      "name": "Flat cart",
+      "folder": "Carts",
+      "at": [580, 780, 0],
+      "set": {
+        "bump_sound": "audio/thud_hard.wav",
+        "moving_sound": "audio/wood_slide.wav",
+        "shape": "flat",
+        "shove": 220,
+        "size": [170, 100, 24],
+        "stop_sound": "audio/thud_soft.wav"
+      }
+    },
+    {
+      "id": "creature-rr60",
+      "kind": "creature",
+      "name": "What the noise wakes",
+      "at": [1680, 920, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "alert_sound": "audio/creature_alert.wav",
+        "asleep": true,
+        "breath_sound": "audio/creature_breath.wav",
+        "caught_sound": "audio/caught.wav",
+        "mind": "hunter",
+        "step_sound": "audio/creature_step_1.wav",
+        "step_sound_2": "audio/creature_step_2.wav",
+        "step_sound_3": "audio/creature_step_3.wav"
+      }
+    },
+    {
+      "id": "exit-rr61",
+      "kind": "exit",
+      "name": "Way out",
+      "at": [1780, 300, 105],
+      "set": {
+        "size": [40, 200, 210]
+      }
+    },
+    {
+      "id": "lever-rr50",
+      "kind": "lever",
+      "name": "Lever of the brake",
+      "folder": "Levers",
+      "at": [700, 307, 110],
+      "turn": [0, 90, 0],
+      "set": {
+        "back_sound": "audio/lamp.wav",
+        "frame": "meshes/lever_plate.glb",
+        "model": "meshes/lever_handle.glb",
+        "pull_sound": "audio/thud_hard.wav"
+      },
+      "on": [
+        {
+          "when": "pulled",
+          "run": "lets_the_tub_go"
+        },
+        {
+          "when": "pushed_back",
+          "run": "holds_the_tub"
+        }
+      ]
+    },
+    {
+      "id": "lever-rr51",
+      "kind": "lever",
+      "name": "Lever of the switch",
+      "folder": "Levers",
+      "at": [900, 307, 110],
+      "turn": [0, 90, 0],
+      "set": {
+        "back_sound": "audio/lamp.wav",
+        "frame": "meshes/lever_plate.glb",
+        "model": "meshes/lever_handle.glb",
+        "pull_sound": "audio/thud_hard.wav"
+      },
+      "on": [
+        {
+          "when": "pulled",
+          "run": "sets_the_switch"
+        },
+        {
+          "when": "pushed_back",
+          "run": "sets_it_back"
+        }
+      ]
+    },
+    {
+      "id": "lever-rr52",
+      "kind": "lever",
+      "name": "Lever of the chain",
+      "folder": "Levers",
+      "at": [1188, 680, 110],
+      "turn": [0, 180, 0],
+      "set": {
+        "back_sound": "audio/lamp.wav",
+        "frame": "meshes/lever_plate.glb",
+        "model": "meshes/lever_handle.glb",
+        "pull_sound": "audio/thud_hard.wav"
+      },
+      "on": [
+        {
+          "when": "pulled",
+          "run": "drops_the_crate"
+        }
+      ]
+    },
+    {
+      "id": "loose_thing-rr33",
+      "kind": "loose_thing",
+      "name": "Crate on the trolley",
+      "folder": "Things",
+      "at": [345, 560, 25],
+      "set": {
+        "hard_hit_sound": "audio/thud_hard.wav",
+        "hit_sound": "audio/thud_soft.wav",
+        "model": "meshes/loose_crate.glb",
+        "size": [40, 40, 40],
+        "weight": 15
+      }
+    },
+    {
+      "id": "loose_thing-rr34",
+      "kind": "loose_thing",
+      "name": "Crate on the flat cart",
+      "folder": "Things",
+      "at": [625, 780, 31],
+      "set": {
+        "hard_hit_sound": "audio/thud_hard.wav",
+        "hit_sound": "audio/thud_soft.wav",
+        "model": "meshes/loose_crate.glb",
+        "size": [40, 40, 40],
+        "weight": 20
+      }
+    },
+    {
+      "id": "loose_thing-rr35",
+      "kind": "loose_thing",
+      "name": "Crate on the chain",
+      "folder": "Things",
+      "at": [1010, 520, 120],
+      "set": {
+        "hard_hit_sound": "audio/thud_hard.wav",
+        "hit_sound": "audio/thud_soft.wav",
+        "model": "meshes/loose_crate.glb",
+        "size": [40, 40, 40],
+        "weight": 80
+      }
+    },
+    {
+      "id": "point_light-rr70",
+      "kind": "point_light",
+      "name": "Lamp of the start",
+      "folder": "Lights",
+      "at": [330, 420, 330],
+      "set": {
+        "attenuation_radius": 900,
+        "color": [1, 0.78, 0.5],
+        "hangs": true,
+        "intensity": 1.5
+      }
+    },
+    {
+      "id": "point_light-rr71",
+      "kind": "point_light",
+      "name": "Lamp of the switch",
+      "folder": "Lights",
+      "at": [950, 330, 330],
+      "set": {
+        "attenuation_radius": 900,
+        "color": [1, 0.78, 0.5],
+        "hangs": true,
+        "intensity": 1.7
+      }
+    },
+    {
+      "id": "point_light-rr72",
+      "kind": "point_light",
+      "name": "Lamp of the landing",
+      "folder": "Lights",
+      "at": [900, 800, 330],
+      "set": {
+        "attenuation_radius": 900,
+        "color": [1, 0.78, 0.5],
+        "hangs": true,
+        "intensity": 1.5
+      }
+    },
+    {
+      "id": "point_light-rr73",
+      "kind": "point_light",
+      "name": "Lamp of the way out",
+      "folder": "Lights",
+      "at": [1560, 320, 330],
+      "set": {
+        "attenuation_radius": 900,
+        "color": [1, 0.78, 0.5],
+        "hangs": true,
+        "intensity": 1.7
+      }
+    },
+    {
+      "id": "rail-rr20",
+      "kind": "rail",
+      "name": "Top of the track",
+      "folder": "Tracks",
+      "at": [60, 150, 140],
+      "set": {
+        "next": "rail-rr21",
+        "rail_material": "materials/iron.material.json",
+        "sleeper_material": "materials/timber.material.json"
+      }
+    },
+    {
+      "id": "rail-rr21",
+      "kind": "rail",
+      "name": "Edge of the ramp",
+      "folder": "Tracks",
+      "at": [150, 150, 140],
+      "set": {
+        "next": "rail-rr22",
+        "rail_material": "materials/iron.material.json",
+        "sleeper_material": "materials/timber.material.json"
+      }
+    },
+    {
+      "id": "rail-rr22",
+      "kind": "rail",
+      "name": "Foot of the ramp",
+      "folder": "Tracks",
+      "at": [650, 150, 0],
+      "set": {
+        "next": "rail-rr23",
+        "rail_material": "materials/iron.material.json",
+        "sleeper_material": "materials/timber.material.json"
+      }
+    },
+    {
+      "id": "rail-rr23",
+      "kind": "rail",
+      "name": "Switch",
+      "folder": "Tracks",
+      "at": [950, 150, 0],
+      "set": {
+        "next": "rail-rr24",
+        "other_way": "rail-rr25",
+        "rail_material": "materials/iron.material.json",
+        "sleeper_material": "materials/timber.material.json",
+        "switch_sound": "audio/lock_turn.wav"
+      }
+    },
+    {
+      "id": "rail-rr24",
+      "kind": "rail",
+      "name": "End of the main track",
+      "folder": "Tracks",
+      "at": [1660, 150, 0],
+      "set": {
+        "rail_material": "materials/iron.material.json",
+        "sleeper_material": "materials/timber.material.json"
+      }
+    },
+    {
+      "id": "rail-rr25",
+      "kind": "rail",
+      "name": "Side track",
+      "folder": "Tracks",
+      "at": [1400, 480, 0],
+      "set": {
+        "next": "rail-rr26",
+        "rail_material": "materials/iron.material.json",
+        "sleeper_material": "materials/timber.material.json"
+      }
+    },
+    {
+      "id": "rail-rr26",
+      "kind": "rail",
+      "name": "End of the side track",
+      "folder": "Tracks",
+      "at": [1660, 480, 0],
+      "set": {
+        "rail_material": "materials/iron.material.json",
+        "sleeper_material": "materials/timber.material.json"
+      }
+    },
+    {
+      "id": "rail-rr27",
+      "kind": "rail",
+      "name": "Landing",
+      "folder": "Tracks",
+      "at": [480, 780, 0],
+      "set": {
+        "next": "rail-rr28",
+        "rail_material": "materials/iron.material.json",
+        "sleeper_material": "materials/timber.material.json"
+      }
+    },
+    {
+      "id": "rail-rr28",
+      "kind": "rail",
+      "name": "Far landing",
+      "folder": "Tracks",
+      "at": [1400, 780, 0],
+      "set": {
+        "rail_material": "materials/iron.material.json",
+        "sleeper_material": "materials/timber.material.json"
+      }
+    },
+    {
+      "id": "rope-rr40",
+      "kind": "rope",
+      "name": "Chain",
+      "folder": "Ropes",
+      "at": [960, 520, 400],
+      "set": {
+        "cut_sound": "audio/wood_break.wav",
+        "holds": "loose_thing-rr35",
+        "length": 245,
+        "look": "chain",
+        "material": "materials/iron.material.json",
+        "pull_sound": "audio/wood_slide.wav",
+        "thickness": 5
+      }
+    },
+    {
+      "id": "rope-rr41",
+      "kind": "rope",
+      "name": "Loose rope",
+      "folder": "Ropes",
+      "at": [200, 420, 400],
+      "set": {
+        "cut_sound": "audio/wood_break.wav",
+        "ends_at": [0, 0, -290],
+        "length": 290,
+        "pull_sound": "audio/wood_slide.wav"
+      }
+    },
+    {
+      "id": "rope-rr42",
+      "kind": "rope",
+      "name": "Slack rope",
+      "folder": "Ropes",
+      "at": [520, 985, 330],
+      "set": {
+        "by_hand": false,
+        "cut_sound": "audio/wood_break.wav",
+        "ends_at": [680, 0, 0],
+        "far_end": "fixed",
+        "length": 760,
+        "pull_sound": "audio/wood_slide.wav",
+        "thickness": 4
+      }
+    },
+    {
+      "id": "rope-rr43",
+      "kind": "rope",
+      "name": "Bell rope",
+      "folder": "Ropes",
+      "at": [640, 725, 400],
+      "set": {
+        "ends_at": [0, 0, -240],
+        "gives": 18,
+        "length": 240,
+        "pull_sound": "audio/key.wav",
+        "thickness": 2.5
+      },
+      "on": [
+        {
+          "when": "pulled",
+          "run": "sends_the_flat_cart"
+        }
+      ]
+    },
+    {
+      "id": "spot_light-rr74",
+      "kind": "spot_light",
+      "name": "Light on the chain",
+      "folder": "Lights",
+      "at": [960, 360, 380],
+      "turn": [-55, 90, 0],
+      "set": {
+        "attenuation_radius": 800,
+        "cast_shadows": true,
+        "color": [0.75, 0.9, 1],
+        "fov": 70,
+        "intensity": 1.6
+      }
+    },
+    {
+      "id": "start-rr62",
+      "kind": "start",
+      "name": "Start",
+      "at": [90, 500, 0]
+    },
+    {
+      "id": "trolley-rr32",
+      "kind": "trolley",
+      "name": "Trolley",
+      "folder": "Carts",
+      "at": [330, 560, 0],
+      "set": {
+        "hard_hit_sound": "audio/thud_hard.wav",
+        "hit_sound": "audio/thud_soft.wav"
+      }
+    },
+    {
+      "id": "wedge_shape-rr08",
+      "kind": "wedge_shape",
+      "name": "Ramp",
+      "folder": "Room",
+      "at": [400, 150, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "material": "materials/timber.material.json",
+        "size": [500, 260, 140]
+      }
+    }
+  ]
+}

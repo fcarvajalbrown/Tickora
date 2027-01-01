@@ -933,6 +933,7 @@ Stands on the nearest track within 100 cm of its place.
 | `shape` | `tub`, `flat` | `tub` | |
 | `size` | length, width, height in cm, from 20 | 130, 80, 90 | With its wheels, above the rails |
 | `weight` | kg, 20 to 5,000 | 200 | |
+| `material` | material file | none | Of a plain one |
 | `by_hand` | yes or no | yes | |
 | `starts_braked` | yes or no | no | |
 | `slows` | cm a second, 1 to 500 | 15 | Lost in a second as it rolls. Holds it on one degree for each 17 |
@@ -964,6 +965,7 @@ A loose thing with four wheels: the front ones turn, the back ones do not.
 | `rolls` | percent, 0.1 to 100 | 2 | Of its weight, holds it back ahead |
 | `grips` | percent, 0 to 200 | 70 | Of its weight, holds its back wheels against a push from the side |
 | `physical_material` | as for a loose thing | `metal` | |
+| `material` | material file | none | Of a plain one |
 | `can_be_held` | yes or no | yes | |
 | `hit_sound`, `hard_hit_sound` | sound file | none | |
 | `loudness` | percent, 0 to 100 | 100 | Of its blows |

@@ -19,9 +19,9 @@ const BARE: [f32; 4] = [0.5, 0.5, 0.5, 1.0];
 const MOST_KEPT: usize = 4_096;
 
 #[derive(Clone, PartialEq)]
-struct Worn {
-    material: String,
-    bumps: Option<Arc<Image>>,
+pub(crate) struct Worn {
+    pub material: String,
+    pub bumps: Option<Arc<Image>>,
 }
 
 #[derive(Clone)]
@@ -39,8 +39,12 @@ fn number(object: &Object, source: Source, name: &str) -> Option<f64> {
     }
 }
 
-fn material(object: &Object, source: Source) -> Result<Option<String>, String> {
-    let Some(Value::Text(file)) = object.get(source.kinds, "material") else {
+pub(crate) fn material(
+    object: &Object,
+    source: Source,
+    setting: &str,
+) -> Result<Option<String>, String> {
+    let Some(Value::Text(file)) = object.get(source.kinds, setting) else {
         return Ok(None);
     };
     if file.is_empty() {
@@ -56,7 +60,7 @@ fn material(object: &Object, source: Source) -> Result<Option<String>, String> {
     }
 }
 
-fn worn(material: Option<String>, assets: &AssetSet) -> Worn {
+pub(crate) fn worn(material: Option<String>, assets: &AssetSet) -> Worn {
     let material = material.unwrap_or_else(|| NAME.to_string());
     Worn {
         bumps: assets.normal_maps.get(&material).cloned(),
@@ -174,7 +178,7 @@ pub(crate) fn part(object: &Object, source: Source, shapes: &Shapes) -> Result<P
         return Err("is cut away whole by the holes in it, so nothing is left of it".to_string());
     }
     let mut reason = None;
-    let own = material(object, source).unwrap_or_else(|said| {
+    let own = material(object, source, "material").unwrap_or_else(|said| {
         reason = Some(said);
         None
     });
@@ -189,7 +193,7 @@ pub(crate) fn part(object: &Object, source: Source, shapes: &Shapes) -> Result<P
         let hole = ObjectId::new(id).ok();
         let hole = hole.and_then(|id| source.level.object(&id));
         let theirs = hole.and_then(|hole| {
-            let material = material(hole, source).ok().flatten()?;
+            let material = material(hole, source, "material").ok().flatten()?;
             Some((material, number(hole, source, "picture_size")?))
         });
         let (material, size) = match theirs {

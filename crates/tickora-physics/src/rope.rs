@@ -17,6 +17,8 @@ const MOVED: Fx = Fx::from_raw(Fx::ONE.raw() / 50);
 const PRESSED: Fx = Fx::from_raw(Fx::ONE.raw() / 2);
 const RUBS: Fx = Fx::from_raw(Fx::ONE.raw() / 2);
 const MOST_IN_A_TICK: Fx = Fx::from_int(50);
+const TICKS_TO_SETTLE: u32 = 400;
+const SETTLING_KEEPS: Fx = Fx::from_raw(Fx::ONE.raw() / 10 * 9);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RopePoint {
@@ -76,6 +78,24 @@ impl Rope {
             still_ticks: 0,
             asleep: false,
         }
+    }
+
+    pub fn settle(&mut self, ends: &RopeEnds) {
+        let nothing = PhysicsWorld::new();
+        let tuning = RopeTuning {
+            radius: Fx::ONE,
+            keeps_speed: SETTLING_KEEPS,
+        };
+        for _ in 0..TICKS_TO_SETTLE {
+            self.step(&nothing, &tuning, ends, &[], &[]);
+            if self.asleep {
+                return;
+            }
+        }
+        for point in &mut self.points {
+            point.before = point.at;
+        }
+        self.still_ticks = 0;
     }
 
     pub fn points(&self) -> impl ExactSizeIterator<Item = Location> + '_ {
