@@ -2,7 +2,7 @@ use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
 
 use crate::grid::{Grid, Tile};
-use crate::mover::approach;
+use crate::mover::{approach, distance};
 
 pub trait Place {
     fn grid(&self) -> &Grid;
@@ -39,6 +39,18 @@ pub trait Place {
             .tiles()
             .filter(|tile| is_reached(*tile))
             .collect()
+    }
+
+    fn is_dead_end(&self, tile: Tile) -> bool {
+        self.grid().is_dead_end(tile)
+    }
+
+    fn away(&self, from: Location, to: Location) -> Fx {
+        distance(from, to)
+    }
+
+    fn tiles_apart(&self, here: Tile, there: Tile) -> u32 {
+        here.row.abs_diff(there.row) + here.column.abs_diff(there.column)
     }
 }
 

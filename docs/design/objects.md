@@ -636,7 +636,28 @@ It finds its way on points, never on letters. As built in step 14:
 - Each door knows the points that its shut leaf covers (`Gates` in `crates/tickora-play/src/nav.rs`) and the points its leaf sweeps over. The points of a door are closed while no creature may open or break it: locked, set to `stops` and shut, or switched off and not open.
 - A door that is broken or open closes nothing.
 
-What stays for `physics.md` step 33 is points kept in a file, and two floors above each other, because `Nodes` holds one point for each square of 40 cm. The game is told when that happens: "two floors lie above each other here; the creature uses only one", with the place. Two floors that no creature can walk between are no fault: each has points of its own.
+What stays for `physics.md` step 33 is points kept in a file.
+
+#### Floors above each other
+
+A creature uses every floor it can walk to: a house with stairs, a bridge and the ground under it. A square of 40 cm holds one point for each floor, and `Tile` has a third number, `floor`, counted from the lowest point of its square. It names a point and says nothing about storeys: a landing with nothing under it is 0.
+
+- **Apart** means 160 cm or more in height, the height of a standing person less the highest step (`CharacterTuning::floors_apart`). Nothing that can be stood on lies closer above something else that can. Nearer points of neighbouring squares are joined, and the search has tried that step both ways; farther ones never are.
+- **Walking.** A straight line to a point ahead counts only when it ends on that point's floor. So nobody walks under a goal and takes it for reached.
+- **Sight and hearing.** The level blocks sight as before. How far off a player or a noise is counts the height when it is on another floor, so a noise on the floor above is not beside the creature.
+- **Staying and searching.** For places on another floor the way on foot counts. It searches upstairs only when the stairs are near.
+- **Doors and no-go areas** close points by their own height, so each acts on its own floor.
+
+| Others | How they do it | Taken |
+| --- | --- | --- |
+| HPL2 and Amnesia (`AINodeGenerator.cpp`, `AINodeContainer.cpp`, `AStar.cpp`, `LuxEnemyPathfinder.cpp`) | A ray from top to bottom every grid step leaves a node on each floor it goes through. A flat grid only finds the nodes near a place; each cell has a list of them. Nodes are joined when they differ little in height (0.41 m for an enemy of Amnesia) and the way is free. Distances count the height | A list for each square, joining by height and a free way, distances with height |
+| Recast (`rcCompactHeightfield`) | Each column names its first span and their number. Each span keeps four neighbours, each with its layer, joined when the step is low enough and there is room to stand | This very layout: `first_of_column` and four neighbours for each point in `nav.rs` |
+| Detour (`findNearestPoly`) | Above or below a polygon, only a height beyond the step counts as distance | The nearest floor in height is chosen first in each square |
+| Crates: `rerecast`, `landmass`, `polyanya` | Navigation meshes | None. They would be a new library and a second kind of map, and creatures, doors, no-go areas and saves here all work on points |
+
+Saves and recorded games: the lowest floor is written and hashed as before there were floors, so an old save reads and a level with one floor keeps its hashes. In a level where a creature can now walk to a second floor, it goes other ways than before: an old save loads and goes on from there, but a recording of it does not play the same. So it is too where a floor ends at a drop of 160 cm or more, because its edge has points now.
+
+One limit stays: where a stair or a ramp is open at its side, the squares at its edge may have no points, as next to any ledge. Make it at least 120 cm wide.
 
 ### Item
 

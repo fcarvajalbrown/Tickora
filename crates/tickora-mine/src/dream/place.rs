@@ -339,7 +339,7 @@ fn stand_pillars(rng: &mut Rng) -> Vec<Pillar> {
 }
 
 fn free_corner(pillar: &Pillar, links: &[Link], rng: &mut Rng) -> Option<Tile> {
-    let Tile { row, column } = pillar.middle;
+    let Tile { row, column, .. } = pillar.middle;
     let mut corners: Vec<Tile> = [(-1, -1), (-1, 1), (1, -1), (1, 1)]
         .map(|(down, right)| Tile::new(row + down, column + right))
         .into();
@@ -459,7 +459,7 @@ fn text(pillars: &[Pillar], links: &[Link]) -> String {
     }
     fill(CAGE_ROWS, GALLERY_COLUMNS, CAGE_CELL);
     for pillar in pillars {
-        let Tile { row, column } = pillar.middle;
+        let Tile { row, column, .. } = pillar.middle;
         let level = pillar.level as usize;
         fill([row - 1, row + 1], [column - 1, column + 1], GROUND[level]);
         let bell = pillar.bell;

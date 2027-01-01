@@ -118,8 +118,8 @@ fn lanterns() -> Vec<Vec<Scene3>> {
 }
 
 fn events() -> Vec<(&'static str, Scene3)> {
-    const WEAK: Tile = Tile { row: 6, column: 10 };
-    const ARCH: Tile = Tile { row: 23, column: 3 };
+    const WEAK: Tile = Tile::new(6, 10);
+    const ARCH: Tile = Tile::new(23, 3);
     let gallery = ((7.7, 10.0), 0.0);
     let stair = ((20.6, 3.0), 180.0);
     let lift = ((3.2, 23.0), 0.0);

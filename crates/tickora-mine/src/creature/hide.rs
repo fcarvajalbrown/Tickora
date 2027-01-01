@@ -255,7 +255,7 @@ mod tests {
     use super::*;
     use crate::{Start, Tile};
 
-    const PLACE: Tile = Tile { row: 11, column: 7 };
+    const PLACE: Tile = Tile::new(11, 7);
 
     fn body() -> Body {
         let mine = Mine::starting(1, Start::Underground).with_the_hide_at(PLACE);

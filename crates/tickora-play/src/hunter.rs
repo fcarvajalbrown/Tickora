@@ -203,23 +203,24 @@ pub struct Hunter {
     pub sent: Option<Order>,
 }
 
-struct Ground<'a> {
+struct Ground<'a, P> {
+    place: &'a P,
     grid: &'a Grid,
     here: Tile,
-    distances: Vec<Option<u32>>,
+    steps: Box<dyn Fn(Tile) -> Option<u32> + 'a>,
     light: Option<&'a BTreeSet<Tile>>,
     lure: Option<Lure>,
     brief: Brief<'a>,
     clear_tiles: u32,
 }
 
-impl Ground<'_> {
+impl<P: Place> Ground<'_, P> {
     fn reaches(&self, tile: Tile) -> bool {
         self.steps_to(tile).is_some()
     }
 
     fn steps_to(&self, tile: Tile) -> Option<u32> {
-        self.grid.distance_in(&self.distances, tile)
+        (self.steps)(tile)
     }
 
     fn dark(&self, tile: Tile) -> bool {
@@ -227,10 +228,9 @@ impl Ground<'_> {
     }
 
     fn choices(&self, wanted: impl Fn(Tile) -> bool) -> Vec<Tile> {
-        self.grid
-            .tiles()
-            .filter(|tile| *tile != self.here && self.reaches(*tile) && wanted(*tile))
-            .collect()
+        let mut choices = self.place.tiles_reached_from(self.here);
+        choices.retain(|tile| *tile != self.here && wanted(*tile));
+        choices
     }
 
     fn is_clear(&self, tile: Tile) -> bool {
@@ -238,7 +238,7 @@ impl Ground<'_> {
     }
 
     fn hides(&self, tile: Tile) -> bool {
-        self.grid.is_dead_end(tile)
+        self.place.is_dead_end(tile)
     }
 }
 
@@ -375,9 +375,10 @@ impl Hunter {
                 picks: body.drone_picks,
             });
         let ground = Ground {
+            place,
             grid,
             here,
-            distances: grid.walking_distances(here),
+            steps: Box::new(place.steps_to(here)),
             light: senses.shunned_light,
             lure,
             brief,
@@ -389,7 +390,7 @@ impl Hunter {
         let mut lesson = Lesson::default();
 
         let in_sight = sees(place, body, self.facing, from, quarry);
-        self.notice = noticed(tuning, self.notice, in_sight, from, quarry.at);
+        self.notice = noticed(tuning, self.notice, in_sight, place.away(from, quarry.at));
         let notices = in_sight && self.notice >= tuning.notice_full && ground.reaches(there);
         self.sees_quarry = notices;
 
@@ -399,9 +400,9 @@ impl Hunter {
             .map(|noise| (place.tile_of(noise.at), noise.at))
             .filter(|(tile, _)| ground.reaches(*tile));
         let hears_it_near =
-            heard.is_some_and(|(_, at)| distance(from, at) < Fx::from_int(tuning.ear_hunts_cm));
+            heard.is_some_and(|(_, at)| place.away(from, at) < Fx::from_int(tuning.ear_hunts_cm));
         let heard = heard.map(|(tile, _)| tile);
-        self.count_the_stay(tuning, here, notices);
+        self.count_the_stay(tuning, here, place.tiles_apart(here, self.post), notices);
         self.take_the_order(brief, rng);
 
         let answered = heard.is_some() && !notices;
@@ -490,8 +491,8 @@ impl Hunter {
         loud || self.act.mode() == Mode::Hunt || !shy && !called_off
     }
 
-    fn count_the_stay(&mut self, tuning: &HunterTuning, here: Tile, notices: bool) {
-        if steps(here, self.post) > tuning.stay_tiles || notices {
+    fn count_the_stay(&mut self, tuning: &HunterTuning, here: Tile, strayed: u32, notices: bool) {
+        if strayed > tuning.stay_tiles || notices {
             self.post = here;
             self.stayed = 0;
         } else {
@@ -517,7 +518,7 @@ impl Hunter {
         tuning: &HunterTuning,
         act: Act,
         before: Act,
-        ground: &Ground,
+        ground: &Ground<impl Place>,
         rng: &mut Rng,
     ) {
         let shy = ground.light.is_some();
@@ -564,7 +565,7 @@ impl Hunter {
         &mut self,
         tuning: &HunterTuning,
         act: Act,
-        ground: &Ground,
+        ground: &Ground<impl Place>,
         rng: &mut Rng,
     ) -> bool {
         let shy = ground.light.is_some();
@@ -618,7 +619,7 @@ impl Hunter {
         false
     }
 
-    fn spot_in_the_area(&self, ground: &Ground, rng: &mut Rng) -> Tile {
+    fn spot_in_the_area(&self, ground: &Ground<impl Place>, rng: &mut Rng) -> Tile {
         let Some(Order::Sweep(area)) = self.sent else {
             return ground.here;
         };
@@ -629,7 +630,7 @@ impl Hunter {
             .unwrap_or(ground.here)
     }
 
-    fn hiding_place(&self, ground: &Ground, rng: &mut Rng) -> Tile {
+    fn hiding_place(&self, ground: &Ground<impl Place>, rng: &mut Rng) -> Tile {
         let Some(Order::Sweep(area)) = self.sent else {
             return ground.here;
         };
@@ -645,8 +646,7 @@ impl Hunter {
     pub fn hash_into(&self, hasher: &mut StateHasher) {
         hasher.write_len_prefixed(self.act.name().as_bytes());
         for tile in [self.target, self.facing, self.lost_at, self.post] {
-            hasher.write_i32(tile.row);
-            hasher.write_i32(tile.column);
+            tile.hash_into(hasher);
         }
         for count in [self.timer, self.notice, self.spots, self.stayed] {
             hasher.write_u32(count);
@@ -667,24 +667,24 @@ fn way_out(place: &impl Place, here: Tile, quarry: Location) -> Tile {
         .unwrap_or(here)
 }
 
-fn noticed(tuning: &HunterTuning, notice: u32, seen: bool, from: Location, at: Location) -> u32 {
+fn noticed(tuning: &HunterTuning, notice: u32, seen: bool, away: Fx) -> u32 {
     if !seen {
         return notice.saturating_sub(tuning.notice_fades);
     }
-    if distance(from, at) <= Fx::from_int(tuning.notice_near_cm) {
+    if away <= Fx::from_int(tuning.notice_near_cm) {
         return tuning.notice_full;
     }
     (notice + 1).min(tuning.notice_full)
 }
 
-fn within_the_dark(ground: &Ground, target: Tile) -> bool {
+fn within_the_dark(ground: &Ground<impl Place>, target: Tile) -> bool {
     let through = ground
         .grid
         .walking_distances_through(ground.here, |tile| ground.dark(tile));
     ground.grid.distance_in(&through, target).is_some()
 }
 
-fn skulk(ground: &Ground, rng: &mut Rng) -> Tile {
+fn skulk(ground: &Ground<impl Place>, rng: &mut Rng) -> Tile {
     let through = ground
         .grid
         .walking_distances_through(ground.here, |tile| ground.dark(tile));
@@ -695,27 +695,32 @@ fn skulk(ground: &Ground, rng: &mut Rng) -> Tile {
         .unwrap_or(ground.here)
 }
 
-fn home(ground: &Ground, rng: &mut Rng) -> Tile {
+fn home(ground: &Ground<impl Place>, rng: &mut Rng) -> Tile {
     let ends = ground.choices(|tile| ground.dark(tile) && ground.hides(tile));
     pick_near(ground.grid, &ends, ground.lure, rng).unwrap_or_else(|| skulk(ground, rng))
 }
 
-fn next_prowl(ground: &Ground, shy: bool, rng: &mut Rng) -> Tile {
+fn next_prowl(ground: &Ground<impl Place>, shy: bool, rng: &mut Rng) -> Tile {
     if shy {
         return skulk(ground, rng);
     }
     pick_near(ground.grid, &ground.choices(|_| true), ground.lure, rng).unwrap_or(ground.here)
 }
 
-fn combed(tuning: &HunterTuning, ground: &Ground, lost_at: Tile, rng: &mut Rng) -> Tile {
-    let near = |tile: Tile| steps(tile, lost_at) <= tuning.comb_tiles;
+fn combed(
+    tuning: &HunterTuning,
+    ground: &Ground<impl Place>,
+    lost_at: Tile,
+    rng: &mut Rng,
+) -> Tile {
+    let near = |tile: Tile| ground.place.tiles_apart(tile, lost_at) <= tuning.comb_tiles;
     pick(&ground.choices(|t| near(t) && ground.hides(t)), rng)
         .filter(|_| rng.below(3) > 0)
         .or_else(|| pick(&ground.choices(near), rng))
         .unwrap_or(ground.here)
 }
 
-fn far_from_the_post(tuning: &HunterTuning, ground: &Ground, rng: &mut Rng) -> Tile {
+fn far_from_the_post(tuning: &HunterTuning, ground: &Ground<impl Place>, rng: &mut Rng) -> Tile {
     let far = ground.choices(|tile| {
         ground
             .steps_to(tile)

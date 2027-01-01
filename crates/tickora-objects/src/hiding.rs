@@ -6,7 +6,6 @@ use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
 use tickora_core::noise::{Location, Noise};
 use tickora_physics::{CharacterInput, CharacterMovement};
-use tickora_play::mover::distance;
 use tickora_play::stalker::{Heard, Quarry};
 use tickora_play::{Mode, Mover, MoverTuning, Place, Prompt, StalkerTuning};
 use tickora_project::{Hundredths, Object};
@@ -390,7 +389,7 @@ impl<'a> Sought<'a> {
     }
 
     fn is_before(around: &Around, at: Location, front: Location) -> bool {
-        distance(at, front) <= Fx::from_int(REACHES_IN_CM)
+        around.away(at, front) <= Fx::from_int(REACHES_IN_CM)
             || around.tile_of(at) == around.tile_of(front)
     }
 
@@ -497,7 +496,7 @@ fn chosen(
         _ => None,
     });
     let near = spots.filter_map(|(row, spot)| {
-        let away = distance(creature.at, spot.front());
+        let away = around.away(creature.at, spot.front());
         let is_near = away <= spot.looked_into_within;
         let is_near = is_near && is_reached(around.tile_of(spot.front()));
         is_near.then_some((away, row.id.as_str(), spot.looked_into))

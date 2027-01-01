@@ -167,9 +167,9 @@ fn staged(view: &View, staging: Staging) -> Result<Scene3, String> {
 type Staging = fn(Mine) -> Mine;
 
 fn events() -> Vec<(View, Staging)> {
-    const WEAK: Tile = Tile { row: 6, column: 10 };
-    const WEAK_SIDE: Tile = Tile { row: 3, column: 15 };
-    const ARCH: Tile = Tile { row: 23, column: 3 };
+    const WEAK: Tile = Tile::new(6, 10);
+    const WEAK_SIDE: Tile = Tile::new(3, 15);
+    const ARCH: Tile = Tile::new(23, 3);
     let gallery = (7.7, 10.0);
     let side = (3.0, 13.0);
     let stair = (20.6, 3.0);
@@ -292,7 +292,7 @@ fn creature_views() -> Vec<(View, Act)> {
 }
 
 fn hide_views() -> Result<Vec<(String, Scene3)>, String> {
-    const PLACE: Tile = Tile { row: 9, column: 7 };
+    const PLACE: Tile = Tile::new(9, 7);
     let body_in = |eye: [f64; 3]| {
         let mine = Mine::starting(1, Start::Underground).with_the_hide_at(PLACE);
         creature::hide::Body::of(&mine, 0, eye).expect("it hangs there")
@@ -452,10 +452,7 @@ fn dream_views() -> Vec<(String, Scene3)> {
 
 fn mare_views() -> Vec<(String, Scene3)> {
     use creature::mare;
-    const HERS: Tile = Tile {
-        row: 38,
-        column: 16,
-    };
+    const HERS: Tile = Tile::new(38, 16);
     let night = |hers: Tile, his: Tile, yaw: i32, pitch: i32, lit: bool| {
         Mine::starting(1, Start::Dream)
             .dreaming(Dream::already_in_the_stable)

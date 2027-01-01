@@ -23,11 +23,33 @@ const PART: &str = "map";
 pub struct Tile {
     pub row: i32,
     pub column: i32,
+    #[serde(default, skip_serializing_if = "is_the_lowest")]
+    pub floor: u16,
+}
+
+fn is_the_lowest(floor: &u16) -> bool {
+    *floor == 0
 }
 
 impl Tile {
     pub const fn new(row: i32, column: i32) -> Tile {
-        Tile { row, column }
+        Tile {
+            row,
+            column,
+            floor: 0,
+        }
+    }
+
+    pub const fn on_floor(self, floor: u16) -> Tile {
+        Tile { floor, ..self }
+    }
+
+    pub fn hash_into(self, hasher: &mut StateHasher) {
+        hasher.write_i32(self.row);
+        hasher.write_i32(self.column);
+        if self.floor > 0 {
+            hasher.write_u32(self.floor.into());
+        }
     }
 
     pub fn neighbours(self) -> [Tile; 4] {
@@ -619,6 +641,41 @@ mod tests {
         let mut hasher = StateHasher::new();
         grid.hash_changes(&mut hasher);
         hasher.finish()
+    }
+
+    #[derive(serde::Serialize)]
+    struct TileBeforeFloors {
+        row: i32,
+        column: i32,
+    }
+
+    #[test]
+    fn the_lowest_floor_is_saved_and_hashed_as_before_there_were_floors() {
+        let (row, column) = (3, -7);
+        let lowest = Tile::new(row, column);
+        let saved = |value: &dyn Fn(&mut Parts)| {
+            let mut parts = Parts::default();
+            value(&mut parts);
+            parts
+        };
+        let before = TileBeforeFloors { row, column };
+        let mut before = saved(&|parts| parts.put("tile", &before).unwrap());
+        assert_eq!(saved(&|parts| parts.put("tile", &lowest).unwrap()), before);
+        assert_eq!(before.take::<Tile>("tile").unwrap(), lowest);
+        let upstairs = lowest.on_floor(1);
+        let mut after = saved(&|parts| parts.put("tile", &upstairs).unwrap());
+        assert_eq!(after.take::<Tile>("tile").unwrap(), upstairs);
+        let hash = |write: &dyn Fn(&mut StateHasher)| {
+            let mut hasher = StateHasher::new();
+            write(&mut hasher);
+            hasher.finish()
+        };
+        let as_before = hash(&|hasher| {
+            hasher.write_i32(row);
+            hasher.write_i32(column);
+        });
+        assert_eq!(hash(&|hasher| lowest.hash_into(hasher)), as_before);
+        assert_ne!(hash(&|hasher| upstairs.hash_into(hasher)), as_before);
     }
 
     #[test]

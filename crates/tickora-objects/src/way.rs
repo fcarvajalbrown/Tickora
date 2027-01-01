@@ -291,14 +291,21 @@ impl Around<'_> {
         near.sort_unstable_by_key(|(away, tile, _)| (*away, *tile));
         let mut points = near.into_iter().map(|(_, _, point)| point);
         points.find(|point| {
-            let body = self.person.body;
             let shut_out = |entity: Entity| is_door(entity) && !around_the_chest.contains(&entity);
             self.fits(*point)
                 && !self.crosses(from, *point, shut_out)
-                && body
-                    .walks_straight(self.physics, from, *point, &through)
-                    .is_some()
+                && self.walks_through(from, *point, &through)
         })
+    }
+
+    fn walks_through(&self, from: Location, to: Location, params: &QueryParams) -> bool {
+        let body = self.person.body;
+        let end = body.walks_straight(self.physics, from, to, params);
+        end.is_some_and(|end| self.nodes.is_on_one_floor(end, to))
+    }
+
+    fn walks(&self, from: Location, to: Location) -> bool {
+        self.walks_through(from, to, &on(Channel::Characters))
     }
 
     pub(crate) fn runs_over(
@@ -308,11 +315,16 @@ impl Around<'_> {
         tiles: impl Fn(Tile) -> bool,
     ) -> bool {
         let parts = (distance(from, to) / Fx::from_int(self.person.node_cm / 4)).floor_to_int() + 1;
+        let mut feet = from;
         (1..=parts).any(|part| {
             let share = Fx::from_ratio(part, parts);
-            let x = from.x + (to.x - from.x) * share;
-            let y = from.y + (to.y - from.y) * share;
-            tiles(self.grid().tile_at(x, y))
+            feet.x = from.x + (to.x - from.x) * share;
+            feet.y = from.y + (to.y - from.y) * share;
+            let spot = self.nodes.spot_at(feet);
+            spot.is_some_and(|(tile, point)| {
+                feet.z = point.z;
+                tiles(tile)
+            })
         })
     }
 
@@ -338,13 +350,10 @@ impl Around<'_> {
                 blocked_at: None,
             };
         }
-        let body = self.person.body;
-        let characters = on(Channel::Characters);
         let mut ahead = route.len();
         while ahead > 0 {
             let to = route[ahead - 1];
-            let end = body.walks_straight(self.physics, from, to, &characters);
-            if end.is_some() && !self.runs_over(from, to, &keeps_off) {
+            if self.walks(from, to) && !self.runs_over(from, to, &keeps_off) {
                 return Walk {
                     to: approach(from, to, speed),
                     blocked_at: None,
@@ -355,10 +364,7 @@ impl Around<'_> {
         let free = self
             .nodes
             .near(from, self.person.node_cm * 2, self.person.arms_cm)
-            .filter(|(tile, point)| {
-                let end = body.walks_straight(self.physics, from, *point, &characters);
-                end.is_some() && !keeps_off(*tile)
-            })
+            .filter(|(tile, point)| self.walks(from, *point) && !keeps_off(*tile))
             .min_by_key(|(tile, point)| {
                 let tiles = self.nodes.steps_between(*tile, target);
                 (tiles.unwrap_or(u32::MAX), distance(from, *point))
@@ -407,13 +413,17 @@ impl Place for Around<'_> {
     fn tile_of(&self, at: Location) -> Tile {
         self.person
             .nearest(self.nodes, at)
-            .unwrap_or_else(|| self.grid().tile_at(at.x, at.y))
+            .unwrap_or_else(|| self.nodes.tile_under(at))
     }
 
     fn centre(&self, tile: Tile) -> Location {
         let point = self.nodes.point(tile);
         let point = point.unwrap_or_else(|| self.grid().centre(tile));
-        Location::new(point.x, point.y, self.creature.z)
+        if self.nodes.is_on_one_floor(point, self.creature) {
+            Location::new(point.x, point.y, self.creature.z)
+        } else {
+            point
+        }
     }
 
     fn clear(&self, from: &Location, to: &Location) -> bool {
@@ -425,13 +435,7 @@ impl Place for Around<'_> {
     }
 
     fn within_reach(&self, from: Location, to: Location) -> bool {
-        let characters = on(Channel::Characters);
-        distance(from, to) <= Fx::from_int(STRAIGHT_AT_CM)
-            && self
-                .person
-                .body
-                .walks_straight(self.physics, from, to, &characters)
-                .is_some()
+        distance(from, to) <= Fx::from_int(STRAIGHT_AT_CM) && self.walks(from, to)
     }
 
     fn step_towards(&self, from: Location, target: Tile, speed: Fx) -> Location {
@@ -456,6 +460,22 @@ impl Place for Around<'_> {
 
     fn tiles_reached_from(&self, here: Tile) -> Vec<Tile> {
         self.nodes.tiles_joined(here)
+    }
+
+    fn is_dead_end(&self, tile: Tile) -> bool {
+        self.nodes.is_dead_end(tile)
+    }
+
+    fn away(&self, from: Location, to: Location) -> Fx {
+        self.nodes.away(from, to)
+    }
+
+    fn tiles_apart(&self, here: Tile, there: Tile) -> u32 {
+        let ends = self.nodes.point(here).zip(self.nodes.point(there));
+        if ends.is_some_and(|(here, there)| !self.nodes.is_on_one_floor(here, there)) {
+            return self.nodes.steps_between(here, there).unwrap_or(u32::MAX);
+        }
+        here.row.abs_diff(there.row) + here.column.abs_diff(there.column)
     }
 }
 

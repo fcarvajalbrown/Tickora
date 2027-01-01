@@ -16,7 +16,7 @@ use tickora_mine::{Command, Language, Mine, Outcome, Start, Tile, Tools};
 use tickora_mine_mcp::bots::dreamer::{Dreamer, MOST_TICKS};
 use tickora_mine_mcp::bots::{Bot, careless};
 
-const WEAK: Tile = Tile { row: 12, column: 2 };
+const WEAK: Tile = Tile::new(12, 2);
 const SEEDS: std::ops::Range<u64> = 0..400;
 const LOOKED_AT: u64 = 30;
 const SMALLEST: (u32, u32) = (16, 16);

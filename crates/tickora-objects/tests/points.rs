@@ -137,7 +137,7 @@ fn a_creature_that_stands_where_a_door_will_swing_still_finds_its_way() {
 }
 
 #[test]
-fn two_floors_above_each_other_give_the_warning() {
+fn two_floors_above_each_other_are_both_used_when_stairs_join_them() {
     let mut blocks = vec![(at(100, 0, -10), at(700, 300, 10))];
     let mut upstairs = blocks.clone();
     upstairs.push((at(-300, 0, 290), at(300, 300, 10)));
@@ -149,13 +149,18 @@ fn two_floors_above_each_other_give_the_warning() {
         ));
     }
     blocks.push((at(-300, 0, 290), at(300, 300, 10)));
-    for (blocks, wanted) in [(upstairs, 0), (blocks, 1)] {
+    for (blocks, is_joined) in [(upstairs, false), (blocks, true)] {
         let mut game = open(&[creature("creature-a", [300, 100, 0])]);
-        let warnings = place(&mut game, &solids(&blocks));
-        assert_eq!(warnings.len(), wanted, "{warnings:?}");
-        for warning in warnings {
-            let start = "two floors lie above each other here; the creature uses only one";
-            assert!(warning.reason.starts_with(start), "{warning}");
-        }
+        assert_eq!(place(&mut game, &solids(&blocks)), []);
+        let points = points(&mut game, "creature-a");
+        let over_each_other = points.iter().filter(|[x, y, z]| {
+            let far_above = Fx::from_int(280).raw();
+            let is_above = |other: &[i64; 3]| {
+                let [far_x, far_y] = [other[0] - x, other[1] - y].map(i64::abs);
+                far_x.max(far_y) < Fx::from_int(21).raw() && other[2] - z > far_above
+            };
+            points.iter().any(is_above)
+        });
+        assert_eq!(over_each_other.count() > 50, is_joined);
     }
 }
