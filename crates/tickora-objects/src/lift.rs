@@ -353,6 +353,11 @@ impl LiftPlan {
     }
 }
 
+pub(crate) fn share_now(world: &World, row: &Row, plan: &LiftPlan) -> Option<Fx> {
+    let pose = world.get::<Pose>(row.entity?)?;
+    Some(plan.share_at(pose.place.at))
+}
+
 pub(crate) fn keep(world: &World, row: &Row, plan: &LiftPlan, done: &mut ObjectProgress) {
     let Some(entity) = row.entity else {
         return;

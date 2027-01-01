@@ -1,9 +1,12 @@
 use tickora_core::ecs::{Component, FieldValue, Fields};
+use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
 use tickora_physics::{CharacterMovement, Size};
 use tickora_play::Mover;
 
-use crate::tuning::{CROUCHED_STRIDE_CM, WALKER};
+use crate::tuning::{
+    CROUCHED_LOUDNESS, CROUCHED_STRIDE_CM, RUN_LOUDNESS, SWUM_STRIDE_CM, WALK_LOUDNESS, WALKER,
+};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Outcome {
@@ -29,8 +32,17 @@ impl Gait {
         }
     }
 
-    pub fn stride_cm(self) -> i32 {
+    pub fn loudness(self) -> Fx {
         match self {
+            Gait::Crouching => CROUCHED_LOUDNESS,
+            Gait::Walking => WALK_LOUDNESS,
+            Gait::Running => RUN_LOUDNESS,
+        }
+    }
+
+    pub fn stride_cm(self, swims: bool) -> i32 {
+        match self {
+            _ if swims => SWUM_STRIDE_CM,
             Gait::Crouching => CROUCHED_STRIDE_CM,
             Gait::Walking => WALKER.walk_stride_cm,
             Gait::Running => WALKER.run_stride_cm,

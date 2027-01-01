@@ -501,6 +501,7 @@ impl Things {
             is_lit,
             is_running,
             lamp_is_on: his_lamp_shines,
+            eye: player.eye,
         };
         self.objects.move_meters(world, meters, &doing);
     }

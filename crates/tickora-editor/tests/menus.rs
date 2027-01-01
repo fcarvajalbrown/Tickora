@@ -292,6 +292,7 @@ fn the_ground_menu_adds_every_kind_that_games_play_where_the_click_was() {
         ("sound", vec!["Add", "Sound", "audio/caught.wav"]),
         ("trigger", vec!["Add", "Trigger"]),
         ("echo_zone", vec!["Add", "Echo Zone"]),
+        ("water", vec!["Add", "Water"]),
         ("dust", vec!["Add", "Particles", "Dust"]),
         ("embers", vec!["Add", "Particles", "Embers"]),
         ("hiding_spot", vec!["Add", "Hiding Spot"]),

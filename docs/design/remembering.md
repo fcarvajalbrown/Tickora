@@ -337,7 +337,7 @@ Tasks: `add_task("Find a fuse.")` and `finish_task("Find a fuse.")`. A finished 
 
 | Member | Values |
 | --- | --- |
-| `while` | `always`, `in_the_dark`, `in_the_light`, `running`, `lamp_is_on`, `creature_near` (with `within`, cm), `hunted`. All that hold are added up. `by` is a second, two decimals |
+| `while` | `always`, `in_the_dark`, `in_the_light`, `running`, `lamp_is_on`, `creature_near` (with `within`, cm), `hunted`, `in_water` (his feet), `under_water` (his eyes). All that hold are added up. `by` is a second, two decimals |
 | `marks` | Reached once each time the value passes it in that direction. `run` a function in `scripts/`, or `ends` the game with that text. `once` as for a line |
 | `effect` | `dark_edges`, `grain`, `less_colour`, `sound`, and later more. Nothing at `from`, full at `to`, straight between |
 | `on_screen` | `never`, `when_it_moves`, `always`: a bar |

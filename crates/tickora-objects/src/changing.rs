@@ -5,13 +5,14 @@ use tickora_project::{ANIMATED_MESH, Kinds, Level, Object, ObjectId, PARTICLES, 
 use crate::plan::Plan;
 use crate::stages::{Objects, Setup};
 
-const OF_EVERY_LIGHT: [&str; 9] = [
+const OF_EVERY_LIGHT: [&str; 10] = [
     "attenuation_radius",
     "by_hand",
     "color",
     "fade",
     "flicker",
     "fov",
+    "goes_out_in_water",
     "hangs",
     "intensity",
     "wire_length",
@@ -64,6 +65,22 @@ const OF_EVERY_EMITTER: [&str; 30] = [
     "width_at_end",
     "wind",
 ];
+const OF_EVERY_WATER: [&str; 14] = [
+    "clear_to",
+    "color",
+    "creatures_wade_to",
+    "follows",
+    "level",
+    "louder",
+    "low_level",
+    "moves_at",
+    "reflects",
+    "size",
+    "slows",
+    "splash_sound",
+    "step_sound",
+    "waves",
+];
 const OPENS_BY: &str = "opens_by";
 const DRAG: &str = "drag";
 const NAME: &str = "name";
@@ -94,6 +111,7 @@ pub(crate) fn acts_at_once(kind: &str, setting: &str) -> bool {
         "ledge" => &["depth", "height", "loudness", "width"],
         "lever" => &["locked_text", "loudness", "springs_back", "sticks"],
         "lift" => &["called_by", "gain", "loudness", "speed"],
+        "water" => &OF_EVERY_WATER,
         "wheel" => &["locked_text", "loudness"],
         "echo_zone" => &[
             "amount", "delay", "dullness", "fade", "priority", "ring", "size",
@@ -197,6 +215,7 @@ pub(crate) fn moves_at_once(kind: &str) -> bool {
             | "path_node"
             | "sound"
             | "trigger"
+            | "water"
     )
 }
 

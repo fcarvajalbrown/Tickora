@@ -183,8 +183,8 @@ impl Points {
         } = found;
         let person = solids.person();
         for region in &mut points.regions {
-            for (_, area) in no_go::areas(plan) {
-                region.gates.add(|at| area.closes(*at, &person));
+            for closed in no_go::areas(plan) {
+                region.gates.add(|at| closed.area.closes(*at, &person));
             }
         }
         warnings.extend(no_go::warnings(plan, &points, &stand_at, &person));
@@ -326,7 +326,7 @@ impl Points {
         let passages = doors(plan).map(|(row, door)| door::passage(world, row, door));
         self.passages = passages.collect();
         let no_go = no_go::areas(plan);
-        let no_go = no_go.map(|(row, area)| row.is_on(world) && area.keeps_out(creature));
+        let no_go = no_go.map(|closed| closed.is_shut(world, creature));
         self.no_go = no_go.collect();
         let closed = self.passages.iter().map(|it| *it == Passage::Closed);
         let closed: Vec<bool> = closed.chain(self.no_go.iter().copied()).collect();
@@ -375,7 +375,7 @@ impl Points {
         let closed = closed.flat_map(|(door, _)| gates.closes(door));
         let first = doors(plan).count();
         let areas = no_go::areas(plan).enumerate();
-        let shut = areas.filter(|(_, (row, area))| row.is_on(world) && area.keeps_out(creature));
+        let shut = areas.filter(|(_, closed)| closed.is_shut(world, creature));
         let shut = shut.flat_map(|(area, _)| gates.closes(first + area));
         Some(
             gates

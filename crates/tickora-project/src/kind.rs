@@ -794,6 +794,7 @@ mod tests {
                 "start",
                 "steam",
                 "trigger",
+                "water",
                 "wedge_shape",
                 "wheel"
             ]

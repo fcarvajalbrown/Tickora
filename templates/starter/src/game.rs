@@ -1343,7 +1343,7 @@ fn walked(cellar: &Cellar, before: [f64; 3]) -> Walked {
         is_moving: (now[0] - before[0]).hypot(now[1] - before[1]) > LEAST_STEP_CM,
         is_running: gait == Gait::Running,
         stride: mover.stride.to_f64(),
-        length: gait.stride_cm().into(),
+        length: gait.stride_cm(cellar.swims()).into(),
     }
 }
 

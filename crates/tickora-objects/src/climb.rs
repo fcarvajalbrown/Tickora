@@ -17,6 +17,7 @@ use crate::stages::Objects;
 use crate::volume::Volume;
 
 const THICKNESS: Fx = Fx::from_int(10);
+const HIS_WEIGHT: Fx = Fx::from_int(80);
 const CLIMBS: &str = "climbs";
 const PUSHES_THINGS: &str = "pushes_things";
 
@@ -24,6 +25,15 @@ const PUSHES_THINGS: &str = "pushes_things";
 pub(crate) struct Climbed {
     id: String,
     climb: Climb,
+}
+
+impl Climbed {
+    pub fn new(id: &str, climb: Climb) -> Climbed {
+        Climbed {
+            id: id.to_string(),
+            climb,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -151,16 +161,23 @@ impl Objects {
         {
             return CharacterStep::default();
         }
-        let wanted = input.direction();
-        let speed = body.speed(movement.size, input.running);
-        let wanted = Location::new(wanted.x * speed, wanted.y * speed, Fx::ZERO);
-        let slowed = self.slowed(physics, *body, wanted);
         let passes = self.not_in_his_way(world);
         let on = QueryParams {
             channel: Channel::Characters,
             ignore: &passes,
         };
+        let (before, fell_at) = (*feet, -movement.velocity.z);
+        let him = (&mut *movement, &mut *feet);
+        let wading = match self.wades_or_swims(world, physics, body, him, input, &on) {
+            Ok(step) => return step,
+            Err(wading) => wading,
+        };
+        let wanted = input.direction();
+        let speed = wading.speed(movement.size, input.running);
+        let wanted = Location::new(wanted.x * speed, wanted.y * speed, Fx::ZERO);
+        let slowed = self.slowed(physics, wading, wanted);
         let step = movement.step(physics, &slowed, feet, input, &on);
+        self.splashes(world, (before, *feet), fell_at, body.mass.max(HIS_WEIGHT));
         movement.press_down(physics, body, *feet, &step);
         movement.push_what_is_ahead(physics, body, *feet, input, &on);
         step
@@ -208,7 +225,9 @@ impl Objects {
             return;
         };
         let plan = self.plan();
-        if let Some(row) = plan.row(&climbed.id) {
+        if let Some(row) = plan.row(&climbed.id)
+            && matches!(row.body, Body::Climb(_))
+        {
             self.raise(row, "let_go", Some(Thing::Player));
         }
     }
@@ -226,9 +245,13 @@ impl Objects {
         };
         let plan = self.plan();
         let row = plan.row(&climbed.id).filter(|row| row.is_on(world));
-        let Some((row, Body::Climb(climb))) = row.map(|row| (row, &row.body)) else {
-            self.let_go_of_the_climb();
-            return false;
+        let (row, climb) = match row.map(|row| (row, &row.body)) {
+            Some((row, Body::Climb(climb))) => (row, Some(climb)),
+            Some((row, Body::Water(_))) => (row, None),
+            _ => {
+                self.let_go_of_the_climb();
+                return false;
+            }
         };
         let passes = self.not_in_his_way(world);
         let around = Surroundings {
@@ -244,12 +267,12 @@ impl Objects {
         let step = climbed.climb.step(&around, movement, feet, input);
         let is_over = climbed.climb.is_over_the_top();
         *self.climbed_mut() = Some(climbed);
-        if step.at_a_rung {
+        if let Some(climb) = climb.filter(|_| step.at_a_rung) {
             self.noise_by(Some(&Thing::Player), *feet, climb.loudness);
             self.sound(&climb.rung_sound, *feet);
         }
-        let is_on_the_ledge = step.ended && !climb.is_ladder() && !step.blocked;
-        if is_over && !was_over || is_on_the_ledge {
+        let is_on_the_ledge = step.ended && climb.is_none_or(|it| !it.is_ladder()) && !step.blocked;
+        if climb.is_some() && (is_over && !was_over || is_on_the_ledge) {
             self.raise(row, "reached_top", Some(Thing::Player));
         }
         if step.ended && (is_over || is_on_the_ledge) {

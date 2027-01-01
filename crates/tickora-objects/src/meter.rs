@@ -202,6 +202,7 @@ pub struct Doing {
     pub is_lit: bool,
     pub is_running: bool,
     pub lamp_is_on: bool,
+    pub eye: Location,
 }
 
 impl Objects {
@@ -218,6 +219,8 @@ impl Objects {
                 creatures.any(|creature| distance(creature.at, doing.feet) <= within)
             }
             While::Hunted => self.is_hunted(world),
+            While::InWater => self.is_in_water(world, doing.feet),
+            While::UnderWater => self.is_in_water(world, doing.eye),
         }
     }
 

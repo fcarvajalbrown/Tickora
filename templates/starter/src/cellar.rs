@@ -304,6 +304,12 @@ impl Cellar {
         Gait::of(self.player(), self.player())
     }
 
+    pub fn swims(&self) -> bool {
+        let objects = self.things.objects();
+        !self.player::<CharacterMovement>().on_ground()
+            && objects.is_in_water(&self.world, *self.player())
+    }
+
     pub fn outcome(&self) -> Outcome {
         self.player::<Player>().outcome
     }
@@ -436,6 +442,11 @@ impl Cellar {
         noise::emit(&mut self.world, heard);
     }
 
+    fn is_too_wet_for_the_lamp(&self) -> bool {
+        let objects = self.things.objects();
+        objects.puts_out_his_lamp(&self.world, self.eye())
+    }
+
     fn apply(&mut self, command: Command) {
         if command == Command::Restart {
             *self = Cellar::among(self.levels.clone(), self.sound_rng.clone());
@@ -472,6 +483,7 @@ impl Cellar {
             Command::Crouch(on) => mover.crouching = on && tuning::MAY_CROUCH,
             Command::Jump => self.jumps = tuning::MAY_JUMP,
             Command::Look { yaw, pitch } => mover.turn(&tuning::WALKER, yaw, pitch),
+            Command::Lamp if self.is_too_wet_for_the_lamp() => {}
             Command::Lamp => {
                 let lamp = self.edit::<Lamp>(self.player);
                 lamp.on = !lamp.on;
@@ -602,19 +614,27 @@ impl Cellar {
         if !stride.footfall {
             return;
         }
-        match self.gait() {
-            Gait::Crouching => {
-                self.play_softly("step_walk", stride.to, tuning::CROUCHED_STEP_VOLUME);
-                self.make_noise(tuning::CROUCHED_LOUDNESS);
+        let gait = self.gait();
+        let him = (stride.to, self.eye());
+        let objects = self.things.objects_mut();
+        let wet = objects.wet_step(&self.world, &tuning::body(), him, gait.loudness());
+        if !wet.is_some_and(|step| step.was_heard) {
+            match gait {
+                Gait::Crouching => {
+                    self.play_softly("step_walk", stride.to, tuning::CROUCHED_STEP_VOLUME);
+                }
+                Gait::Walking => drop(self.play("step_walk", stride.to)),
+                Gait::Running => drop(self.play("step_run", stride.to)),
             }
-            Gait::Walking => {
-                self.play("step_walk", stride.to);
-                self.make_noise(tuning::WALK_LOUDNESS);
-            }
-            Gait::Running => {
-                self.play("step_run", stride.to);
-                self.make_noise(tuning::RUN_LOUDNESS);
-            }
+        }
+        self.make_noise(wet.map_or(gait.loudness(), |step| step.loudness));
+    }
+
+    fn drown_the_lamp(&mut self) {
+        let is_drowned = self.player::<Lamp>().on && self.is_too_wet_for_the_lamp();
+        if is_drowned {
+            self.edit::<Lamp>(self.player).on = false;
+            self.play("lamp", *self.player());
         }
     }
 
@@ -631,6 +651,7 @@ impl Cellar {
             right: mover.right,
             lean: leaning(mover.lean),
             yaw: Fx::from_ratio(mover.yaw.into(), 100),
+            pitch: Fx::from_ratio(mover.pitch.into(), 100),
             running: mover.running,
             crouching: mover.crouching && !stands_up_to_jump,
             jumping: self.jumps,
@@ -670,7 +691,7 @@ impl Cellar {
             feet = self.plan.start;
             movement = CharacterMovement::standing(&body, feet);
         }
-        let walked = if movement.on_ground() {
+        let walked = if movement.on_ground() || step.swam {
             step.travelled
         } else {
             Fx::ZERO
@@ -683,7 +704,7 @@ impl Cellar {
             self.play_softly("step_run", feet, volume);
             self.make_noise(loudness);
         }
-        let length = Gait::of(mover, &movement).stride_cm();
+        let length = Gait::of(mover, &movement).stride_cm(step.swam);
         Stride {
             to: feet,
             footfall: footfall(&mut mover.stride, walked, length),
@@ -874,6 +895,7 @@ impl Cellar {
         let goes_on = !self.things.objects().stands_still();
         if goes_on {
             self.walk();
+            self.drown_the_lamp();
             self.burn();
         }
         let (player, lamp_shines) = (self.looks(), self.lamp_shines());

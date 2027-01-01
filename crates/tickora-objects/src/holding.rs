@@ -6,8 +6,8 @@ use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
 use tickora_core::noise::Location;
 use tickora_physics::{
-    Axes, Channel, CharacterTuning, Eye, GrabTuning, Hold, Impact, Joint, PhysicalMaterial,
-    PhysicsError, PhysicsWorld, QueryParams, Size, Steps, Struck, Way,
+    Axes, Body as Pose, Channel, CharacterTuning, Eye, GrabTuning, Hold, Impact, Joint,
+    PhysicalMaterial, PhysicsError, PhysicsWorld, QueryParams, Size, Steps, Struck, Way,
 };
 use tickora_play::mover::distance;
 use tickora_script::Thing;
@@ -553,7 +553,12 @@ impl Objects {
             let (Body::Loose(loose), Some(entity)) = (&row.body, row.entity) else {
                 continue;
             };
+            let before = world.get::<Pose>(entity).copied();
             loose.follow(world, entity, physics)?;
+            if let Some((from, to)) = before.zip(physics.body(entity)) {
+                let way = (from.place.at, to.place.at);
+                self.splashes(world, way, -from.velocity.z, loose.weight);
+            }
             if let Some(state) = world.get_mut::<LooseState>(entity) {
                 state.leaves_the_hand &= touched.contains(&Struck::Body(entity));
             }

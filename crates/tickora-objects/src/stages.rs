@@ -45,7 +45,7 @@ use crate::waiting::{Call, CalledBy, MOST_PUT_OFF, MOST_WAITING, ticks};
 use crate::way::Solids;
 use crate::{
     animation, crank, creature, door, exit, hung, item, key, lamp, lift, note, oil, saving, sound,
-    trigger,
+    trigger, water,
 };
 
 const CREATURE: &str = "creature";
@@ -276,6 +276,7 @@ impl Objects {
             | Body::Checkpoint(_)
             | Body::NoGo(_)
             | Body::Node(_)
+            | Body::Water(_)
             | Body::Particles
             | Body::Other => {
                 self.note(row, None, "cannot be used");
@@ -383,7 +384,8 @@ impl Objects {
                 _ => {}
             }
         }
-        self.place_solids(world, physics)
+        self.place_solids(world, physics)?;
+        self.move_the_waters(world, physics)
     }
 
     pub fn place_solids(
@@ -471,6 +473,7 @@ impl Objects {
             match &row.body {
                 Body::Trigger(plan) => trigger::look(self, world, row, plan, seen),
                 Body::Exit(plan) => exit::look(self, world, row, plan, seen),
+                Body::Water(plan) => water::look(self, world, row, plan, seen),
                 Body::Checkpoint(plan) => saving::look(self, world, row, plan, seen),
                 _ => {}
             }
@@ -1189,6 +1192,13 @@ impl Objects {
                     self.note(row, None, &what);
                 }
             },
+            Body::Water(plan) => match water::act(world, row, plan, action, who) {
+                Ok(changed) => self.note_action(row, action, changed),
+                Err(why) => {
+                    let what = format!("{action}: nothing happens, {why}");
+                    self.note(row, None, &what);
+                }
+            },
             Body::Key(plan) => {
                 let changed = key::take(self, world, row, plan, who);
                 self.note_action(row, action, changed);
@@ -1302,6 +1312,9 @@ impl Objects {
         {
             let state = world.get::<CrankState>(entity).ok_or_else(lacks)?;
             return Ok(crank::answer(plan, state, reading));
+        }
+        if matches!(row.body, Body::Water(_)) && reading != "is_on" {
+            return water::answer(world, row, reading).ok_or_else(lacks);
         }
         let answer = match (reading, &row.body) {
             ("is_on", _) => Some(row.is_on(world)),

@@ -1,7 +1,7 @@
 use tickora_core::rng::Rng;
 use tickora_project::{Hundredths, Kind, Kinds, Level, Object, Setting, Type, Unit, Value};
 
-const NEWER_THAN_THE_PINNED_BYTES: [&str; 17] = [
+const NEWER_THAN_THE_PINNED_BYTES: [&str; 19] = [
     "material",
     "collision",
     "collision_profile",
@@ -19,6 +19,8 @@ const NEWER_THAN_THE_PINNED_BYTES: [&str; 17] = [
     "hangs",
     "wire_length",
     "pushes_things",
+    "water_puts_out_lamp",
+    "goes_out_in_water",
 ];
 
 fn is_as_old_as_the_pinned_bytes(setting: &&Setting) -> bool {

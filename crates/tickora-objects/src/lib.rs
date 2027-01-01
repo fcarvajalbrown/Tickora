@@ -50,6 +50,7 @@ mod trace;
 mod trigger;
 mod volume;
 pub mod waiting;
+mod water;
 pub mod way;
 
 pub use airborne::Emitting;
@@ -99,3 +100,4 @@ pub use tickora_project::Warning;
 pub use tickora_script::{Hands, Kept, Thing, check};
 pub use trace::{Entry, MOST_KEPT};
 pub use trigger::TriggerState;
+pub use water::{Filled, WaterState, WetStep};

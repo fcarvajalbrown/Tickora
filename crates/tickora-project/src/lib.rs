@@ -42,6 +42,7 @@ pub mod settings;
 mod taken;
 pub mod text_file;
 mod warnings;
+mod water_kind;
 pub mod ways;
 mod wire;
 mod write;
@@ -99,3 +100,4 @@ pub use script::{
 pub use settings::Settings;
 pub use text_file::{MATERIAL_ENDING, MATERIAL_FOLDER, is_text_file, material_file, material_name};
 pub use warnings::{a, listed};
+pub use water_kind::WATER;

@@ -24,6 +24,7 @@ fn offer(objects: &Objects, world: &World, plan: &Plan, row: &Row) -> Option<Off
         Body::Exit(exit) => exit::offer(exit),
         Body::Door(door) => door::offer(world, plan, row, door),
         Body::Key(key) => key::offer(world, row, key),
+        Body::Lamp(lamp) if objects.is_drowned(world, lamp) => None,
         Body::Lamp(lamp) => lamp::offer(world, row, lamp),
         Body::Note(note) => note::offer(world, row, note),
         Body::Item(item) => item::offer(objects, world, row, item),
@@ -45,6 +46,7 @@ fn offer(objects: &Objects, world: &World, plan: &Plan, row: &Row) -> Option<Off
         | Body::Checkpoint(_)
         | Body::NoGo(_)
         | Body::Node(_)
+        | Body::Water(_)
         | Body::Particles
         | Body::Other => None,
     }

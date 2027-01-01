@@ -10,6 +10,7 @@ use crate::machine_kinds::{ladder, ledge, lever, lift, wheel};
 use crate::number::Hundredths;
 use crate::particle_kinds::{particles, presets};
 use crate::text_file::MATERIAL_ENDING;
+use crate::water_kind::water;
 use tickora_core::limits::{
     LONGEST_MOVING_SIDE_CM, THINNEST_LOOSE_PART_CM, THINNEST_LOOSE_WALL_CM,
 };
@@ -184,6 +185,13 @@ fn world() -> Result<Kind, String> {
             Value::Flag(false),
             "Whether the player pushes loose things by walking into them, weighs on what he stands on and rides on it; on in new levels",
         )?
+        .has(
+            "water_puts_out_lamp",
+            Type::Flag,
+            Unit::None,
+            Value::Flag(false),
+            "Whether the lamp in the player's hand goes out when he goes under water",
+        )?
         .event(
             "started",
             "The player is here for the first time; never after a load",
@@ -304,6 +312,13 @@ fn light(name: &str, help: &str) -> Result<Kind, String> {
             Unit::None,
             nothing(),
             "Played when it goes out",
+        )?
+        .has(
+            "goes_out_in_water",
+            Type::Flag,
+            Unit::None,
+            Value::Flag(false),
+            "Whether it goes out when water rises over it, and cannot be lit there",
         )?
         .event("lit", "It was lit")?
         .event("put_out", "It was put out")?
@@ -1584,6 +1599,7 @@ pub(crate) fn all() -> Result<Kinds, String> {
         lift()?,
         lever()?,
         wheel()?,
+        water()?,
         Kind::new("prefab", "A ready-made group of objects; no game draws or plays it yet").needs(
             "file",
             Type::asset(&[".prefab.json"]),

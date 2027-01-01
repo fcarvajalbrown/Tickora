@@ -547,6 +547,7 @@ A point on the round of a creature. The creature names the first one in `path`.
 | `wire_length` | cm, 10 to 1,000 | 84 | How far the wire goes up from the light. A wire that is longer than the way to the ceiling ends out of sight above it |
 | `by_hand` | `nobody`, `light_it`, `both` | `nobody` | What the player may do. `light_it` is what Amnesia does |
 | `light_sound`, `out_sound` | sound file | none | |
+| `goes_out_in_water` | yes or no | no | It goes out when [water](#water) covers its place, and cannot be lit there |
 
 | | |
 | --- | --- |
@@ -818,7 +819,7 @@ A handle that goes down towards its front. The player holds it and moves the mou
 
 ### Wheel
 
-A wheel or valve. The player holds it and moves the mouse in circles, against the clock to open. It can hold a door or a lift: half open is half way.
+A wheel or valve. The player holds it and moves the mouse in circles, against the clock to open. It can hold a door, a lift or water: half open is half way.
 
 | Setting | Takes | Default | Meaning |
 | --- | --- | --- | --- |
@@ -827,13 +828,45 @@ A wheel or valve. The player holds it and moves the mouse in circles, against th
 | `size` | three lengths, cm | 10, 40, 40 | Where the hand takes hold: depth, width, height |
 | `turns` | whole turns, 0.25 to 50 | 3 | From fully shut to fully open |
 | `starts_at` | percent, 0 to 100 | 0 | |
-| `drives` | a door or a lift | none | It is moved by this wheel alone. The hand, functions and creatures cannot open it; a locked door stays shut |
+| `drives` | a door, a lift or water | none | It is moved by this wheel alone. The hand, functions and creatures cannot open it; a locked door stays shut |
 | `locked` | yes or no | no | |
 | `locked_text` | text | `It will not move.` | |
 | `turn_sound` | sound file | none | At every quarter turn |
 | `end_sound` | sound file | none | Fully open or fully shut |
 | `locked_sound` | sound file | none | |
 | `loudness` | percent, 0 to 100 | 15 | Every quarter turn and both ends |
+
+### Water
+
+A box full of water. Its top is where it stands when it is full. [water.md](water.md) has the rest.
+
+| Setting | Takes | Default | Meaning |
+| --- | --- | --- | --- |
+| `size` | width, depth, height in cm | 400, 400, 200 | Around its place. It turns only about the upright axis |
+| `level` | percent, 0 to 100 | 100 | How full it is at the start |
+| `low_level` | percent, 0 to 100 | 0 | How full it is after `sink`, or with its wheel or lift at the start of its way |
+| `moves_at` | cm a second, 0.5 to 500 | 15 | How fast the surface rises and sinks |
+| `follows` | a lift | none | It stands as high as the lift is. A wheel that `drives` it comes before this |
+| `slows` | percent, 0 to 90 | 55 | What who wades loses of his speed where he can only just stand |
+| `louder` | percent, 0 to 400 | 100 | How much louder a step there is to a creature. Under water everything is a quarter as loud |
+| `creatures_wade_to` | cm, 0 to 1,000 | 120 | |
+| `step_sound` | sound file | none | Every step and stroke, his and the creatures'. Empty keeps their own |
+| `splash_sound` | sound file | none | He or a thing falls in |
+| `color` | colour | 0.05, 0.085, 0.075 | Of the murk |
+| `clear_to` | cm, 10 to 5,000 | 180 | How far one sees in it |
+| `waves` | percent, 0 to 400 | 100 | Only seen |
+| `reflects` | yes or no | yes | Only seen |
+
+| | |
+| --- | --- |
+| Events | `entered`, `left`, `went_under`, `came_up`, `full`, `low` |
+| Actions | `rise`, `sink`, `stop`, common. With a wheel or a lift they do nothing and say so |
+| Readings | `percent_full`, a number, `is_rising`, `is_sinking`, `is_occupied`, `is_under` |
+| State | How full it is, where it goes, whether he and his eyes are in it |
+| Things | A `loose_thing` floats when it weighs less than its size in water: 1 kg for 10 by 10 by 10 cm |
+| Lamps | A light with `goes_out_in_water` goes out when the water covers its place. `water_puts_out_lamp` of the level does the same to the lamp in his hand |
+| Meters | `"while": "under_water"` with his eyes, `"in_water"` with his feet |
+| Switched off | It is no water: nobody swims in it, and it is not drawn |
 
 ### Lamp oil
 
@@ -1030,6 +1063,7 @@ This is one table in `Kinds`. The editor's lists, the script's words, the boxes 
 | `lift` | `sent`, `arrived`, `blocked` | `go_up`, `go_down`, `toggle` | `is_up`, `is_moving`, `is_blocked` |
 | `lever` | `grabbed`, `let_go`, `tried_locked`, `pulled`, `pushed_back` | `lock`, `unlock`, `pull`, `push_back` | `is_held`, `is_locked`, `is_pulled` |
 | `wheel` | `grabbed`, `let_go`, `tried_locked`, `turned`, `fully_open`, `fully_shut` | `lock`, `unlock`, `open`, `shut` | `is_held`, `is_locked`, `is_open`, `is_shut`, `percent_open` |
+| `water` | `entered`, `left`, `went_under`, `came_up`, `full`, `low` | `rise`, `sink`, `stop` | `percent_full`, `is_rising`, `is_sinking`, `is_occupied`, `is_under` |
 | `item` | `taken`, `not_taken` | `take`, `give` (one more like it), `take_away` (one like it) | `is_taken` |
 | `save_place` | `saved` | none | `times_used` |
 | `checkpoint` | `reached` | `save_now` | `is_reached` |

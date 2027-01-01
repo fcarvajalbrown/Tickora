@@ -44,6 +44,7 @@ pub(crate) struct LampPlan {
     volume: Volume,
     light_sound: String,
     out_sound: String,
+    pub goes_out_in_water: bool,
 }
 
 impl Component for LampState {
@@ -89,6 +90,7 @@ impl LampPlan {
             volume: Volume::new(object, [Hundredths::whole(SIDE_CM); 3]),
             light_sound: row.text("light_sound"),
             out_sound: row.text("out_sound"),
+            goes_out_in_water: row.flag("goes_out_in_water"),
         }
     }
 
@@ -98,6 +100,10 @@ impl LampPlan {
             lit,
             fade: if lit { self.fade_ticks } else { 0 },
         }
+    }
+
+    pub fn place(&self) -> Location {
+        self.at
     }
 
     fn reaches(&self, at: Location) -> bool {
@@ -216,6 +222,7 @@ pub(crate) fn act(
     action: &str,
     who: Option<Thing>,
 ) -> bool {
+    let is_drowned = objects.is_drowned(world, plan);
     let state = row.entity.and_then(|it| world.get_mut::<LampState>(it));
     let Some(state) = state else {
         return false;
@@ -225,7 +232,7 @@ pub(crate) fn act(
         "put_out" => false,
         _ => !state.lit,
     };
-    if lit == state.lit {
+    if lit == state.lit || lit && is_drowned {
         return false;
     }
     state.lit = lit;

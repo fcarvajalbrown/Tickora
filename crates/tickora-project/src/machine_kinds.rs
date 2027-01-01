@@ -294,10 +294,10 @@ pub(crate) fn wheel() -> Result<Kind, String> {
     )?
     .has(
         "drives",
-        Type::object_or_none(&["door", "lift"]),
+        Type::object_or_none(&["door", "lift", "water"]),
         Unit::None,
         nothing(),
-        "A door or a lift that stands open, or up, as far as this wheel is turned",
+        "A door, a lift or water that stands open, up or full as far as this wheel is turned",
     )?;
     let wheel = sounds(
         wheel,

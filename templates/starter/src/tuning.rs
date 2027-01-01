@@ -20,6 +20,7 @@ pub const MAY_CROUCH: bool = true;
 pub const JUMP_CM_PER_SECOND: i32 = 300;
 pub const CROUCHED_CM_PER_TICK: Fx = Fx::from_int(2);
 pub const CROUCHED_STRIDE_CM: i32 = 60;
+pub const SWUM_STRIDE_CM: i32 = 130;
 pub const EYES_SINK_CM_PER_SECOND: i32 = 130;
 
 pub const STANDING_CM: i32 = 190;

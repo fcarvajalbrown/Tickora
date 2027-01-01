@@ -25,7 +25,7 @@ use crate::waiting::Call;
 use crate::way::Solids;
 use crate::{
     animation, crank, creature, door, exit, hung, item, key, lamp, lift, note, oil, saving, sound,
-    trigger,
+    trigger, water,
 };
 
 pub const PROGRESS_VERSION: u32 = 1;
@@ -205,6 +205,7 @@ fn done_with(world: &World, row: &Row) -> Option<ObjectProgress> {
         Body::Hung(plan) => hung::keep(world, row, plan, &mut done),
         Body::Crank(plan) => crank::keep(world, row, plan, &mut done),
         Body::Lift(plan) => lift::keep(world, row, plan, &mut done),
+        Body::Water(plan) => water::keep(world, row, plan, &mut done),
         Body::Loose(_)
         | Body::Climb(_)
         | Body::Spot(_)
@@ -241,6 +242,7 @@ fn lay_one(world: &mut World, physics: &mut PhysicsWorld, row: &Row, done: &Obje
         Body::Hung(plan) => hung::lay(world, physics, row, plan, done),
         Body::Crank(plan) => crank::lay(world, row, plan, done),
         Body::Lift(plan) => lift::lay(world, physics, row, plan, done),
+        Body::Water(plan) => water::lay(world, row, plan, done),
         Body::Loose(_)
         | Body::Climb(_)
         | Body::Spot(_)

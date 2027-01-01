@@ -120,6 +120,7 @@ fn every_setting_and_its_default_is_in_the_design() {
         ("### Lift\n", vec!["lift"]),
         ("### Lever\n", vec!["lever"]),
         ("### Wheel\n", vec!["wheel"]),
+        ("### Water\n", vec!["water"]),
         ("### Save place\n", vec!["save_place"]),
         ("### Checkpoint\n", vec!["checkpoint"]),
     ] {

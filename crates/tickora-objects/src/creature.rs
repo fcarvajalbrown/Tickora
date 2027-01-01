@@ -462,6 +462,23 @@ impl CreatureState {
     }
 }
 
+fn waded(tuning: StalkerTuning, share: Fx) -> StalkerTuning {
+    if share == Fx::ONE {
+        return tuning;
+    }
+    let slower = |temper: Temper| Temper {
+        patrol_cm_per_tick: temper.patrol_cm_per_tick * share,
+        ..temper
+    };
+    StalkerTuning {
+        shy: slower(tuning.shy),
+        bold: slower(tuning.bold),
+        investigate_cm_per_tick: tuning.investigate_cm_per_tick * share,
+        hunt_cm_per_tick: tuning.hunt_cm_per_tick * share,
+        ..tuning
+    }
+}
+
 fn per_tick(speed: Hundredths) -> Fx {
     speed.to_fx() / Fx::from_int(TICKS_PER_SECOND as i32)
 }
@@ -989,12 +1006,12 @@ pub(crate) struct Ground<'a> {
     pub person: Person,
 }
 
-fn walks_out(creature: &CreaturePlan, state: &mut CreatureState, among: &Among) -> Report {
+fn walks_out(tuning: &StalkerTuning, state: &mut CreatureState, among: &Among) -> Report {
     let mode = state.stalker.mode;
     let speed = if mode == Mode::Hunt {
-        creature.tuning.hunt_cm_per_tick
+        tuning.hunt_cm_per_tick
     } else {
-        creature.tuning.bold.patrol_cm_per_tick
+        tuning.bold.patrol_cm_per_tick
     };
     let from = state.at;
     let to = among.walks_out(from, speed);
@@ -1033,7 +1050,8 @@ pub(crate) fn step(
         at: prey.feet,
         lit: prey.is_lit,
     };
-    let tuning = creature.tuning;
+    let wade = objects.wades(ground.plan, world, from, &ground.person);
+    let tuning = waded(creature.tuning, wade);
     let sought = Sought::new(
         objects,
         ground.plan,
@@ -1098,7 +1116,7 @@ pub(crate) fn step(
     let kept = row.entity.and_then(|it| world.get::<HunterState>(it));
     let mut mind = creature.hunter.as_deref().zip(kept.copied());
     let mut report = match &mut mind {
-        _ if is_leaving => walks_out(creature, &mut state, &among),
+        _ if is_leaving => walks_out(&tuning, &mut state, &among),
         Some((plan, mind)) => plan.think(&sought.tuning, mind, &mut state, &among, senses),
         None => {
             let stalker = &mut state.stalker;
@@ -1217,7 +1235,8 @@ pub(crate) fn step(
         objects.raise(row, "lost", player());
     }
     if report.footfall {
-        objects.sound(step_sound, now_at);
+        let wet = objects.step_sound_in_water(world, now_at);
+        objects.sound(wet.as_deref().unwrap_or(step_sound), now_at);
     }
     if report.caught {
         objects.raise(row, "caught", player());

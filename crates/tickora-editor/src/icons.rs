@@ -63,6 +63,7 @@ pub fn of_kind(kind: &str) -> &'static str {
         "sound" => sign::SPEAKER_HIGH,
         "trigger" => sign::TARGET,
         "echo_zone" => sign::BROADCAST,
+        "water" => sign::WAVES,
         "creature" => sign::GHOST,
         "particles" => sign::SPARKLE,
         "hiding_spot" => sign::EYE_SLASH,

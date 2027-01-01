@@ -27,7 +27,7 @@ pub const METER_MEMBERS: [(&str, &str); 9] = [
     ("starts_at", "where it begins; usually its lowest number"),
     (
         "moves",
-        "what moves it, by how much a second: a list of {\"while\": \"in_the_dark\", \"by\": 0.5}; while is always, in_the_dark, in_the_light, running, lamp_is_on, creature_near with \"within\" in cm, or hunted",
+        "what moves it, by how much a second: a list of {\"while\": \"in_the_dark\", \"by\": 0.5}; while is always, in_the_dark, in_the_light, running, lamp_is_on, creature_near with \"within\" in cm, hunted, in_water with his feet, or under_water with his eyes",
     ),
     (
         "marks",
@@ -59,6 +59,8 @@ pub enum While {
     LampIsOn,
     CreatureNear,
     Hunted,
+    InWater,
+    UnderWater,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -82,7 +84,7 @@ pub enum OnScreen {
     Always,
 }
 
-pub const WHILES: [(&str, While); 7] = [
+pub const WHILES: [(&str, While); 9] = [
     ("always", While::Always),
     ("in_the_dark", While::InTheDark),
     ("in_the_light", While::InTheLight),
@@ -90,6 +92,8 @@ pub const WHILES: [(&str, While); 7] = [
     ("lamp_is_on", While::LampIsOn),
     ("creature_near", While::CreatureNear),
     ("hunted", While::Hunted),
+    ("in_water", While::InWater),
+    ("under_water", While::UnderWater),
 ];
 pub const GOINGS: [(&str, Going); 2] = [("up", Going::Up), ("down", Going::Down)];
 pub const EFFECTS: [(&str, Effect); 4] = [

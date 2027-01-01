@@ -1,5 +1,6 @@
 use std::collections::BTreeSet;
 
+use tickora_core::ecs::World;
 use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
 use tickora_play::{Nodes, Tile};
@@ -8,6 +9,7 @@ use tickora_project::{Object, Warning};
 use crate::plan::{Body, Plan, Row};
 use crate::points::{Points, Region};
 use crate::volume::Volume;
+use crate::water::TooDeep;
 use crate::way::Person;
 
 const START: &str = "start";
@@ -22,6 +24,13 @@ pub(crate) struct NoGoPlan {
 }
 
 impl NoGoPlan {
+    pub fn around(volume: Volume) -> NoGoPlan {
+        NoGoPlan {
+            volume,
+            lets_in: String::new(),
+        }
+    }
+
     pub fn new(object: &Object, row: &Row) -> NoGoPlan {
         NoGoPlan {
             volume: Volume::new(object, row.size()),
@@ -46,10 +55,46 @@ impl NoGoPlan {
     }
 }
 
-pub(crate) fn areas(plan: &Plan) -> impl Iterator<Item = (&Row, &NoGoPlan)> {
-    plan.rows.iter().filter_map(|row| match &row.body {
-        Body::NoGo(area) => Some((row, area)),
-        _ => None,
+pub(crate) struct Closed<'a> {
+    pub row: &'a Row,
+    pub area: &'a NoGoPlan,
+    water: Option<&'a TooDeep>,
+}
+
+impl Closed<'_> {
+    pub fn is_shut(&self, world: &World, creature: &str) -> bool {
+        match self.water {
+            Some(water) => water.is_shut(world, self.row),
+            None => self.row.is_on(world) && self.area.keeps_out(creature),
+        }
+    }
+
+    fn is_shut_at_the_start(&self, creature: &str) -> bool {
+        match self.water {
+            Some(water) => water.is_shut_at_the_start(self.row),
+            None => self.row.flag("enabled") && self.area.keeps_out(creature),
+        }
+    }
+}
+
+pub(crate) fn areas(plan: &Plan) -> impl Iterator<Item = Closed<'_>> {
+    plan.rows.iter().flat_map(|row| {
+        let (own, water) = match &row.body {
+            Body::NoGo(area) => (Some(area), &[][..]),
+            Body::Water(water) => (None, water.too_deep.as_slice()),
+            _ => (None, &[][..]),
+        };
+        let own = own.map(|area| Closed {
+            row,
+            area,
+            water: None,
+        });
+        let water = water.iter().map(move |water| Closed {
+            row,
+            area: &water.area,
+            water: Some(water),
+        });
+        own.into_iter().chain(water)
     })
 }
 
@@ -60,7 +105,7 @@ pub(crate) fn holds_a_place(
     person: &Person,
 ) -> bool {
     let shut = areas(plan).zip(is_shut).filter(|(_, is_shut)| **is_shut);
-    shut.map(|((_, area), _)| area)
+    shut.map(|(closed, _)| closed.area)
         .any(|area| area.holds(feet, person))
 }
 
@@ -77,8 +122,11 @@ fn about_one(
 ) -> Option<Warning> {
     let nodes = region.gates.all();
     let shut: Vec<(&Row, BTreeSet<Tile>)> = areas(plan)
-        .filter(|(row, area)| row.flag("enabled") && area.keeps_out(&creature.id))
-        .map(|(row, area)| (row, nodes.tiles_where(|at| area.closes(*at, person))))
+        .filter(|closed| closed.is_shut_at_the_start(&creature.id))
+        .map(|closed| {
+            let tiles = nodes.tiles_where(|at| closed.area.closes(*at, person));
+            (closed.row, tiles)
+        })
         .collect();
     let closed: BTreeSet<Tile> = shut.iter().flat_map(|(_, tiles)| tiles).copied().collect();
     if closed.is_empty() {

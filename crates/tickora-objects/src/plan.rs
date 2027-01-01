@@ -12,7 +12,7 @@ use tickora_core::save::SaveError;
 use tickora_physics::PhysicsWorld;
 use tickora_project::{
     ANIMATED_MESH, HIDING_SPOT, Hundredths, Kind, Line, NO_GO_AREA, Object, ObjectId, PARTICLES,
-    PATH_NODE, Type, Value,
+    PATH_NODE, Type, Value, WATER,
 };
 use tickora_script::{Kept, Thing};
 
@@ -40,6 +40,7 @@ use crate::sound::{SoundPlan, SoundState};
 use crate::stages::Setup;
 use crate::trigger::{TriggerPlan, TriggerState};
 use crate::volume::Volume;
+use crate::water::{WaterPlan, WaterState};
 
 pub const MOST_WORKING_OBJECTS: usize = 1_000;
 const PLACED: &str = "component placed";
@@ -86,6 +87,7 @@ pub(crate) enum Body {
     Spot(Box<SpotPlan>),
     NoGo(NoGoPlan),
     Node(NodePlan),
+    Water(Box<WaterPlan>),
     Particles,
     Other,
 }
@@ -225,6 +227,7 @@ impl Row {
             NO_GO_AREA => Body::NoGo(NoGoPlan::new(object, &row)),
             PATH_NODE => Body::Node(NodePlan::new(&row)),
             PARTICLES => Body::Particles,
+            WATER => Body::Water(Box::new(WaterPlan::new(&row))),
             _ => Body::Other,
         };
         row
@@ -248,6 +251,7 @@ impl Row {
             }
             Body::Hung(hung) => drop(world.insert(entity, hung.at_start())?),
             Body::Crank(crank) => drop(world.insert(entity, crank.at_start(self))?),
+            Body::Water(water) => drop(world.insert(entity, water.at_start())?),
             Body::Lift(lift) => {
                 world.insert(entity, lift.at_start())?;
                 world.insert(entity, LiftState::default())?;
@@ -415,6 +419,7 @@ fn join_the_wheels(rows: &mut [Row]) {
         match row.map(|row| &mut row.body) {
             Some(Body::Door(door)) => door.follow(wheel),
             Some(Body::Lift(lift)) => lift.driven_by = Some(wheel),
+            Some(Body::Water(water)) => water.driven_by = Some(wheel),
             _ => {}
         }
     }
@@ -506,6 +511,9 @@ impl Plan {
             world.register::<tickora_physics::Lift>();
             world.register::<LiftState>();
             world.register::<tickora_physics::Body>();
+        }
+        if rows.iter().any(|row| matches!(row.body, Body::Water(_))) {
+            world.register::<WaterState>();
         }
         let hangs = |row: &Row| match &row.body {
             Body::Door(door) => door.hung.is_some(),
