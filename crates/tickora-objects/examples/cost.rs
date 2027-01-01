@@ -4,6 +4,7 @@ mod support;
 use std::time::{Duration, Instant};
 
 use support::{Game, at, level_with, solids};
+use tickora_core::debugging::{Mark, Watched};
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
 use tickora_core::noise::{Location, Noise};
@@ -284,10 +285,18 @@ fn ms_at(mut times: Vec<Duration>, percent: usize) -> f64 {
 }
 
 fn main() {
+    let words: Vec<String> = std::env::args().collect();
+    let said = |wanted: &str| words.iter().any(|word| word == wanted);
+    let watched = (said("watched") || said("marked")).then(Watched::default);
+    if let (Some(watched), true) = (&watched, said("marked")) {
+        watched.borrow_mut().set_marks([Mark::line(SCRIPT, 1)]);
+    }
     let mut whole = Vec::new();
     let mut apart = Vec::new();
     for load in LOADS {
         let mut game = full_level();
+        game.objects.be_watched(watched.as_ref());
+        game.functions.scripts.be_watched(watched.as_ref());
         let home = at(BOOTH[0], BOOTH[1], 0);
         let away = at(BOOTH[0] + load.steps_to[0], BOOTH[1] + load.steps_to[1], 0);
         let mut ticks = Vec::new();

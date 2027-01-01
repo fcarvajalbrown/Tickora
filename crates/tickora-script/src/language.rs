@@ -212,7 +212,7 @@ impl Language {
             (Owner::Script(read), names)
         };
         names.sort_unstable();
-        self.running.be_watched(None);
+        self.running.forget_lines();
         let mut owners = self.running.owners.borrow_mut();
         if let Some(before) = self.running.files.borrow().get(file) {
             owners.retain(|_, owner| !owner.is(before));

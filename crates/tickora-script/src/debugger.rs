@@ -87,7 +87,7 @@ impl Running {
     pub(crate) fn looks_at_lines(&self) -> bool {
         let watching = self.watching.borrow();
         let by = watching.by.as_ref();
-        by.is_some_and(|by| by.borrow().looks_at_lines())
+        watching.knows_lines && by.is_some_and(|by| by.borrow().looks_at_lines())
     }
 
     fn reach(&self, mark: Mark, frames: &[CallStackFrame], locals: impl FnOnce() -> Vec<Named>) {

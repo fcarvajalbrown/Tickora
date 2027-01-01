@@ -11,6 +11,7 @@ use crate::language::Running;
 pub(crate) struct Watching {
     pub by: Option<Watched>,
     pub lines: Lines,
+    pub knows_lines: bool,
 }
 
 pub(crate) fn address<T>(of: &T) -> usize {
@@ -59,11 +60,17 @@ impl Running {
 
     pub(crate) fn be_watched(&self, by: Option<&Watched>) -> bool {
         let mut watching = self.watching.borrow_mut();
-        let is_news = by.is_some() && watching.by.is_none();
         watching.by = by.cloned();
+        let looks = by.is_some_and(|by| by.borrow().looks_at_lines());
+        let is_news = looks && !watching.knows_lines;
         if is_news {
             watching.lines = Lines::of(self);
+            watching.knows_lines = true;
         }
         is_news
+    }
+
+    pub(crate) fn forget_lines(&self) {
+        self.watching.borrow_mut().knows_lines = false;
     }
 }
