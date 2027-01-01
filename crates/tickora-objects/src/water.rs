@@ -36,6 +36,11 @@ const QUIET_UNDER_WATER: Fx = Fx::from_raw(Fx::ONE.raw() / 4);
 const NEAR_ENOUGH_TO_CLIMB_OUT: Fx = Fx::from_int(40);
 const HEIGHTS_TRIED: i64 = 8;
 
+pub(crate) enum InWater {
+    Swam(CharacterStep),
+    Walks(CharacterTuning),
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WaterState {
     pub share: Fx,
@@ -462,21 +467,21 @@ impl Objects {
         (movement, feet): (&mut CharacterMovement, &mut Location),
         input: &CharacterInput,
         on: &QueryParams,
-    ) -> Result<CharacterStep, CharacterTuning> {
+    ) -> InWater {
         let plan = self.plan();
         let Some(wet) = water_at(&plan, world, *feet) else {
-            return Err(*body);
+            return InWater::Walks(*body);
         };
         if !body.swims(physics, *feet, wet.surface, on) {
             let share = wet.speed_left(*feet, body.swims_from());
-            return Err(slower(body, share));
+            return InWater::Walks(slower(body, share));
         }
         if self.climbs_out(&wet, physics, body, (&mut *movement, *feet), input, on) {
-            return Ok(CharacterStep::default());
+            return InWater::Swam(CharacterStep::default());
         }
         let swimming = SwimTuning::default();
         let him = (feet, wet.surface);
-        Ok(movement.swim(physics, body, &swimming, him, input, on))
+        InWater::Swam(movement.swim(physics, body, &swimming, him, input, on))
     }
 
     fn climbs_out(

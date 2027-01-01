@@ -37,7 +37,7 @@ pub(crate) fn share_at_the_start(source: Source, id: &ObjectId) -> Option<f64> {
 pub(crate) fn filled(water: &Water, share: f64) -> Option<Water> {
     let [x, y, top] = water.middle;
     let deep = water.deep * share;
-    (deep > SHALLOWEST_CM).then(|| Water {
+    (deep > SHALLOWEST_CM).then_some(Water {
         middle: [x, y, top - water.deep + deep],
         deep,
         ..*water

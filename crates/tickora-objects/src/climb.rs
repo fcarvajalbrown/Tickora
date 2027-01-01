@@ -15,6 +15,7 @@ use crate::hand::Offer;
 use crate::plan::{Body, Row};
 use crate::stages::Objects;
 use crate::volume::Volume;
+use crate::water::InWater;
 
 const THICKNESS: Fx = Fx::from_int(10);
 const HIS_WEIGHT: Fx = Fx::from_int(80);
@@ -169,8 +170,8 @@ impl Objects {
         let (before, fell_at) = (*feet, -movement.velocity.z);
         let him = (&mut *movement, &mut *feet);
         let wading = match self.wades_or_swims(world, physics, body, him, input, &on) {
-            Ok(step) => return step,
-            Err(wading) => wading,
+            InWater::Swam(step) => return step,
+            InWater::Walks(wading) => wading,
         };
         let wanted = input.direction();
         let speed = wading.speed(movement.size, input.running);
