@@ -113,4 +113,10 @@ The rest, `Running::be_watched` and a game that stands while frames go on, is th
 
 ## Next step
 
-Felipe's answers in `notes/overnight-decisions.md`, "Live debugging". Then two buttons, into a function and over it, in `Debugger::follow` of `tickora-core/src/debugging.rs`: a `Moment` already has its callers, and over a call is the next one with no more of them. After it, drawing marks and the place of a stop in the Graph panel, and marks in `tickora_step`.
+Step over, marks in the Graph panel and marks for the game an agent plays alone are written on `overnight/step-over` and were compiled and tested nowhere before run 53173014164 of GitHub (branch `bug/step-over`, Windows and Linux).
+
+1. Read that run: `gh run view 53173014164 -R fcarvajalbrown/Tickora --log-failed`. Mend what is red. Its step *Layout* only shows what `cargo fmt` would change.
+2. Look at its pictures `stands-at-a-box-of-the-graph.png` and `stands-at-a-line.png`, in `debugger-pictures-...`: the dot, the colour and the words of a box were never seen.
+3. When it is green, change row 55 of `docs/research/what-1.0-still-needs.md`: what is missing is then only Play in Window. The tests to name are `a_maker_steps_over_a_function_that_a_line_calls`, `a_stop_at_a_box_opens_its_graph_and_shows_where_the_game_stands`, `a_mark_ends_the_steps_of_an_agent_that_plays_alone_and_changes_no_hash` in `starter/tests/live_debugging.rs`, and `a_right_click_marks_a_box_and_takes_the_mark_away_again` in `tickora-editor/tests/graph.rs`.
+4. Leave the commit that begins with `ci:` out when the branch is joined.
+5. Felipe's answers in `notes/overnight-decisions.md`, "Live debugging". Play in Window waits for one of them.
