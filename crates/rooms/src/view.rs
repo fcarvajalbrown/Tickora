@@ -46,6 +46,7 @@ impl Player {
             right: self.right,
             lean: None,
             yaw: Fx::from_ratio(self.yaw.into(), 100),
+            pitch: Fx::from_ratio(self.pitch.into(), 100),
             running: self.running,
             crouching: self.crouching,
             jumping: self.jumping,

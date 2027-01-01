@@ -3,6 +3,7 @@
 pub mod body;
 pub mod character;
 mod error;
+mod float;
 pub mod grab;
 mod hashing;
 pub mod hung;
@@ -22,6 +23,7 @@ pub use body::{Body, BodySetup, Mobility};
 pub use character::climb::{
     Climb, ClimbArea, ClimbStep, ClimbTuning, ClimbWay, Climbing, Surroundings,
 };
+pub use character::swim::SwimTuning;
 pub use character::{
     CharacterInput, CharacterMovement, CharacterStep, CharacterTuning, Floor, Size, Walkable,
 };

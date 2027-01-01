@@ -7,7 +7,7 @@ use tickora_core::noise::Location;
 use crate::character::ground::Under;
 use crate::character::motion::Motion;
 use crate::character::{
-    CharacterInput, CharacterMovement, CharacterTuning, Size, hash_location, per_tick,
+    CharacterInput, CharacterMovement, CharacterTuning, Size, at_height, hash_location, per_tick,
 };
 use crate::hung::{along, minus, plus, times};
 use crate::query::QueryParams;
@@ -118,10 +118,6 @@ impl Surroundings<'_> {
 
 fn long(way: Location) -> Fx {
     along(way, way).sqrt()
-}
-
-fn at_height(at: Location, z: Fx) -> Location {
-    Location::new(at.x, at.y, z)
 }
 
 fn shortest_turn(from: Fx, to: Fx) -> Fx {

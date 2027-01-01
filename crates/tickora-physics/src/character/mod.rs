@@ -3,6 +3,7 @@ mod ground;
 mod motion;
 mod pushing;
 mod riding;
+pub mod swim;
 mod walkable;
 
 use tickora_core::ecs::{Component, FieldValue, Fields};
@@ -94,6 +95,7 @@ pub struct CharacterInput {
     pub right: i8,
     pub lean: Option<[Fx; 2]>,
     pub yaw: Fx,
+    pub pitch: Fx,
     pub running: bool,
     pub crouching: bool,
     pub jumping: bool,
@@ -117,6 +119,7 @@ pub struct CharacterStep {
     pub travelled: Fx,
     pub landed_at: Option<Fx>,
     pub jumped: bool,
+    pub swam: bool,
 }
 
 fn per_tick(speed: Fx) -> Fx {
@@ -125,6 +128,10 @@ fn per_tick(speed: Fx) -> Fx {
 
 fn towards(from: Fx, to: Fx, most: Fx) -> Fx {
     from + (to - from).clamp(-most, most)
+}
+
+fn at_height(at: Location, z: Fx) -> Location {
+    Location::new(at.x, at.y, z)
 }
 
 fn flat_length(x: Fx, y: Fx) -> Fx {
@@ -440,6 +447,7 @@ impl CharacterMovement {
             travelled,
             landed_at,
             jumped,
+            swam: false,
         }
     }
 }

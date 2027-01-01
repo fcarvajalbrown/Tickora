@@ -218,6 +218,7 @@ fn wander(walker: &mut Walker, ticks: u32) {
                 right: 0,
                 lean: None,
                 yaw: cm(rng.below(360) as i32),
+                pitch: Fx::ZERO,
                 running: rng.below(3) == 0,
                 crouching: rng.below(6) == 0,
                 jumping: rng.below(3) == 0,

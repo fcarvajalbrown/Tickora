@@ -14,6 +14,7 @@ pub const REST: CharacterInput = CharacterInput {
     right: 0,
     lean: None,
     yaw: Fx::ZERO,
+    pitch: Fx::ZERO,
     running: false,
     crouching: false,
     jumping: false,

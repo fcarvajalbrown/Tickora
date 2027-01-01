@@ -1,7 +1,7 @@
 use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
 
-use crate::character::{CharacterTuning, Size};
+use crate::character::{CharacterTuning, Size, at_height};
 use crate::error::PhysicsError;
 use crate::query::{Hit, QueryParams, Struck};
 use crate::shape::{Placement, Shape};
@@ -37,10 +37,6 @@ impl From<Hit> for Floor {
             part: hit.part,
         }
     }
-}
-
-fn at_height(at: Location, z: Fx) -> Location {
-    Location::new(at.x, at.y, z)
 }
 
 impl CharacterTuning {
