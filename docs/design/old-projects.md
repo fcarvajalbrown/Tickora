@@ -115,6 +115,4 @@ They are in `notes/overnight-decisions.md`, "Old projects".
 
 ## Where this stands
 
-Written without compiling on the computer it was written on. **Run to read: 53174998441** on `bug/old-projects` (Windows and Linux). An earlier run, 53174670105, was cancelled by a newer push; its step *Lint* had failed on Linux, and no log of it was kept, so a mistake of the compiler or of clippy is likely.
-
-Next step: read that run with `gh run view 53174998441 --log-failed`, mend what does not compile, take the line breaks that the step *Layout* prints, and push to `bug/old-projects` again. When `old_projects.rs`, `old_project.rs` and the tests in `converting.rs` pass on both systems, set row 21 of `docs/research/what-1.0-still-needs.md` to *Works*, with their names, and correct the counts at its top. Until then the row stays *None*.
+Built and proved by the tests named in row 21 of `docs/research/what-1.0-still-needs.md`. Never tried in a real window. The open choices are in `notes/overnight-decisions.md`.

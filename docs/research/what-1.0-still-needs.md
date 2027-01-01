@@ -4,7 +4,7 @@ Every feature of [engine-1.0-answers.md](engine-1.0-answers.md), without the eig
 
 ## Summary
 
-- **109 features** once every line of the answers page is split. **81 work for a maker without Rust, none only in the mine or only from Rust, 9 work partly, 19 are not there.** Features differ much in size, so this is no measure of the work left.
+- **109 features** once every line of the answers page is split. **82 work for a maker without Rust, none only in the mine or only from Rust, 9 work partly, 18 are not there.** Features differ much in size, so this is no measure of the work left.
 - **How it was counted:** the third column of the 109 numbered rows below, one row for one feature.
 - The strong part is the one a maker touches first: the editor, placed objects with events and scripts, doors, drawers, notes, the pack and journal, several levels that remember, saving, grabbing and throwing, an agent working in the open editor.
 - The weak parts are whole areas with nothing in them: graphs (4 of 6 missing), text and accessibility (1 of 9 missing).
@@ -47,7 +47,7 @@ Test names are shortened where they are long; the file is always given. Paths un
 | 18 | Everything except Rust updates while the game runs | Partly | In the editor's Play in the 3D view, steps, scripts and many settings act at once (`starter/tests/wiring.rs`: `steps_changed_while_it_plays_act_at_once_and_details_says_what_waits`), and so do materials, pictures, models and sounds (`starter/tests/live_files.rs`: `pictures_and_materials_change_in_the_running_game_which_goes_on`). What is solid, items, meters and levels changed by another program wait. A game in its own window and the mine take nothing. |
 | 19 | A Rust change rebuilds and returns to the same moment | None | |
 | 20 | Automatic backups | Works | `tickora-editor/tests/backups.rs`: `a_killed_editor_offers_what_was_not_saved`; `tickora-editor/tests/play.rs`: `a_backup_is_made_before_each_play_and_none_when_nothing_changed`. Not tried in a real window |
-| 21 | Old projects converted, with a backup and a list of changes | None | |
+| 21 | Old projects converted, with a backup and a list of changes | Works | The editor asks and shows the list (`tickora-editor/tests/old_projects.rs`: `a_no_opens_nothing_and_changes_nothing`, `a_yes_converts_opens_and_shows_what_changed`), an agent gets the same (`tickora-mcp/tests/old_projects.rs`), and so does the command `convert_project`. An old starter is won after it by the way it always had (`starter/tests/old_project.rs`); a second conversion changes nothing and the backup brings back the same bytes (`tickora-project/tests/old_projects.rs`) |
 
 ## Objects, areas and what the player carries
 
