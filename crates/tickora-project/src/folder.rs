@@ -31,7 +31,7 @@ use crate::write;
 
 pub const PROJECT_FILE: &str = "tickora.json";
 pub const ASSET_FOLDER: &str = "assets";
-pub const PROJECT_SETTINGS: [(&str, &str); 6] = [
+pub const PROJECT_SETTINGS: [(&str, &str); 7] = [
     ("name", "the name of the game"),
     (
         "first_level",
@@ -49,6 +49,10 @@ pub const PROJECT_SETTINGS: [(&str, &str); 6] = [
     (
         "font",
         "the font of the words on screen, such as \"fonts/House.ttf\"",
+    ),
+    (
+        "console",
+        "true keeps the developer console in the finished game; usually it is left out",
     ),
 ];
 pub const FONT_FOLDER: &str = "fonts/";
@@ -120,6 +124,7 @@ pub struct ProjectFile {
     pub reading: Option<WhileReading>,
     pub language: Option<String>,
     pub font: Option<AssetPath>,
+    pub console: bool,
     extra: BTreeMap<String, Json>,
 }
 
@@ -221,6 +226,7 @@ impl ProjectFile {
             "" => None,
             text => Some(font_file(text).map_err(|reason| format!("\"font\": {reason}"))?),
         };
+        let console = members.flag("console")?;
         Ok(ProjectFile {
             name,
             first_level,
@@ -228,6 +234,7 @@ impl ProjectFile {
             reading,
             language,
             font,
+            console,
             extra: members.rest(),
         })
     }
@@ -286,6 +293,9 @@ impl ProjectFile {
         }
         if let Some(font) = &self.font {
             members.add_text("font", font.as_str());
+        }
+        if self.console {
+            members.add("console", Json::Flag(true));
         }
         members.finish(&self.extra).print()
     }

@@ -113,6 +113,21 @@ class PackageTests(unittest.TestCase):
             self.assertIn("/well-1.2.0/well-mcp", server["command"])
             self.assertEqual(server["args"], [])
 
+    def test_the_console_stays_out_unless_the_project_asks_for_it_and_is_then_told(self):
+        self.assertFalse(package.keeps_the_console(self.folder))
+        for text, wanted in (("{}", False), ('{"console": false}', False), ('{"console": true}', True)):
+            self.write("tickora.json", text)
+            self.assertEqual(package.keeps_the_console(self.folder), wanted)
+        told = lambda is_kept: package.readme(GAME | {"console": is_kept}, "windows", {"revision": "abc"}, "")
+        self.assertIn("developer console", told(True))
+        self.assertNotIn("developer console", told(False))
+        source = (Path(package.__file__).parents[2] / "crates/tickora-core/src/console.rs").read_bytes()
+        self.assertIn(package.CONSOLE_MARK, source)
+        package.check_console("well.exe", source, True)
+        package.check_console("well.exe", b"a game", False)
+        with self.assertRaisesRegex(package.PackageError, "developer console"):
+            package.check_console("well.exe", source, False)
+
     def test_the_folder_of_the_player_has_the_title_without_what_a_folder_cannot_hold(self):
         for title, wanted in (("El Chifl\u00f3n del Diablo", "El Chifl\u00f3n del Diablo"), ("Well: The Return?", "Well The Return"), (" The Well... ", "The Well"), ("..", "well")):
             self.assertEqual(package.data_folder(GAME | {"players_folder": title}, "windows"), f"%LOCALAPPDATA%\\{wanted}")

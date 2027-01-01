@@ -26,6 +26,7 @@ ASSET_ENDINGS = {"meshes": MODELS, "textures": (*PICTURES, "json"), "materials":
 ASSET_TABLES = ("manifest.json", "layout.csv")
 PROJECT_ENDINGS = {"levels": (".level.json", ".tkc", ".light.tkp", ".rhai", ".graph.json"), "scripts": (".rhai",), "graphs": (".graph.json",), "kinds": (".kind.json",), "items": (".item.json",), "meters": (".meter.json",), "languages": (".json",), "fonts": (".ttf", ".otf", ".txt")}
 PROJECT_FILE = "tickora.json"
+CONSOLE_MARK = b"tickora developer console"
 LIGHT_BOX = "light_box"
 LIGHT_ENDING = ".light.tkp"
 NAMED_ASSET = re.compile(rf"(?:{'|'.join(ASSET_ENDINGS)})/.+\.[a-z0-9]+")
@@ -69,6 +70,16 @@ def bins(package):
     return [item["name"] for item in package["targets"] if "bin" in item["kind"]]
 
 
+def keeps_the_console(folder):
+    project = folder / PROJECT_FILE
+    return project.is_file() and json.loads(project.read_text(encoding="utf-8")).get("console") is True
+
+
+def check_console(name, data, is_kept):
+    if not is_kept and CONSOLE_MARK in data:
+        raise PackageError(f"{name} holds the developer console, which {PROJECT_FILE} does not ask for")
+
+
 def describe(manifest, metadata):
     game = next(p for p in metadata["packages"] if Path(p["manifest_path"]).resolve() == manifest)
     options = (game["metadata"] or {}).get("tickora", {})
@@ -97,6 +108,7 @@ def describe(manifest, metadata):
         "assets": folder / "assets" if (folder / "assets").is_dir() else None,
         "also": options.get("also", []),
         "project": project_files(folder),
+        "console": keeps_the_console(folder),
         "folder": folder,
         "engine": next(p["version"] for p in metadata["packages"] if p["name"] == "tickora-core"),
     }
@@ -213,7 +225,7 @@ def rust_flags(game, target):
 
 
 def cargo_build(arguments, game, target, build_folder, jobs):
-    environment = {**os.environ, "CARGO_ENCODED_RUSTFLAGS": "\x1f".join(rust_flags(game, target))}
+    environment = {**os.environ, "CARGO_ENCODED_RUSTFLAGS": "\x1f".join(rust_flags(game, target)), "TICKORA_CONSOLE": "on" if game.get("console") else "off"}
     command = ["cargo", "build", "--release", "--locked", "--target", target, "--target-dir", build_folder, "--config", "profile.release.strip=true", "--message-format", "json-render-diagnostics"]
     said = run(command + (["-j", jobs] if jobs else []) + arguments, env=environment)
     messages = [json.loads(line) for line in said.splitlines() if line.startswith("{")]
@@ -314,6 +326,7 @@ def readme(game, system, about, help_text):
     command = {"type": "stdio", "command": f"{'C:/path/to' if windows else '/path/to'}/{game['name']}-{game['version']}/{game['server']}{'.exe' if windows else ''}", "args": ["--host", game["host"]] if game["host"] else []}
     registration = json.dumps({"mcpServers": {game["name"]: command}}, indent=2)
     terminal = f"Typed in a terminal, the answer to an option shows in a small window. To read it in the terminal, send it on: \"{typed} --help | more\"." if windows else "All options work in a terminal."
+    console = "\nThis game has the developer console of its makers. The key left of 1 opens it, and \"help\" in it lists the commands.\n" if game.get("console") else ""
     beside = "\nKeep the folder \"assets\" beside the programs.\n" if game["assets"] else ""
     more = "".join(f", \"{inside}\"" for inside in ("fonts", "graphs", "items", "kinds", "languages", "meters", "scripts") if any(name.startswith(f"{inside}/") for name in game["project"] or {}))
     beside = f"\nKeep the folders \"assets\"{more} and \"levels\" and the file tickora.json beside the programs.\n" if game["project"] else beside
@@ -331,7 +344,7 @@ CONTROLS AND OPTIONS
 {help_text.strip()}
 
 {terminal}
-
+{console}
 YOUR FILES
 
 Settings, saved sessions and log.txt are in {data}
@@ -394,6 +407,7 @@ def built_programs(game, target, features, build_folder, jobs, manifest):
     if system == "windows":
         programs[f"{game['name']}.exe"] = with_subsystem(programs[f"{game['name']}.exe"], WINDOWS_PROGRAM)
     for name, data in programs.items():
+        check_console(name, data, game.get("console"))
         leaks = find_leaks(data, [folder for folder, _ in private_folders(game)])
         if leaks:
             raise PackageError(f"{name} holds folder names of this computer: {', '.join(leaks)}")
