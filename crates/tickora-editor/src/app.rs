@@ -23,6 +23,7 @@ use crate::backups::Safety;
 use crate::browser::Browser;
 use crate::canvas::Graphics;
 use crate::carried::{Carried, Thing};
+use crate::converting::Converting;
 use crate::debugger::DebuggerPanel;
 use crate::deeds::Deed;
 use crate::details::Details;
@@ -148,6 +149,7 @@ pub struct EditorApp {
     pub(crate) folder_for: Option<FolderFor>,
     pub(crate) naming: Option<Naming>,
     pub(crate) making: Option<Making>,
+    pub(crate) converting: Option<Converting>,
     pub(crate) dialog: Option<Window>,
     answers: Option<(FolderFor, Receiver<Option<PathBuf>>)>,
     pub(crate) graphics: Option<Graphics>,
@@ -232,6 +234,7 @@ impl EditorApp {
             folder_for: None,
             naming: None,
             making: None,
+            converting: None,
             dialog: None,
             answers: None,
             graphics: None,
@@ -875,10 +878,12 @@ impl EditorApp {
         self.ask_for_a_project(ui.ctx());
         self.ask_for_the_agent(ui.ctx());
         self.change_project(ui.ctx());
+        self.ask_to_convert(ui.ctx());
         self.change_level(ui.ctx());
         self.keep_title(ui.ctx());
         self.leave(ui.ctx());
-        if self.leaving == Leaving::No && self.opening.is_none() && self.switching.is_none() {
+        let may_ask = self.opening.is_none() && self.switching.is_none() && self.converting.is_none();
+        if self.leaving == Leaving::No && may_ask {
             self.ask_about_files(ui.ctx());
         }
         self.watch_window(ui.ctx());
@@ -1103,6 +1108,7 @@ impl EditorApp {
             || self.switching.is_some()
             || self.naming.is_some()
             || self.making.is_some()
+            || self.converting.is_some()
             || self.dialog.is_some()
             || self.answers.is_some()
             || self.terminals.is_asking()
@@ -1197,7 +1203,12 @@ impl EditorApp {
         if !go_on {
             return;
         }
-        self.said = Some(match OpenProject::open(&root) {
+        self.open_or_ask(&root);
+        context.request_repaint();
+    }
+
+    pub(crate) fn open_now(&mut self, root: &Path) {
+        self.said = Some(match OpenProject::open(root) {
             Ok(mut project) => {
                 let wanted = self.opens_with.take();
                 let shown = wanted.map_or(Ok(()), |file| project.show_level(&file));
@@ -1209,7 +1220,6 @@ impl EditorApp {
             }
             Err(reason) => Said::Failed(reason),
         });
-        context.request_repaint();
     }
 
     fn button(&self, ui: &mut Ui, act: Act, icon: &str) -> bool {

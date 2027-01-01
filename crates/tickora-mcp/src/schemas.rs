@@ -611,8 +611,17 @@ fn opened_project() -> Value {
             "levels": list(level),
             "warnings": list(text()),
             "unsaved": list(text()),
+            "converted": object(
+                json!({
+                    "backup": text(),
+                    "files": list(text()),
+                    "changes": list(text()),
+                    "left": list(text()),
+                }),
+                &[],
+            ),
         }),
-        &[],
+        &["converted"],
     )
 }
 

@@ -14,7 +14,7 @@ use crate::settings::SettingsFile;
 use crate::shades::Shade;
 use crate::terminal::shells::{Shell, local};
 use crate::tools::{Tool, Tools};
-use tickora_project::ObjectId;
+use tickora_project::{Conversion, ObjectId};
 use tickora_render::camera::DEFAULT_FOV;
 use tickora_render::{AdapterChoice, GraphicsDevice, PerspectiveCamera, Rotator};
 
@@ -268,18 +268,20 @@ fn read_scale(text: &str) -> Result<f32, String> {
 
 fn open(options: Options, game: Option<LinkedGame>) -> Result<(), String> {
     let home = game.as_ref().map(|game| game.home().to_path_buf());
-    let project = options
-        .project
-        .or(home)
-        .map(|folder| OpenProject::open(&folder))
-        .transpose()?;
+    let folder = options.project.or(home);
+    let has_a_window = options.picture.is_none();
+    let found = folder.as_deref().map(Conversion::look).transpose()?;
+    let is_older = has_a_window && found.is_some_and(|found| found.is_needed());
+    let (older, folder) = if is_older { (folder, None) } else { (None, folder) };
+    let project = folder.map(|folder| OpenProject::open(&folder)).transpose()?;
     let Some(file) = options.picture else {
         let path = options.layout.unwrap_or_else(crate::layout_path);
         let own = crate::theme_path();
         let own = own.exists().then(|| ThemeFile::open(&own));
         let settings = SettingsFile::open(&crate::settings_path());
         let layout = LayoutFile::open(&path);
-        return crate::open_window(layout, settings, options.theme.or(own), project, game);
+        let theme = options.theme.or(own);
+        return crate::open_window(layout, settings, theme, (project, older), game);
     };
     let layout = match options.layout {
         Some(path) => LayoutFile::open(&path).read_only(),

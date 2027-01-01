@@ -4,8 +4,9 @@ use std::path::{Path, PathBuf};
 const TEMPLATE: &str = "templates/starter";
 const NAME: &str = "starter-game";
 const SKIPPED: [&str; 3] = ["Cargo.lock", "target", "work"];
-const ONLY_FOR_THE_ENGINE: [&str; 3] = [
+const ONLY_FOR_THE_ENGINE: [&str; 4] = [
     "tests/after_an_update.rs",
+    "tests/old_project.rs",
     "tests/saves",
     "tests/wider_room.rs",
 ];

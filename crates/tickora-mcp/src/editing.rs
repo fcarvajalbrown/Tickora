@@ -1,11 +1,12 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value, json};
 use tickora_core::path::AssetPath;
 use tickora_level::{BakedLight, Lens, LevelView, Source, start_camera};
+use tickora_link::{Client, LinkFile};
 use tickora_project::folder::ASSET_FOLDER;
 use tickora_project::{
-    Answers, COPIED_ASIDE_CM, Command, Edit, Field, Hundredths, Json, Kind, Kinds, Level, Line,
+    Answers, COPIED_ASIDE_CM, Command, Conversion, ConversionNote, Edit, Field, Hundredths, Json, Kind, Kinds, Level, Line,
     NewLevel, Object, ObjectId, Reading, Setting, Type, Unit, Warning, Word, aside, copied_level,
     copies, light_of, moved, named,
 };
@@ -85,11 +86,12 @@ pub fn definitions() -> Vec<Value> {
     let mut tools = vec![
         tool(
             "tickora_open_project",
-            "Open a project folder to edit its levels: tickora.json and every levels/*.level.json. The other editing tools work on the open project, and nothing reaches the disk before tickora_save_project. With create, a name, a folder that has no tickora.json yet becomes a new project of levels without a game (tickora_new_project makes a whole one), with an empty level levels/main.level.json when it has none. A project with unsaved changes is only replaced with discard true, which drops them. path must be relative and stay inside the server's working directory.",
+            "Open a project folder to edit its levels: tickora.json and every levels/*.level.json. The other editing tools work on the open project, and nothing reaches the disk before tickora_save_project. With create, a name, a folder that has no tickora.json yet becomes a new project of levels without a game (tickora_new_project makes a whole one), with an empty level levels/main.level.json when it has none. A project with unsaved changes is only replaced with discard true, which drops them. A project of an older Tickora is refused with the list of what would change, and is opened with convert true: converted then tells what changed and the backup of the whole project. path must be relative and stay inside the server's working directory.",
             json!({
                 "path": text("The project folder. Default: the working directory."),
                 "create": text("The name of a new project."),
                 "discard": { "type": "boolean", "default": false },
+                "convert": { "type": "boolean", "default": false, "description": "Convert a project of an older Tickora, after a backup of all of it." },
             }),
             &[],
         ),
@@ -357,17 +359,58 @@ pub(crate) fn unsaved(open: &OpenProject) -> Vec<String> {
 }
 
 fn open(desk: &mut Desk, args: &Args) -> Result<Value, String> {
-    only(args, &["path", "create", "discard"])?;
+    only(args, &["path", "create", "discard", "convert"])?;
     let path: String = typed(args, "path")?.unwrap_or_else(|| ".".to_string());
     let create: Option<String> = typed(args, "create")?;
     let discard: bool = typed(args, "discard")?.unwrap_or(false);
+    let convert: bool = typed(args, "convert")?.unwrap_or(false);
+    if convert && create.is_some() {
+        return Err("convert is for a project that is there; create makes a new one".to_string());
+    }
     let root = paths::folder(&path)?;
-    Ok(told_project(desk.open(
-        &path,
-        &root,
-        create.as_deref(),
-        discard,
-    )?))
+    let converted = if create.is_none() {
+        desk.may_open_another(discard)?;
+        bring_up_to_date(&root, convert)?
+    } else {
+        None
+    };
+    let mut told = told_project(desk.open(&path, &root, create.as_deref(), discard)?);
+    if let Some(converted) = converted {
+        told["converted"] = converted;
+    }
+    Ok(told)
+}
+
+fn is_in_an_editor(root: &Path) -> bool {
+    let link = LinkFile::read(root).ok().flatten();
+    link.is_some_and(|link| Client::connect(&link).is_ok())
+}
+
+fn bring_up_to_date(root: &Path, convert: bool) -> Result<Option<Value>, String> {
+    let found = Conversion::look(root)?;
+    if !found.is_needed() {
+        return Ok(None);
+    }
+    if !convert {
+        return Err(format!(
+            "an older Tickora made this project, so it has to be converted before it opens. Nothing was changed.\n{}Show the person this list. With convert true, tickora_open_project keeps a backup of the whole project, makes these changes and opens it",
+            found.text()
+        ));
+    }
+    if is_in_an_editor(root) {
+        return Err("an editor has this project open, so it is not converted; close it there first".to_string());
+    }
+    let backup = found.convert()?;
+    let files: Vec<&str> = found.files().map(AssetPath::as_str).collect();
+    let words = |notes: &[ConversionNote]| -> Vec<String> {
+        notes.iter().map(ToString::to_string).collect()
+    };
+    Ok(Some(json!({
+        "backup": backup.name(),
+        "files": files,
+        "changes": words(found.changes()),
+        "left": words(found.left()),
+    })))
 }
 
 pub(crate) fn told_project(open: &OpenProject) -> Value {

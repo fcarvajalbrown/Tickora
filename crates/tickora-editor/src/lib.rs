@@ -13,6 +13,7 @@ pub mod clip;
 mod coloring;
 pub mod command;
 pub mod content;
+mod converting;
 mod debugger;
 mod debugging;
 mod deeds;
@@ -125,7 +126,7 @@ pub(crate) fn open_window(
     layout: LayoutFile,
     settings: SettingsFile,
     theme: Option<ThemeFile>,
-    project: Option<OpenProject>,
+    (project, older): (Option<OpenProject>, Option<PathBuf>),
     game: Option<LinkedGame>,
 ) -> Result<(), String> {
     let graphics = GraphicsDevice::new(AdapterChoice::from_env()?)?;
@@ -149,7 +150,10 @@ pub(crate) fn open_window(
             Some(theme) => app.with_theme(theme),
             None => app,
         };
-        let app = app.with_project(project).with_shells().with_link();
+        let mut app = app.with_project(project).with_shells().with_link();
+        if let Some(older) = older {
+            app.wish_project(older);
+        }
         Ok(Box::new(app))
     });
     let ran = catch_unwind(AssertUnwindSafe(|| {
