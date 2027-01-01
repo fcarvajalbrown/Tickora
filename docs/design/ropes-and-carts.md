@@ -67,6 +67,7 @@ Most of a rope's share is its points looking for solid things. A rope that moves
 - A lamp cannot hang on a rope yet.
 - A rail may have two ways out or two in, not both.
 - The bends of a track do not lean.
+- The *Add* menu of the editor now fills a window 960 high to the last line. The next kind needs a menu that scrolls or more groups.
 
 ## The sample room
 

@@ -363,11 +363,11 @@ Play it first: `cargo run --release -- --start flooded_room`. Wade in, swim to t
 
 Play it first: `cargo run --release -- --start rail_room`. Walk through the rope, pull the two levers on the left, then jump on the flat cart and pull the rope that hangs beside it.
 
-**A rope.** *Add*, *Rope*, and move it up to where it hangs from. *Look* makes it a chain. *Holds* names a loose thing or a trolley that hangs on it: place the thing below, no farther than *Length*. For a rope between two hooks set *Far End* to `fixed` and *Ends At* to where the other hook is, and make it longer than the way. For a bell, run a function on `pulled`.
+**A rope.** *Add*, *Ropes and Carts*, *Rope*, and move it up to where it hangs from. *Look* makes it a chain. *Holds* names a loose thing or a trolley that hangs on it: place the thing below, no farther than *Length*. For a rope between two hooks set *Far End* to `fixed` and *Ends At* to where the other hook is, and make it longer than the way. For a bell, run a function on `pulled`.
 
-**A track.** *Add*, *Rail* for each point, on the floor, and name the following one in *Next*. Curves want a point every few metres, slopes one where they begin and one where they end. *Other Way* makes a point a switch.
+**A track.** *Add*, *Ropes and Carts*, *Rail* for each point, on the floor, and name the following one in *Next*. Curves want a point every few metres, slopes one where they begin and one where they end. *Other Way* makes a point a switch.
 
-**A cart.** *Add*, *Cart*, less than a metre from the track, its arrow along it. Without a model a plain one is drawn. Park it on a slope with *Starts Braked*.
+**A cart.** *Add*, *Ropes and Carts*, *Cart*, less than a metre from the track, its arrow along it. Without a model a plain one is drawn. Park it on a slope with *Starts Braked*.
 
 A function moves the rest:
 

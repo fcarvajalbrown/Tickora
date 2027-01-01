@@ -17,6 +17,8 @@ use crate::orders::Order;
 use crate::placing;
 
 const TALLEST_LIST: f32 = 420.0;
+const ROPES_AND_CARTS: &str = "Ropes and Carts";
+const RIGGING: [&str; 4] = ["rope", "rail", "cart", "trolley"];
 const OBJECT: [&[Act]; 6] = [
     &[Act::GoTo],
     &[
@@ -194,6 +196,9 @@ impl EditorApp {
         let (airborne, others): (Vec<&Kind>, Vec<&Kind>) = kinds
             .filter(|kind| is_offered(kind))
             .partition(|kind| kind.base() == PARTICLES);
+        let (rigging, others): (Vec<&Kind>, Vec<&Kind>) = others
+            .into_iter()
+            .partition(|kind| RIGGING.contains(&kind.base()));
         for kind in others {
             let name = title(kind.name());
             let add = |file: Option<AssetPath>| Order::Add {
@@ -223,17 +228,22 @@ impl EditorApp {
             menu.response
                 .on_disabled_hover_text(format!("The project has no {endings} files to add"));
         }
-        ui.menu_button(title(PARTICLES), |ui| {
-            for kind in airborne {
-                let button = ui.button(title(kind.name()));
-                if button.on_hover_text(kind.help()).clicked() {
-                    chosen = Some(Order::Add {
-                        kind: kind.name().to_string(),
-                        file: None,
-                    });
+        for (name, kinds) in [
+            (ROPES_AND_CARTS.to_string(), rigging),
+            (title(PARTICLES), airborne),
+        ] {
+            ui.menu_button(name, |ui| {
+                for kind in kinds {
+                    let button = ui.button(title(kind.name()));
+                    if button.on_hover_text(kind.help()).clicked() {
+                        chosen = Some(Order::Add {
+                            kind: kind.name().to_string(),
+                            file: None,
+                        });
+                    }
                 }
-            }
-        });
+            });
+        }
         chosen
     }
 

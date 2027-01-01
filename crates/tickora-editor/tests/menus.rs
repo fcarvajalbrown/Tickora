@@ -23,6 +23,7 @@ use tickora_link::{ManyDeletes, Rule};
 use tickora_project::graph::GraphFile;
 use tickora_project::{Hundredths, Kinds, Level, PARTICLE_PRESETS, Value};
 
+const RIGGING: [&str; 4] = ["rope", "rail", "cart", "trolley"];
 const HEAD: &str = "mesh-head";
 const FLASK: &str = "mesh-flsk";
 const LIGHT: &str = "point_light-cld4";
@@ -266,8 +267,9 @@ fn the_ground_menu_adds_every_kind_that_games_play_where_the_click_was() {
     }
     hands.choose(&["Add"]);
     hands.keep_picture("ground-menu");
+    assert!(hands.shows("Ropes and Carts"));
     for kind in Kinds::engine().iter() {
-        if PARTICLE_PRESETS.contains(&kind.name()) {
+        if PARTICLE_PRESETS.contains(&kind.name()) || RIGGING.contains(&kind.name()) {
             continue;
         }
         let name = tickora_editor::fields::title(kind.name());
@@ -293,10 +295,10 @@ fn the_ground_menu_adds_every_kind_that_games_play_where_the_click_was() {
         ("trigger", vec!["Add", "Trigger"]),
         ("echo_zone", vec!["Add", "Echo Zone"]),
         ("water", vec!["Add", "Water"]),
-        ("rope", vec!["Add", "Rope"]),
-        ("rail", vec!["Add", "Rail"]),
-        ("cart", vec!["Add", "Cart"]),
-        ("trolley", vec!["Add", "Trolley"]),
+        ("rope", vec!["Add", "Ropes and Carts", "Rope"]),
+        ("rail", vec!["Add", "Ropes and Carts", "Rail"]),
+        ("cart", vec!["Add", "Ropes and Carts", "Cart"]),
+        ("trolley", vec!["Add", "Ropes and Carts", "Trolley"]),
         ("dust", vec!["Add", "Particles", "Dust"]),
         ("embers", vec!["Add", "Particles", "Embers"]),
         ("hiding_spot", vec!["Add", "Hiding Spot"]),
