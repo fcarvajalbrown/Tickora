@@ -3,6 +3,7 @@
 use std::rc::Rc;
 
 use rhai::{Engine, NativeCallContextStore};
+use tickora_core::debugging::Named;
 
 use crate::language::Running;
 
@@ -26,5 +27,13 @@ impl Running {
 
     pub(crate) fn leave_graph(&self) {}
 
-    pub(crate) fn reach_a_box(&self, _: &str, _: &str, _: &str, _: &NativeCallContextStore) {}
+    pub(crate) fn stands_at_a_box(&self, _: &str, _: &str) {}
+
+    pub(crate) fn reach_a_box(
+        &self,
+        _: (&str, &str, &str),
+        _: impl FnOnce() -> Vec<Named>,
+        _: &NativeCallContextStore,
+    ) {
+    }
 }

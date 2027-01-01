@@ -145,19 +145,25 @@ impl Running {
         self.watching.borrow_mut().lines.graphs.pop();
     }
 
+    pub(crate) fn stands_at_a_box(&self, function: &str, id: &str) {
+        if let Some((_, graph)) = self.watching.borrow_mut().lines.graphs.last_mut() {
+            graph.spot = Some(Spot::Box {
+                function: function.to_string(),
+                id: id.to_string(),
+            });
+        }
+    }
+
     pub(crate) fn reach_a_box(
         &self,
-        file: &str,
-        function: &str,
-        id: &str,
+        (file, function, id): (&str, &str, &str),
+        values: impl FnOnce() -> Vec<Named>,
         place: &NativeCallContextStore,
     ) {
+        self.stands_at_a_box(function, id);
         let mark = Mark::of_a_box(file, function, id);
-        if let Some((_, graph)) = self.watching.borrow_mut().lines.graphs.last_mut() {
-            graph.spot = Some(mark.spot.clone());
-        }
         let frames = place.global.debugger().call_stack();
-        self.reach(mark, frames, Vec::new);
+        self.reach(mark, frames, values);
     }
 }
 

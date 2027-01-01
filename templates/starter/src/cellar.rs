@@ -179,8 +179,8 @@ impl Cellar {
         let ran = objects.take_boxes_run();
         let waits = objects.waiting().iter();
         let waits = waits.filter_map(|call| {
-            let at = call.at.clone()?;
-            Some((call.function.clone(), at, call.ticks_left))
+            let (function, id) = call.box_that_waits()?;
+            Some((function.to_string(), id.to_string(), call.ticks_left))
         });
         tickora_app::BoxesRun {
             ran,

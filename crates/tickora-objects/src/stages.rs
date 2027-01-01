@@ -11,7 +11,7 @@ use tickora_core::rng::Rng;
 use tickora_core::save::{Parts, SaveError};
 use tickora_physics::{PhysicsError, PhysicsWorld};
 use tickora_project::{Hundredths, Items, Kinds, Level, ObjectId, Saving, Warning, WhileReading};
-use tickora_script::{Hands, Kept, Thing};
+use tickora_script::{Handed, Hands, Kept, Thing};
 
 use crate::airborne::{AIRBORNE, Airborne, BURST};
 use crate::animation::AnimationState;
@@ -134,6 +134,11 @@ pub trait Functions {
         who: Option<&Thing>,
     ) -> Result<(), String> {
         self.run(name, room, me, who)
+    }
+
+    fn go_on(&mut self, call: &Call, room: &mut Room) -> Result<(), String> {
+        let (at, who) = (call.at.as_deref(), call.who.as_ref());
+        self.run_from(&call.function, at, room, &call.me, who)
     }
 }
 
@@ -1075,6 +1080,7 @@ impl Objects {
             who: Some(Thing::Player),
             line: None,
             at: None,
+            values: Handed::new(),
         });
         self.calls_put_off += 1;
     }
@@ -1548,6 +1554,7 @@ impl Room {
                         is_of_the_kind: line.is_of_the_kind,
                     }),
                     at: None,
+                    values: Handed::new(),
                 });
             }
         }
@@ -1609,8 +1616,7 @@ impl Room {
             }
             let what = "runs".to_string();
             self.objects.enter(owner.clone(), event, Some(call), what);
-            let at = call.at.as_deref();
-            functions.run_from(&call.function, at, self, &call.me, call.who.as_ref())
+            functions.go_on(call, self)
         } else {
             Err(format!(
                 "{:?} is in no script that it may use",
@@ -1657,11 +1663,17 @@ impl Hands for Room {
     }
 
     fn after(&mut self, seconds: Hundredths, function: &str) -> Result<(), String> {
-        self.wait_for(seconds, function, None)
+        self.wait_for(seconds, function, None, Handed::new())
     }
 
-    fn wait(&mut self, seconds: Hundredths, function: &str, at: &str) -> Result<(), String> {
-        self.wait_for(seconds, function, Some(at))
+    fn wait(
+        &mut self,
+        seconds: Hundredths,
+        function: &str,
+        at: &str,
+        values: Handed,
+    ) -> Result<(), String> {
+        self.wait_for(seconds, function, Some(at), values)
     }
 
     fn ran(&mut self, function: &str, at: &str) {
@@ -1762,6 +1774,7 @@ impl Room {
         seconds: Hundredths,
         function: &str,
         at: Option<&str>,
+        values: Handed,
     ) -> Result<(), String> {
         let Some((me, who)) = self.objects.caller.clone() else {
             return Err("nothing runs, so nothing can wait".to_string());
@@ -1777,6 +1790,7 @@ impl Room {
             who,
             line: None,
             at: at.map(str::to_string),
+            values,
         });
         Ok(())
     }

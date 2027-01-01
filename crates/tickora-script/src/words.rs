@@ -1,5 +1,5 @@
 use std::cell::RefCell;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use rhai::{Dynamic, Engine, EvalAltResult, INT, ImmutableString, NativeCallContext};
@@ -51,6 +51,8 @@ pub enum Kept {
     Thing(Thing),
 }
 
+pub type Handed = BTreeMap<String, Kept>;
+
 pub trait Hands: 'static {
     fn object(&mut self, name: &str) -> Result<Thing, String>;
     fn is_creature(&self, thing: &Thing) -> bool;
@@ -69,7 +71,13 @@ pub trait Hands: 'static {
     fn take_away(&mut self, item: &str, count: u32) -> Result<u32, String>;
     fn dice(&mut self, sides: u32) -> u32;
     fn object_by_id(&mut self, id: &str) -> Result<Thing, String>;
-    fn wait(&mut self, seconds: Hundredths, function: &str, at: &str) -> Result<(), String>;
+    fn wait(
+        &mut self,
+        seconds: Hundredths,
+        function: &str,
+        at: &str,
+        values: Handed,
+    ) -> Result<(), String>;
     fn ran(&mut self, _function: &str, _at: &str) {}
     fn called(&mut self, _function: &str) {}
     fn all_kept(&self) -> Vec<(String, Kept)> {

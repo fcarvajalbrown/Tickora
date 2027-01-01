@@ -4,6 +4,7 @@ use rhai::{
     AST, ASTNode, Engine, Expr, FnCallExpr, Position, Stmt, Token, TokenIterator, TokenizerControl,
 };
 
+use tickora_project::graph::{Input, Sort};
 use tickora_project::is_graph;
 
 use crate::check::Found;
@@ -20,6 +21,14 @@ pub(crate) enum Thing {
     Value,
     Unknown,
     Variable(String),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Origin {
+    Of(Sort),
+    Written(String),
+    GivenBy(String),
+    Unknown,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -42,6 +51,17 @@ pub(crate) enum What {
         first: Thing,
         second: Thing,
     },
+    Hands {
+        function: String,
+        given: Vec<(Option<String>, Origin)>,
+    },
+    Fed {
+        entry: String,
+        wanted: Option<Sort>,
+        by: String,
+        function: String,
+        until_done: bool,
+    },
     Change,
 }
 
@@ -58,6 +78,9 @@ pub(crate) struct Function {
     pub line: Option<usize>,
     pub name: String,
     pub takes: Vec<String>,
+    pub inputs: Vec<Input>,
+    pub gives: Option<Sort>,
+    pub waits: bool,
     pub uses: Vec<Use>,
 }
 
@@ -77,6 +100,18 @@ fn text(expr: &Expr) -> Option<String> {
     match expr {
         Expr::StringConstant(text, _) => Some(text.to_string()),
         _ => None,
+    }
+}
+
+fn origin(expr: &Expr) -> Origin {
+    match expr {
+        Expr::BoolConstant(..) => Origin::Of(Sort::YesOrNo),
+        Expr::IntegerConstant(..) => Origin::Of(Sort::Number),
+        Expr::StringConstant(..) | Expr::InterpolatedString(..) => Origin::Of(Sort::Text),
+        _ => match thing(expr) {
+            Thing::Level | Thing::Object(_) => Origin::Of(Sort::Object),
+            _ => Origin::Unknown,
+        },
     }
 }
 
@@ -146,6 +181,16 @@ impl Body {
             _ => None,
         };
         if let Some(function) = function {
+            let given = match word.as_str() {
+                "run" => Some(call.args.iter().skip(1)),
+                "after" => Some(call.args.iter().skip(call.args.len())),
+                _ => None,
+            };
+            if let Some(given) = given {
+                let given = given.map(|value| (None, origin(value))).collect();
+                let function = function.clone();
+                self.found(at, What::Hands { function, given });
+            }
             self.found(at, What::Named { word, function });
         }
     }
@@ -339,6 +384,9 @@ pub(crate) fn functions(
             name: known.name.to_string(),
             uses: uses(&tree, known.name, &takes),
             takes,
+            inputs: Vec::new(),
+            gives: None,
+            waits: false,
         });
     }
     functions.sort_by(|a, b| (a.line, &a.name).cmp(&(b.line, &b.name)));

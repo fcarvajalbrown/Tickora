@@ -6,9 +6,10 @@ use tickora_core::debugging::Watched;
 use tickora_core::path::AssetPath;
 use tickora_project::{Project, is_shared};
 use tickora_script::rhai::Dynamic;
-use tickora_script::{Hands, Language, Thing, add_words, scripts_of};
+use tickora_script::{Handed, Hands, Language, Thing, add_words, scripts_of};
 
 use crate::stages::{Functions, Room};
+use crate::waiting::Call;
 
 pub struct Scripts {
     language: Language,
@@ -54,6 +55,23 @@ impl Scripts {
     }
 }
 
+impl Scripts {
+    fn run_with(
+        &mut self,
+        (name, at): (&str, Option<&str>),
+        values: Handed,
+        room: &mut Room,
+        (me, who): (&Thing, Option<&Thing>),
+    ) -> Result<(), String> {
+        let who = who.map_or(Dynamic::UNIT, |who| Dynamic::from(who.clone()));
+        let me = Dynamic::from(me.clone());
+        std::mem::swap(room, &mut *self.room.borrow_mut());
+        let result = self.language.go_on(name, at, values, (me, who));
+        std::mem::swap(room, &mut *self.room.borrow_mut());
+        result.map(drop).map_err(|mistake| mistake.to_string())
+    }
+}
+
 impl Functions for Scripts {
     fn begin_tick(&mut self) {
         self.language.begin_tick();
@@ -85,11 +103,12 @@ impl Functions for Scripts {
         me: &Thing,
         who: Option<&Thing>,
     ) -> Result<(), String> {
-        let who = who.map_or(Dynamic::UNIT, |who| Dynamic::from(who.clone()));
-        let me = Dynamic::from(me.clone());
-        std::mem::swap(room, &mut *self.room.borrow_mut());
-        let result = self.language.run_from(name, at, me, who);
-        std::mem::swap(room, &mut *self.room.borrow_mut());
-        result.map(drop).map_err(|mistake| mistake.to_string())
+        self.run_with((name, at), Handed::new(), room, (me, who))
+    }
+
+    fn go_on(&mut self, call: &Call, room: &mut Room) -> Result<(), String> {
+        let place = (call.function.as_str(), call.at.as_deref());
+        let whom = (&call.me, call.who.as_ref());
+        self.run_with(place, call.values.clone(), room, whom)
     }
 }

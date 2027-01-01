@@ -1,5 +1,6 @@
 #![allow(deprecated)]
 
+use std::any::TypeId;
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::ops::{Range, RangeInclusive};
@@ -9,14 +10,15 @@ use rhai::{
     AST, CallFnOptions, Dynamic, Engine, EvalAltResult, INT, ImmutableString, NativeCallContext,
     NativeCallContextStore, OptimizationLevel, Position, Scope,
 };
+use tickora_project::graph::MOST_INPUTS;
 use tickora_project::is_graph;
 
 use tickora_core::debugging::Watched;
 
 use crate::debugger;
-use crate::graph::{self, Graph};
+use crate::graph::{self, Begin, Graph};
 use crate::watching::Watching;
-use crate::{Hands, Mistake, Reason, number};
+use crate::{Handed, Hands, Kept, Mistake, Reason, number};
 
 pub mod limits {
     pub const OPERATIONS: u64 = 10_000;
@@ -162,8 +164,20 @@ impl Language {
             .on_progress(move |_| (counted.spend(1) > limits::OPERATIONS).then_some(Dynamic::UNIT));
         let named = Rc::clone(&running);
         engine.register_fn("run", move |context: NativeCallContext, name: &str| {
-            run_inside(&named, &context, name)
+            run_inside(&named, &context, name, Vec::new())
         });
+        for count in 1..=MOST_INPUTS {
+            let mut kinds = vec![TypeId::of::<ImmutableString>()];
+            kinds.resize(count + 1, TypeId::of::<Dynamic>());
+            let named = Rc::clone(&running);
+            engine.register_raw_fn(
+                "run",
+                kinds,
+                move |context: NativeCallContext, given: &mut [&mut Dynamic]| {
+                    run_with_values(&named, &context, given)
+                },
+            );
+        }
         Language { engine, running }
     }
 
@@ -263,13 +277,23 @@ impl Language {
         self.run_from(name, None, me, who)
     }
 
-    #[allow(deprecated)]
     pub fn run_from(
         &self,
         name: &str,
         at: Option<&str>,
         me: Dynamic,
         who: Dynamic,
+    ) -> Result<Dynamic, Mistake> {
+        self.go_on(name, at, Handed::new(), (me, who))
+    }
+
+    #[allow(deprecated)]
+    pub fn go_on(
+        &self,
+        name: &str,
+        at: Option<&str>,
+        values: Handed,
+        (me, who): (Dynamic, Dynamic),
     ) -> Result<Dynamic, Mistake> {
         let running = &self.running;
         running.spent.set(0);
@@ -298,8 +322,10 @@ impl Language {
                     global,
                     pos: Position::NONE,
                 };
-                let outcome = graph::run(running, &self.engine, graph, name, at, &place);
-                (graph.file.as_str(), outcome.map(|()| Dynamic::UNIT))
+                let begin = Begin::again(at, values);
+                let outcome = graph::run(running, &self.engine, graph, name, begin, &place);
+                let outcome = outcome.map(|ended| ended.to_script());
+                (graph.file.as_str(), outcome)
             }
         };
         let in_tick = running.spent_in_tick.get() + running.spent.get();
@@ -357,7 +383,12 @@ pub(crate) fn call_script(
 }
 
 #[allow(deprecated)]
-fn run_inside(running: &Running, context: &NativeCallContext, name: &str) -> Outcome {
+fn run_inside(
+    running: &Running,
+    context: &NativeCallContext,
+    name: &str,
+    given: Vec<Kept>,
+) -> Outcome {
     let Some(owner) = running.owner(name) else {
         return Err(no_such_function(name).into());
     };
@@ -365,11 +396,29 @@ fn run_inside(running: &Running, context: &NativeCallContext, name: &str) -> Out
     running.tell_of_a_call(name);
     let mut place = context.store_data();
     match owner {
+        Owner::Script(_) if !given.is_empty() => Err(graph::told(format!(
+            "{name:?} is written as a script and takes no values; one drawn as a graph can"
+        ))),
         Owner::Script(owner) => call_script(running, context.engine(), &owner, name, place),
         Owner::Graph(graph) => {
             place.global.level += graph::LEVELS_OF_A_RUN;
-            graph::run(running, context.engine(), &graph, name, None, &place)?;
-            Ok(Dynamic::UNIT)
+            let begin = Begin::with(graph.hand(name, given).map_err(graph::told)?);
+            let ended = graph::run(running, context.engine(), &graph, name, begin, &place)?;
+            Ok(ended.to_script())
         }
     }
+}
+
+fn run_with_values(
+    running: &Running,
+    context: &NativeCallContext,
+    given: &mut [&mut Dynamic],
+) -> Outcome {
+    let Some((name, given)) = given.split_first() else {
+        return Ok(Dynamic::UNIT);
+    };
+    let name = name.to_string();
+    let values = given.iter().map(|value| Kept::from_script(value));
+    let values = values.collect::<Result<Vec<Kept>, String>>();
+    run_inside(running, context, &name, values.map_err(graph::told)?)
 }

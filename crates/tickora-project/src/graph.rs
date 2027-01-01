@@ -14,13 +14,25 @@ pub const MOST_BOXES: usize = 500;
 pub const MOST_FUNCTIONS: usize = 500;
 pub const LONGEST_SAID: usize = 4_000;
 pub const LONGEST_NAME: usize = 200;
+pub const MOST_INPUTS: usize = 6;
 pub const FARTHEST_PLACE: i64 = 100_000;
 
 const OF_ME: &str = "me";
 const OF_ALL: &str = "all";
+const WITH: &str = "with";
+const UNTIL: &str = "until";
+const DONE: &str = "done";
 const PER_WHOLE: i64 = 100;
 const MOST_WHOLE_DIGITS: usize = 9;
-const KINDS_OF_BOX: [&str; 8] = ["do", "ask", "check", "set", "wait", "say", "run", "cancel"];
+const KINDS_OF_BOX: [&str; 10] = [
+    "do", "ask", "check", "set", "wait", "say", "run", "cancel", "give", "compare",
+];
+const SORTS: [(&str, Sort, &str); 4] = [
+    ("yes_or_no", Sort::YesOrNo, "yes or no"),
+    ("number", Sort::Number, "a number"),
+    ("text", Sort::Text, "a text"),
+    ("object", Sort::Object, "an object"),
+];
 const WAYS_TO_COMPARE: [(&str, Is); 6] = [
     ("equal", Is::Equal),
     ("not_equal", Is::NotEqual),
@@ -41,6 +53,27 @@ pub enum Given {
     Flag(bool),
     Number(Number),
     Text(String),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sort {
+    YesOrNo,
+    Number,
+    Text,
+    Object,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Input {
+    pub name: String,
+    pub sort: Sort,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Run {
+    pub function: String,
+    pub with: BTreeMap<String, Given>,
+    pub until_done: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -80,9 +113,15 @@ pub enum Step {
     },
     Wait(Number),
     Say(String),
-    Run(String),
+    Run(Run),
     Cancel(String),
     CancelAll(String),
+    Give(Given),
+    Compare {
+        value: Given,
+        is: Is,
+        to: Given,
+    },
     Unknown,
 }
 
@@ -94,8 +133,11 @@ pub struct GraphBox {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Function {
+    pub takes: Vec<Input>,
+    pub gives: Option<Sort>,
     pub boxes: BTreeMap<String, GraphBox>,
     pub wires: BTreeMap<String, String>,
+    pub values: BTreeMap<String, String>,
     others: Vec<(String, Json)>,
 }
 
@@ -169,6 +211,55 @@ impl Is {
     }
 }
 
+impl Sort {
+    pub const ALL: [Sort; 4] = [Sort::Object, Sort::Number, Sort::YesOrNo, Sort::Text];
+
+    fn row(self) -> (&'static str, Sort, &'static str) {
+        let known = SORTS.into_iter().find(|(_, sort, _)| *sort == self);
+        known.unwrap_or(SORTS[0])
+    }
+
+    pub fn name(self) -> &'static str {
+        self.row().0
+    }
+
+    pub fn what(self) -> &'static str {
+        self.row().2
+    }
+
+    pub fn named(name: &str) -> Option<Sort> {
+        let known = SORTS.iter().find(|(known, ..)| *known == name);
+        known.map(|(_, sort, _)| *sort)
+    }
+
+    pub fn first_value(self) -> Given {
+        match self {
+            Sort::YesOrNo => Given::Flag(false),
+            Sort::Number => Given::Number(Number::Whole(0)),
+            Sort::Text => Given::Text(String::new()),
+            Sort::Object => Given::Text(OF_ME.to_string()),
+        }
+    }
+
+    fn read(json: Json) -> Result<Sort, String> {
+        let name = json.text().unwrap_or_default();
+        Sort::named(name).ok_or_else(|| {
+            let known: Vec<&str> = SORTS.iter().map(|(name, ..)| *name).collect();
+            format!("a kind of value is one of {}", known.join(", "))
+        })
+    }
+}
+
+impl From<String> for Run {
+    fn from(function: String) -> Run {
+        Run {
+            function,
+            with: BTreeMap::new(),
+            until_done: false,
+        }
+    }
+}
+
 impl Given {
     pub fn what(&self) -> &'static str {
         match self {
@@ -201,7 +292,10 @@ impl Given {
 
 impl Step {
     pub fn has_two_exits(&self) -> bool {
-        matches!(self, Step::Ask { .. } | Step::Check { .. })
+        matches!(
+            self,
+            Step::Ask { .. } | Step::Check { .. } | Step::Compare { .. }
+        )
     }
 
     pub fn kind(&self) -> &'static str {
@@ -214,7 +308,25 @@ impl Step {
             Step::Say(_) => "say",
             Step::Run(_) => "run",
             Step::Cancel(_) | Step::CancelAll(_) => "cancel",
+            Step::Give(_) => "give",
+            Step::Compare { .. } => "compare",
             Step::Unknown => "unknown",
+        }
+    }
+
+    pub fn entries(&self) -> Vec<&str> {
+        match self {
+            Step::Do { .. } | Step::Ask { compared: None, .. } => vec!["object"],
+            Step::Ask { .. } => vec!["object", "to"],
+            Step::Check { .. } => vec!["to", "missing"],
+            Step::Set { .. } => vec!["to"],
+            Step::Add { .. } => vec!["add"],
+            Step::Wait(_) => vec!["wait"],
+            Step::Say(_) => vec!["say"],
+            Step::Run(run) => run.with.keys().map(String::as_str).collect(),
+            Step::Give(_) => vec!["give"],
+            Step::Compare { .. } => vec!["compare", "to"],
+            Step::Cancel(_) | Step::CancelAll(_) | Step::Unknown => Vec::new(),
         }
     }
 
@@ -251,11 +363,28 @@ impl Step {
             }
             Step::Wait(seconds) => vec![("wait", Json::Number(seconds.to_string()))],
             Step::Say(said) => vec![("say", text(said))],
-            Step::Run(function) => vec![("run", text(function))],
+            Step::Run(run) => {
+                let mut members = vec![("run", text(&run.function))];
+                if !run.with.is_empty() {
+                    let with = run.with.iter();
+                    let with = with.map(|(name, given)| (name.clone(), given.to_json()));
+                    members.push((WITH, Json::Object(with.collect())));
+                }
+                if run.until_done {
+                    members.push((UNTIL, text(DONE)));
+                }
+                members
+            }
             Step::Cancel(function) => vec![("cancel", text(function))],
             Step::CancelAll(function) => {
                 vec![("cancel", text(function)), ("of", text(OF_ALL))]
             }
+            Step::Give(given) => vec![("give", given.to_json())],
+            Step::Compare { value, is, to } => vec![
+                ("compare", value.to_json()),
+                ("is", text(is.name())),
+                ("to", to.to_json()),
+            ],
             Step::Unknown => Vec::new(),
         };
         let members = members.into_iter();
@@ -282,6 +411,24 @@ impl Function {
         };
         wire.map(String::as_str)
     }
+
+    pub fn fed(&self, id: &str, entry: &str) -> Option<&str> {
+        let to = format!("{id}.{entry}");
+        self.values.get(&to).map(String::as_str)
+    }
+
+    pub fn input(&self, source: &str) -> Option<&Input> {
+        let name = name_of_an_input(source)?;
+        self.takes.iter().find(|input| input.name == name)
+    }
+}
+
+pub fn of_an_input(name: &str) -> String {
+    format!("{START}.{name}")
+}
+
+pub fn name_of_an_input(source: &str) -> Option<&str> {
+    source.strip_prefix(START)?.strip_prefix('.')
 }
 
 fn number(text: &str) -> Result<Number, String> {
@@ -336,7 +483,7 @@ fn way_to_compare(members: &mut Vec<(String, Json)>) -> Result<Is, String> {
     })
 }
 
-fn is_a_name_of_a_function(name: &str) -> bool {
+pub fn is_a_name_of_a_function(name: &str) -> bool {
     let starts_well = name.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_');
     let known = |c: char| c.is_ascii_alphanumeric() || c == '_';
     starts_well && name.len() <= LONGEST_NAME && name.chars().all(known)
@@ -412,9 +559,31 @@ fn read_step(kind: &str, members: &mut Vec<(String, Json)>) -> Result<Step, Stri
             Json::Text(_) => return Err(format!("a text to say has up to {LONGEST_SAID} bytes")),
             other => return Err(format!("\"say\" is {}, not a text", other.what())),
         },
-        "run" => Step::Run(text(members, "run")?),
+        "run" => Step::Run(read_run(members)?),
+        "give" => Step::Give(Given::read(need(members, "give")?)?),
+        "compare" => Step::Compare {
+            value: Given::read(need(members, "compare")?)?,
+            is: way_to_compare(members)?,
+            to: Given::read(need(members, "to")?)?,
+        },
         _ => read_cancel(members)?,
     })
+}
+
+fn read_run(members: &mut Vec<(String, Json)>) -> Result<Run, String> {
+    let mut run = Run::from(text(members, "run")?);
+    if let Some(with) = take(members, WITH) {
+        for (name, json) in self::members(with, "\"with\"")? {
+            let given = Given::read(json).map_err(|reason| format!("{name:?}: {reason}"))?;
+            run.with.insert(name, given);
+        }
+    }
+    run.until_done = match take(members, UNTIL) {
+        None => false,
+        Some(Json::Text(until)) if until == DONE => true,
+        Some(_) => return Err(format!("{UNTIL:?} is {DONE:?}, or it is left out")),
+    };
+    Ok(run)
 }
 
 fn read_cancel(members: &mut Vec<(String, Json)>) -> Result<Step, String> {
@@ -464,6 +633,40 @@ fn read_box(json: Json, warnings: &mut Vec<String>) -> Result<GraphBox, String> 
     })
 }
 
+fn read_inputs(json: Json) -> Result<Vec<Input>, String> {
+    let Json::List(items) = json else {
+        return Err(format!("\"takes\" is {}, not a list", json.what()));
+    };
+    if items.len() > MOST_INPUTS {
+        return Err(format!(
+            "takes {} values; a function takes up to {MOST_INPUTS}",
+            items.len()
+        ));
+    }
+    let mut inputs: Vec<Input> = Vec::new();
+    for item in items {
+        let mut members = members(item, "a value it takes")?;
+        let name = text(&mut members, "name")?;
+        let kind = need(&mut members, "kind")?;
+        let sort = Sort::read(kind).map_err(|reason| format!("takes {name:?}: {reason}"))?;
+        if !is_a_name_of_a_function(&name) {
+            return Err(format!(
+                "takes {name:?}, which is no name; a name holds letters, digits and _"
+            ));
+        }
+        if let Some((other, _)) = members.first() {
+            return Err(format!(
+                "takes {name:?} with {other:?}; a value it takes has a name and a kind"
+            ));
+        }
+        if inputs.iter().any(|known| known.name == name) {
+            return Err(format!("takes {name:?} twice"));
+        }
+        inputs.push(Input { name, sort });
+    }
+    Ok(inputs)
+}
+
 fn read_function(json: Json, warnings: &mut Vec<String>) -> Result<Function, String> {
     let mut members = members(json, "a function")?;
     let mut function = Function::default();
@@ -497,6 +700,24 @@ fn read_function(json: Json, warnings: &mut Vec<String>) -> Result<Function, Str
                 ));
             }
         };
+    }
+    if let Some(takes) = take(&mut members, "takes") {
+        function.takes = read_inputs(takes)?;
+    }
+    if let Some(gives) = take(&mut members, "gives") {
+        let sort = Sort::read(gives).map_err(|reason| format!("\"gives\": {reason}"))?;
+        function.gives = Some(sort);
+    }
+    if let Some(values) = take(&mut members, "values") {
+        for (to, from) in self::members(values, "\"values\"")? {
+            let Json::Text(from) = from else {
+                return Err(format!(
+                    "the value of {to:?} comes from {}, not from a name like \"start.lamp\" or the id of a box",
+                    from.what()
+                ));
+            };
+            function.values.insert(to, from);
+        }
     }
     for (name, _) in &members {
         warnings.push(format!(
@@ -621,6 +842,23 @@ impl GraphFile {
             let mut members = function.others.clone();
             members.push(("boxes".to_string(), Json::Object(boxes.collect())));
             members.push(("wires".to_string(), Json::Object(wires.collect())));
+            if !function.takes.is_empty() {
+                let takes = function.takes.iter().map(|input| {
+                    let kind = Json::Text(input.sort.name().to_string());
+                    let name = text(&input.name);
+                    Json::Object(vec![("kind".to_string(), kind), ("name".to_string(), name)])
+                });
+                members.push(("takes".to_string(), Json::List(takes.collect())));
+            }
+            if let Some(gives) = function.gives {
+                let kind = Json::Text(gives.name().to_string());
+                members.push(("gives".to_string(), kind));
+            }
+            if !function.values.is_empty() {
+                let values = function.values.iter();
+                let values = values.map(|(to, from)| (to.clone(), text(from)));
+                members.push(("values".to_string(), Json::Object(values.collect())));
+            }
             (name.clone(), object(members))
         });
         let places = self.places.iter().filter(|(_, places)| !places.is_empty());
@@ -751,7 +989,7 @@ mod tests {
             5 => Step::Wait(Number::Hundredths(Hundredths::new(seconds).unwrap())),
             6 => Step::Wait(Number::Whole(i64::from(rng.below(10)))),
             7 => Step::Say(pick(rng, &["", "It is locked.", "\u{1}\\"]).to_string()),
-            8 => Step::Run(function),
+            8 => Step::Run(function.into()),
             _ => Step::Cancel(function),
         }
     }
@@ -863,7 +1101,7 @@ mod tests {
           "say": "Hello."
         }
       },
-      "values": {},
+      "remarks": {},
       "wires": {
         "start": "say-k3f9"
       }
@@ -878,8 +1116,134 @@ mod tests {
         assert_eq!(warnings.len(), 4, "{warnings:?}");
         assert!(warnings[0].starts_with("\"f\", box dice-a2b3: is of a kind"));
         assert!(warnings[1].starts_with("\"f\", box say-k3f9: \"note\" is not known"));
-        assert!(warnings[2].starts_with("\"f\", \"values\" is not known"));
+        assert!(warnings[2].starts_with("\"f\", \"remarks\" is not known"));
         assert!(warnings[3].starts_with("\"colour\" is not known"));
+    }
+
+    const WITH_VALUES: &str = r#"{
+  "format": "tickora-graph 0",
+  "functions": {
+    "flicker": {
+      "boxes": {
+        "compare-a2b3": {
+          "compare": 0,
+          "is": "more",
+          "to": 1.5
+        },
+        "do-k3f9": {
+          "do": "toggle",
+          "object": "me"
+        },
+        "give-m2pq": {
+          "give": true
+        },
+        "give-n7qe": {
+          "give": false
+        },
+        "run-c8rt": {
+          "run": "blink",
+          "until": "done",
+          "with": {
+            "lamp": "me",
+            "times": 2
+          }
+        }
+      },
+      "gives": "yes_or_no",
+      "takes": [
+        {
+          "kind": "object",
+          "name": "lamp"
+        },
+        {
+          "kind": "number",
+          "name": "seconds"
+        }
+      ],
+      "values": {
+        "compare-a2b3.compare": "run-c8rt",
+        "do-k3f9.object": "start.lamp",
+        "run-c8rt.lamp": "start.lamp"
+      },
+      "wires": {
+        "compare-a2b3.no": "give-n7qe",
+        "compare-a2b3.yes": "give-m2pq",
+        "do-k3f9": "run-c8rt",
+        "run-c8rt": "compare-a2b3",
+        "start": "do-k3f9"
+      }
+    }
+  },
+  "places": {}
+}
+"#;
+
+    #[test]
+    fn a_function_with_values_of_its_own_is_written_back_with_the_same_bytes() {
+        let (graph, warnings) = GraphFile::read(WITH_VALUES).unwrap();
+        assert_eq!(warnings, Vec::<String>::new());
+        assert_eq!(graph.write(), WITH_VALUES);
+        let flicker = &graph.functions["flicker"];
+        let takes: Vec<(&str, Sort)> = flicker
+            .takes
+            .iter()
+            .map(|it| (it.name.as_str(), it.sort))
+            .collect();
+        assert_eq!(takes, [("lamp", Sort::Object), ("seconds", Sort::Number)]);
+        assert_eq!(flicker.gives, Some(Sort::YesOrNo));
+        assert_eq!(flicker.fed("do-k3f9", "object"), Some("start.lamp"));
+        assert_eq!(flicker.input("start.lamp"), Some(&flicker.takes[0]));
+        assert_eq!(flicker.input("run-c8rt"), None);
+        let Step::Run(run) = &flicker.boxes["run-c8rt"].step else {
+            panic!("no run box");
+        };
+        assert!(run.until_done);
+        assert_eq!(run.with["lamp"], Given::Text("me".to_string()));
+        assert_eq!(flicker.boxes["run-c8rt"].step.entries(), ["lamp", "times"]);
+    }
+
+    #[test]
+    fn values_that_cannot_be_are_refused_in_plain_words() {
+        let with = |from: &str, to: &str| {
+            let text = WITH_VALUES.replace(from, to);
+            assert_ne!(text, WITH_VALUES);
+            GraphFile::read(&text).unwrap_err()
+        };
+        for (from, to, wanted) in [
+            (
+                "\"name\": \"seconds\"",
+                "\"name\": \"lamp\"",
+                "takes \"lamp\" twice",
+            ),
+            (
+                "\"name\": \"seconds\"",
+                "\"name\": \"a b\"",
+                "which is no name",
+            ),
+            (
+                "\"kind\": \"number\"",
+                "\"kind\": \"float\"",
+                "takes \"seconds\": a kind of value is one of yes_or_no, number, text, object",
+            ),
+            (
+                "\"gives\": \"yes_or_no\"",
+                "\"gives\": 2",
+                "\"gives\": a kind of value",
+            ),
+            (
+                "\"until\": \"done\"",
+                "\"until\": \"noon\"",
+                "\"until\" is \"done\"",
+            ),
+            (
+                "\"do-k3f9.object\": \"start.lamp\"",
+                "\"do-k3f9.object\": 3",
+                "comes from a number",
+            ),
+        ] {
+            let refused = with(from, to);
+            assert!(refused.contains(wanted), "{refused}");
+        }
     }
 
     #[test]

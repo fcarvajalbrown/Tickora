@@ -2,15 +2,18 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use tickora_core::path::AssetPath;
+use tickora_project::graph::{Input, MOST_INPUTS, Sort};
 use tickora_project::{
     Kind, Kinds, Level, Object, ObjectId, Project, SCRIPT_FOLDER, Saving, Type, Value, a, graph_of,
     is_graph, is_shared, kind_file, listed, script_of,
 };
 
-use crate::uses::{self, Function, Thing, Use, What};
+use crate::graph::{SHARED, all_it_takes};
+use crate::uses::{self, Function, Origin, Thing, Use, What};
 use crate::words::{CANCELS, IS_CREATURE, IS_PLAYER, SETTING, WORDS};
 use crate::{Language, graph_uses};
 
+const RUN: &str = "run";
 const PLAYS_WITHOUT_AN_END: [&str; 12] = [
     "point_light",
     "spot_light",
@@ -46,6 +49,8 @@ pub struct Known {
     pub name: String,
     pub file: String,
     pub line: Option<usize>,
+    pub takes: Vec<Input>,
+    pub gives: Option<Sort>,
     pub run_by: Vec<String>,
 }
 
@@ -324,11 +329,143 @@ impl<'a> Check<'a> {
                 Ok(at) => {
                     let caller = object.map_or(Caller::Level, |it| Caller::Object(it.id().clone()));
                     self.runs[at].add_caller(caller);
+                    if let Some(reason) = self.needs_values(at) {
+                        self.tell_owner(Some(owner), reason);
+                    }
                 }
                 Err(Some(reason)) => self.tell_owner(Some(owner), reason),
                 Err(None) => {}
             }
         }
+    }
+
+    fn needs_values(&self, at: usize) -> Option<String> {
+        let function = &self.functions[at];
+        (!function.inputs.is_empty()).then(|| {
+            format!(
+                "runs {:?}, which takes {}; an event gives a function no values",
+                function.name,
+                all_it_takes(&function.inputs)
+            )
+        })
+    }
+
+    fn unfit(&self, file: &str, function: &str, input: &Input, origin: &Origin) -> Option<String> {
+        let found = match origin {
+            Origin::Unknown => return None,
+            Origin::Of(sort) => *sort,
+            Origin::Written(_) if input.sort == Sort::Text => return None,
+            Origin::Written(id) if input.sort == Sort::Object => {
+                let id = id.as_str();
+                let is_known = || {
+                    let id = ObjectId::new(id).ok();
+                    id.is_some_and(|id| self.level.object(&id).is_some())
+                };
+                return match id {
+                    "me" | "who" | "level" => None,
+                    _ if is_shared(file) => Some(SHARED.to_string()),
+                    _ if is_known() => None,
+                    _ => Some(format!("no object has the id {id:?}")),
+                };
+            }
+            Origin::Written(_) => Sort::Text,
+            Origin::GivenBy(other) => match self.look_up(other) {
+                Lookup::One(at) => self.functions[at].gives?,
+                _ => return None,
+            },
+        };
+        (found != input.sort).then(|| {
+            let (wanted, found) = (input.sort.what(), found.what());
+            let name = &input.name;
+            format!("{function:?} takes {name:?} as {wanted}, and {found} is given")
+        })
+    }
+
+    fn check_what_is_handed(
+        &mut self,
+        (file, line): (&str, Option<usize>),
+        function: &str,
+        given: &[(Option<String>, Origin)],
+    ) {
+        let Lookup::One(to) = self.look_up(function) else {
+            return;
+        };
+        let inputs = self.functions[to].inputs.clone();
+        if !is_graph(&self.functions[to].file) {
+            if !given.is_empty() {
+                let reason = format!("{function:?} is written as a script and takes no values");
+                self.tell(file, line, reason);
+            }
+            return;
+        }
+        let takes = all_it_takes(&inputs);
+        let is_by_place = given.iter().all(|(name, _)| name.is_none());
+        if is_by_place && is_graph(file) && given.is_empty() && !inputs.is_empty() {
+            let reason = format!("{function:?} takes {takes}, and this box gives nothing");
+            self.tell(file, line, reason);
+            return;
+        }
+        if is_by_place && given.len() != inputs.len() {
+            let values = if given.len() == 1 { "value" } else { "values" };
+            let reason = format!("{function:?} takes {takes}, found {} {values}", given.len());
+            self.tell(file, line, reason);
+            return;
+        }
+        for (place, (name, origin)) in given.iter().enumerate() {
+            let input = match name {
+                Some(name) => inputs.iter().find(|input| input.name == *name),
+                None => inputs.get(place),
+            };
+            let reason = match (input, name) {
+                (Some(input), _) => self.unfit(file, function, input, origin),
+                (None, Some(name)) => Some(format!("{function:?} takes {takes}, not {name:?}")),
+                (None, None) => None,
+            };
+            if let Some(reason) = reason {
+                self.tell(file, line, reason);
+            }
+        }
+        let is_given = |input: &Input| {
+            let mut names = given.iter().filter_map(|(name, _)| name.as_ref());
+            is_by_place || names.any(|name| *name == input.name)
+        };
+        for input in inputs.iter().filter(|input| !is_given(input)) {
+            let name = &input.name;
+            let reason = format!("{function:?} takes {name:?}, and this box does not give it");
+            self.tell(file, line, reason);
+        }
+    }
+
+    fn check_what_is_fed(&mut self, file: &str, what: &What) {
+        let What::Fed {
+            entry,
+            wanted,
+            by,
+            function,
+            until_done,
+        } = what
+        else {
+            return;
+        };
+        let Lookup::One(at) = self.look_up(function) else {
+            return;
+        };
+        let giver = &self.functions[at];
+        if !is_graph(&giver.file) {
+            return;
+        }
+        let reason = match (giver.gives, wanted) {
+            (None, _) => format!("its {entry:?} needs a value of {function:?}, which gives none"),
+            (Some(gives), Some(wanted)) if gives != *wanted => {
+                let (wanted, gives) = (wanted.what(), gives.what());
+                format!("its {entry:?} is {wanted}, and {function:?} gives {gives}")
+            }
+            _ if giver.waits && !until_done => format!(
+                "its {entry:?} needs what {function:?} gives, but that function waits first; let box {by} go on only when it is done"
+            ),
+            _ => return,
+        };
+        self.tell(file, None, reason);
     }
 
     fn check_line_of_a_kind(&mut self, kind: &str, run: &str, id: Option<&ObjectId>) {
@@ -344,6 +481,9 @@ impl<'a> Check<'a> {
             Ok(at) => {
                 if let Some(id) = id {
                     self.runs[at].add_caller(Caller::Object(id.clone()));
+                }
+                if let Some(reason) = self.needs_values(at) {
+                    self.tell(&file, None, reason);
                 }
             }
             Err(Some(reason)) => self.tell(&file, None, reason),
@@ -646,6 +786,9 @@ impl<'a> Check<'a> {
             .filter(|it| is_here(it))
             .map(|it| it.takes.len())
             .collect();
+        if word == RUN && here.is_empty() && (1..=MOST_INPUTS + 1).contains(&given) {
+            return;
+        }
         let known = WORDS.iter().find(|(known, _)| *known == word);
         let takes = here.first().copied().or(known.map(|(_, count)| *count));
         if here.contains(&given) || known.is_some_and(|(_, count)| *count == given) {
@@ -715,6 +858,10 @@ impl<'a> Check<'a> {
                         self.check_member(at, &one, of, word, given.as_deref());
                     }
                     What::Call { word, given, .. } => self.check_call(at, one.line, word, *given),
+                    What::Hands { function, given } => {
+                        self.check_what_is_handed((file.as_str(), one.line), function, given);
+                    }
+                    What::Fed { .. } => self.check_what_is_fed(&file, &one.what),
                     What::Change => self.tell(
                         &file,
                         one.line,
@@ -866,6 +1013,8 @@ pub fn check(project: &Project, file: &AssetPath, saving: Saving) -> Checked {
         name: function.name.clone(),
         file: function.file.clone(),
         line: function.line,
+        takes: function.inputs.clone(),
+        gives: function.gives,
         run_by: runs.by.iter().map(|caller| check.shown(caller)).collect(),
     });
     Checked {

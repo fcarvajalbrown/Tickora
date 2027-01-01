@@ -10,6 +10,8 @@ const INDENT: &str = "    ";
 const PLACES_OF_A_NUMBER: usize = 2;
 const PER_WHOLE: i64 = 100;
 const WORDS_ABOUT_ITEMS: [&str; 4] = ["has", "count_of", "give", "take_away"];
+const WORDS_ABOUT_FUNCTIONS: [&str; 3] = ["run", "cancel", "cancel_all"];
+const AFTER: &str = "after";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Whom {
@@ -106,6 +108,10 @@ fn spans(engine: &Engine, text: &str) -> Vec<Span> {
         }
     }
     spans
+}
+
+fn is_one_of(token: &Token, words: &[&str]) -> bool {
+    matches!(token, Token::Identifier(word) if words.contains(&word.as_str()))
 }
 
 fn is_of_a_word(letter: char) -> bool {
@@ -486,18 +492,56 @@ impl Script {
         self.call(&WORDS_ABOUT_ITEMS, names)
     }
 
+    pub fn call_functions(
+        &mut self,
+        names: impl Fn(&str) -> Option<String>,
+    ) -> Result<(), Mistake> {
+        let mut open = 0_usize;
+        let mut of_after = None;
+        self.rename_texts(
+            |[word, sign]| match sign {
+                Token::LeftParen => {
+                    open += 1;
+                    if is_one_of(word, &[AFTER]) {
+                        of_after = Some(open);
+                    }
+                    is_one_of(word, &WORDS_ABOUT_FUNCTIONS)
+                }
+                Token::RightParen => {
+                    if of_after == Some(open) {
+                        of_after = None;
+                    }
+                    open = open.saturating_sub(1);
+                    false
+                }
+                Token::Comma => of_after == Some(open),
+                _ => false,
+            },
+            names,
+        )
+    }
+
     fn call(
         &mut self,
         words: &[&str],
+        names: impl Fn(&str) -> Option<String>,
+    ) -> Result<(), Mistake> {
+        self.rename_texts(
+            |[word, paren]| *paren == Token::LeftParen && is_one_of(word, words),
+            names,
+        )
+    }
+
+    fn rename_texts(
+        &mut self,
+        mut follows: impl FnMut(&[Token; 2]) -> bool,
         names: impl Fn(&str) -> Option<String>,
     ) -> Result<(), Mistake> {
         let mut changes = Vec::new();
         let texts = [self.text.as_str()];
         let mut before = [Token::EOF, Token::EOF];
         for (token, at) in Tokens::of(self.language.engine(), &texts) {
-            let [word, paren] = &before;
-            let is_named = *paren == Token::LeftParen
-                && matches!(word, Token::Identifier(word) if words.contains(&word.as_str()));
+            let is_named = follows(&before);
             if let (true, Token::StringConstant(name)) = (is_named, &token)
                 && let (Some(new), Some(start)) = (names(name), offset(&self.text, at))
             {
@@ -673,6 +717,20 @@ mod tests {
         assert_eq!(
             script.text(),
             "fn a(me, who) { if has(\"cloth\") { give(\"cloth\", 2); } take_away( \"cloth\", count_of(\"cloth\")); say(\"rag\"); object(\"rag\").open(); }"
+        );
+    }
+
+    #[test]
+    fn a_new_name_of_a_function_reaches_every_place_that_runs_or_cancels_it() {
+        let mut script = read(
+            "fn a(me, who) { run(\"b\", 1); after(max(1, 2), \"b\"); cancel(\"b\"); cancel_all( \"b\"); say(\"b\"); set(\"b\", get(\"b\", 0)); }",
+        );
+        script
+            .call_functions(|name| (name == "b").then(|| "c".to_string()))
+            .unwrap();
+        assert_eq!(
+            script.text(),
+            "fn a(me, who) { run(\"c\", 1); after(max(1, 2), \"c\"); cancel(\"c\"); cancel_all( \"c\"); say(\"b\"); set(\"b\", get(\"b\", 0)); }"
         );
     }
 

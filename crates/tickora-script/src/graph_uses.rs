@@ -1,11 +1,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use tickora_project::graph::{Function as Drawn, Given, GraphBox, GraphFile, Is, START, Step};
+use tickora_project::graph::{
+    EXITS, Function as Drawn, Given, GraphBox, GraphFile, Is, Run, START, Sort, Step,
+    name_of_an_input,
+};
 use tickora_project::{Answers, Kinds, Level, Object, ObjectId, is_shared, listed};
 
 use crate::check::{BoxOf, Found};
 use crate::graph::SHARED;
-use crate::uses::{Function, Thing, Use, What};
+use crate::uses::{Function, Origin, Thing, Use, What};
 use crate::words::{IS_CREATURE, IS_PLAYER};
 
 pub(crate) struct Read {
@@ -51,10 +54,30 @@ fn origin(wire: &str) -> (&str, Option<&str>) {
 }
 
 fn spins(one: &GraphBox) -> bool {
-    !one.step.has_two_exits() && !matches!(one.step, Step::Wait(_) | Step::Unknown)
+    match &one.step {
+        Step::Wait(_) | Step::Give(_) | Step::Unknown => false,
+        Step::Run(run) => !run.until_done,
+        step => !step.has_two_exits(),
+    }
 }
 
-impl Looked<'_> {
+fn waits(one: &GraphBox) -> bool {
+    match &one.step {
+        Step::Wait(_) => true,
+        Step::Run(run) => run.until_done,
+        _ => false,
+    }
+}
+
+fn origin_of(given: &Given) -> Origin {
+    match given {
+        Given::Flag(_) => Origin::Of(Sort::YesOrNo),
+        Given::Number(_) => Origin::Of(Sort::Number),
+        Given::Text(text) => Origin::Written(text.clone()),
+    }
+}
+
+impl<'a> Looked<'a> {
     fn tell(&mut self, id: &str, reason: String) {
         self.found.push(Found {
             at_box: Some(BoxOf {
@@ -157,14 +180,195 @@ impl Looked<'_> {
         }
     }
 
+    fn told_to(&mut self, id: &str, object: &str) -> Option<Thing> {
+        if self.drawn.fed(id, "object").is_some() {
+            Some(Thing::Unknown)
+        } else {
+            self.thing(id, object)
+        }
+    }
+
+    fn origin(&self, source: &str) -> Origin {
+        if let Some(input) = self.drawn.input(source) {
+            return Origin::Of(input.sort);
+        }
+        match self.drawn.boxes.get(source).map(|one| &one.step) {
+            Some(Step::Run(run)) => Origin::GivenBy(run.function.clone()),
+            _ => Origin::Unknown,
+        }
+    }
+
+    fn handed(&self, id: &str, run: &Run) -> Vec<(Option<String>, Origin)> {
+        let written = run.with.iter();
+        let mut given: BTreeMap<&str, Origin> = written
+            .map(|(name, given)| (name.as_str(), origin_of(given)))
+            .collect();
+        for (to, from) in &self.drawn.values {
+            if let Some((_, entry)) = to.split_once('.').filter(|(of, _)| *of == id) {
+                given.insert(entry, self.origin(from));
+            }
+        }
+        let given = given.into_iter();
+        given
+            .map(|(name, origin)| (Some(name.to_string()), origin))
+            .collect()
+    }
+
+    fn wanted(&self, step: &Step, entry: &str) -> Option<Sort> {
+        match (step, entry) {
+            (Step::Do { .. } | Step::Ask { .. }, "object") => Some(Sort::Object),
+            (
+                Step::Ask {
+                    object, reading, ..
+                },
+                _,
+            ) => match self.answers(object, reading)? {
+                Answers::YesOrNo => Some(Sort::YesOrNo),
+                Answers::Number => Some(Sort::Number),
+            },
+            (Step::Add { .. } | Step::Wait(_), _) => Some(Sort::Number),
+            (Step::Say(_), _) => Some(Sort::Text),
+            (Step::Give(_), _) => self.drawn.gives,
+            _ => None,
+        }
+    }
+
+    fn check_the_values(&mut self) {
+        let drawn = self.drawn;
+        for (to, from) in &drawn.values {
+            let (id, entry) = to.split_once('.').unwrap_or((to.as_str(), ""));
+            let Some(one) = drawn.boxes.get(id) else {
+                let reason = format!("value {to:?} leads to {id:?}, which is not there");
+                self.tell_of_a_wire(reason);
+                continue;
+            };
+            let entries = one.step.entries();
+            let takes_any_name = matches!(one.step, Step::Run(_)) && !entry.is_empty();
+            if !takes_any_name && !entries.contains(&entry) {
+                let known = listed(&entries, "and");
+                let reason =
+                    format!("no value can lead into its {entry:?}; one can lead into {known}");
+                self.tell(id, reason);
+                continue;
+            }
+            let wanted = self.wanted(&one.step, entry);
+            if let Some(name) = name_of_an_input(from) {
+                match (drawn.input(from), wanted) {
+                    (None, _) => {
+                        let reason = format!("needs {name:?}, which this function does not take");
+                        self.tell(id, reason);
+                    }
+                    (Some(input), Some(wanted)) if wanted != input.sort => {
+                        let (wanted, found) = (wanted.what(), input.sort.what());
+                        let reason = format!("its {entry:?} is {wanted}, and {name:?} is {found}");
+                        self.tell(id, reason);
+                    }
+                    _ => {}
+                }
+                continue;
+            }
+            match drawn.boxes.get(from).map(|one| &one.step) {
+                Some(Step::Run(run)) => self.uses(
+                    id,
+                    What::Fed {
+                        entry: entry.to_string(),
+                        wanted,
+                        by: from.clone(),
+                        function: run.function.clone(),
+                        until_done: run.until_done,
+                    },
+                ),
+                Some(_) => {
+                    let reason = format!(
+                        "its {entry:?} comes from box {from}, which gives no value; only a box that runs a function does"
+                    );
+                    self.tell(id, reason);
+                }
+                None => {
+                    let reason = format!("value {to:?} comes from {from:?}, which is not there");
+                    self.tell_of_a_wire(reason);
+                }
+            }
+        }
+    }
+
+    fn check_a_give(&mut self, id: &str, given: &Given) {
+        if self.drawn.next(id, None).is_some() {
+            let reason = "ends the function, so nothing can lead on from it".to_string();
+            self.tell(id, reason);
+        }
+        let Some(wanted) = self.drawn.gives else {
+            let reason = "gives a value, and this function does not say that it gives one";
+            self.tell(id, reason.to_string());
+            return;
+        };
+        if self.drawn.fed(id, "give").is_some() {
+            return;
+        }
+        let found = match (wanted, given) {
+            (Sort::Object, Given::Text(object)) => {
+                self.thing(id, object);
+                return;
+            }
+            (_, Given::Flag(_)) => Sort::YesOrNo,
+            (_, Given::Number(_)) => Sort::Number,
+            (_, Given::Text(_)) => Sort::Text,
+        };
+        if found != wanted {
+            let (found, wanted) = (found.what(), wanted.what());
+            self.tell(id, format!("gives {found}, and this function gives {wanted}"));
+        }
+    }
+
+    fn check_what_it_gives(&mut self) {
+        let drawn = self.drawn;
+        for (id, one) in &drawn.boxes {
+            if let Step::Give(given) = &one.step {
+                self.check_a_give(id, given);
+            }
+        }
+        let Some(gives) = drawn.gives else {
+            return;
+        };
+        if drawn.next(START, None).is_none() {
+            let reason = format!("gives {}, and no box of it does", gives.what());
+            self.tell_of_a_wire(reason);
+            return;
+        }
+        let reached = self.reached();
+        let reached = drawn
+            .boxes
+            .iter()
+            .filter(|(id, _)| reached.contains(id.as_str()));
+        for (id, one) in reached {
+            if matches!(one.step, Step::Give(_) | Step::Unknown) {
+                continue;
+            }
+            if !one.step.has_two_exits() {
+                if drawn.next(id, None).is_none() {
+                    let reason = "is the last box here, and the function has given no value yet";
+                    self.tell(id, reason.to_string());
+                }
+                continue;
+            }
+            for exit in EXITS {
+                if drawn.next(id, Some(exit)).is_none() {
+                    let reason = format!("its exit {exit} leads nowhere, so no value is given");
+                    self.tell(id, reason);
+                }
+            }
+        }
+    }
+
     fn look_at(&mut self, id: &str, step: &Step) {
+        let is_fed = self.drawn.fed(id, "to").is_some();
         let named = |word: &str, function: &String| What::Named {
             word: word.to_string(),
             function: function.clone(),
         };
         match step {
             Step::Do { object, action } => {
-                if let Some(of) = self.thing(id, object) {
+                if let Some(of) = self.told_to(id, object) {
                     let (word, given) = (action.clone(), Some(Vec::new()));
                     self.uses(id, What::Member { of, word, given });
                 }
@@ -175,24 +379,38 @@ impl Looked<'_> {
                 compared,
             } => {
                 let to = compared.as_ref().map(|(_, to)| to);
-                self.check_the_sort(id, object, reading, to);
-                if let Some((is, to)) = compared {
+                if !is_fed {
+                    self.check_the_sort(id, object, reading, to);
+                }
+                if let Some((is, to)) = compared.as_ref().filter(|_| !is_fed) {
                     self.check_the_order(id, *is, to);
                 }
-                if let Some(of) = self.thing(id, object) {
+                if let Some(of) = self.told_to(id, object) {
                     let (word, given) = (reading.clone(), None);
                     self.uses(id, What::Member { of, word, given });
                 }
             }
-            Step::Check { is, to, .. } => self.check_the_order(id, *is, to),
-            Step::Run(function) => self.uses(id, named("run", function)),
+            Step::Check { is, to, .. } | Step::Compare { is, to, .. } if !is_fed => {
+                self.check_the_order(id, *is, to);
+            }
+            Step::Run(run) => {
+                let (function, given) = (run.function.clone(), self.handed(id, run));
+                self.uses(id, What::Hands { function, given });
+                self.uses(id, named("run", &run.function));
+            }
             Step::Cancel(function) => self.uses(id, named("cancel", function)),
             Step::CancelAll(function) => self.uses(id, named("cancel_all", function)),
             Step::Unknown => self.tell(
                 id,
                 "is of a kind this version does not know; running it is a mistake".to_string(),
             ),
-            Step::Set { .. } | Step::Add { .. } | Step::Wait(_) | Step::Say(_) => {}
+            Step::Check { .. }
+            | Step::Compare { .. }
+            | Step::Set { .. }
+            | Step::Add { .. }
+            | Step::Wait(_)
+            | Step::Say(_)
+            | Step::Give(_) => {}
         }
     }
 
@@ -228,7 +446,7 @@ impl Looked<'_> {
         }
     }
 
-    fn check_what_is_reached(&mut self) {
+    fn reached(&self) -> BTreeSet<&'a str> {
         let drawn = self.drawn;
         let mut leads: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
         for (wire, to) in &drawn.wires {
@@ -243,6 +461,12 @@ impl Looked<'_> {
                 }
             }
         }
+        reached
+    }
+
+    fn check_what_is_reached(&mut self) {
+        let drawn = self.drawn;
+        let reached = self.reached();
         for id in drawn.boxes.keys() {
             if !reached.contains(id.as_str()) {
                 self.tell(id, "nothing leads here".to_string());
@@ -317,6 +541,8 @@ pub(crate) fn functions(
             looked.look_at(id, &one.step);
         }
         looked.check_the_wires();
+        looked.check_the_values();
+        looked.check_what_it_gives();
         looked.check_what_is_reached();
         looked.check_the_rings();
         read.found.extend(looked.found);
@@ -325,6 +551,9 @@ pub(crate) fn functions(
             line: None,
             name: name.clone(),
             takes: vec!["me".to_string(), "who".to_string()],
+            inputs: drawn.takes.clone(),
+            gives: drawn.gives,
+            waits: drawn.boxes.values().any(waits),
             uses: looked.uses,
         });
     }

@@ -22,5 +22,9 @@ tickora-script = { version = "0.7.0", path = "../tickora-script" }
 name = "live_debugging"
 required-features = ["live-debugging"]
 
+[[test]]
+name = "live_functions"
+required-features = ["live-debugging"]
+
 [lints]
 workspace = true

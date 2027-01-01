@@ -4,7 +4,7 @@ use std::path::Path;
 use crate::described::{plain, unknown_members};
 use crate::error::Warning;
 use crate::folder::{ProjectFile, files_described};
-use crate::graph::{GraphFile, Step};
+use crate::graph::{Given, GraphFile, Sort, Step};
 use crate::item_file::Items;
 use crate::json::Json;
 use crate::kind::{Kinds, Value};
@@ -230,6 +230,32 @@ pub fn texts_in_a_graph(graph: &str) -> BTreeSet<String> {
     texts
 }
 
+fn texts_handed_over(project: &Project) -> BTreeSet<String> {
+    let graphs = project.graphs();
+    let graphs = graphs.filter_map(|(_, text)| GraphFile::read(text).ok());
+    let graphs: Vec<GraphFile> = graphs.map(|(graph, _)| graph).collect();
+    let functions = || graphs.iter().flat_map(|graph| graph.functions.iter());
+    let is_a_text = |function: &str, input: &str| {
+        let takes = functions().filter(|(name, _)| *name == function);
+        let mut takes = takes.flat_map(|(_, known)| &known.takes);
+        takes.any(|known| known.name == input && known.sort == Sort::Text)
+    };
+    let mut texts = BTreeSet::new();
+    for one in functions().flat_map(|(_, function)| function.boxes.values()) {
+        let Step::Run(run) = &one.step else {
+            continue;
+        };
+        for (input, given) in &run.with {
+            if let Given::Text(text) = given
+                && is_a_text(&run.function, input)
+            {
+                add(&mut texts, text);
+            }
+        }
+    }
+    texts
+}
+
 pub fn texts_of_the_game(
     about: &ProjectFile,
     project: &Project,
@@ -246,6 +272,7 @@ pub fn texts_of_the_game(
     for (_, graph) in project.graphs() {
         texts.extend(texts_in_a_graph(graph));
     }
+    texts.extend(texts_handed_over(project));
     for (_, item) in items.iter() {
         add(&mut texts, &item.label);
         add(&mut texts, &item.text);

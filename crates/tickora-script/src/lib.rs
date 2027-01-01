@@ -6,6 +6,7 @@ mod debugger;
 #[path = "no_debugger.rs"]
 mod debugger;
 mod graph;
+pub mod graph_functions;
 mod graph_uses;
 mod language;
 mod marking;
@@ -25,4 +26,4 @@ pub use mistake::{Mistake, Reason};
 pub use rhai;
 pub use rust_decimal::Decimal;
 pub use watching::{line_of, lines_that_run};
-pub use words::{Hands, Kept, Thing, add_words};
+pub use words::{Handed, Hands, Kept, Thing, add_words};
