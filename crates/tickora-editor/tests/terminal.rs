@@ -30,6 +30,7 @@ use tickora_editor::tools::Tool;
 
 const PATIENCE: Duration = Duration::from_secs(60);
 const A_LOOK: Duration = Duration::from_millis(15);
+const QUIET: Duration = Duration::from_millis(500);
 const LEAST_CONTRAST: f64 = 4.5;
 const CTRL: Modifiers = Modifiers {
     ctrl: true,
@@ -76,6 +77,17 @@ fn until(what: &str, mut is_so: impl FnMut() -> bool) {
         assert!(start.elapsed() < PATIENCE, "it never came: {what}");
         std::thread::sleep(A_LOOK);
     }
+}
+
+fn until_quiet_for_a_while(editor: &mut Editor) {
+    let mut since = Instant::now();
+    until("quiet shells", || {
+        editor.step();
+        if editor.state().terminals().is_busy() {
+            since = Instant::now();
+        }
+        since.elapsed() >= QUIET
+    });
 }
 
 fn session_shows(session: &Session, what: &str, is_so: impl Fn(&str) -> bool) {
@@ -297,10 +309,7 @@ fn terminals_are_opened_named_chosen_and_closed() {
     editor.run_steps(4);
     assert_eq!(numbers(&editor), [1, 2, 3, 4, 5, 6]);
     assert_eq!(current(&editor), Some(6));
-    until("quiet shells", || {
-        editor.step();
-        !editor.state().terminals().is_busy()
-    });
+    until_quiet_for_a_while(&mut editor);
     let crosses = |editor: &Editor| -> Vec<Rect> {
         let strip = editor.get_by_label("New Terminal").rect().y_range();
         let mut all: Vec<Rect> = editor
@@ -318,7 +327,12 @@ fn terminals_are_opened_named_chosen_and_closed() {
     let last = crosses(&editor)[5];
     let buttons = editor.get_by_label("New Terminal").rect();
     assert!(last.right() <= buttons.left(), "{last:?} {buttons:?}");
+    until_quiet_for_a_while(&mut editor);
     click(&mut editor, last.center());
+    assert!(
+        !editor.state().terminals().is_asking(),
+        "a shell was still at work"
+    );
     editor.run_steps(40);
     assert_eq!(numbers(&editor), [1, 2, 3, 4, 5]);
     assert_eq!(current(&editor), Some(5));
