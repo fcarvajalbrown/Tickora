@@ -63,7 +63,7 @@ fn measured(name: &str, things: &[String], is_stirred: bool) {
     let mut ticks: Vec<Duration> = Vec::new();
     for tick in 0..TICKS {
         if is_stirred && tick % STIRRED_EVERY == 0 {
-            stir(&mut game, tick / STIRRED_EVERY % 2 == 0);
+            stir(&mut game, (tick / STIRRED_EVERY).is_multiple_of(2));
         }
         let started = Instant::now();
         let (world, physics) = (&mut game.world, &mut game.physics);
