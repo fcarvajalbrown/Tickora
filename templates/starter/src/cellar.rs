@@ -10,6 +10,7 @@ use tickora_audio::component::{self as audio, Listener, PlaySound, SoundEmitter}
 use tickora_audio::{
     Block, Mixer, Mood, MusicCue, Occluder, Score, SoundId, Surroundings, TakeHistory,
 };
+use tickora_core::console::Line;
 use tickora_core::ecs::{Component, Entity, World};
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
@@ -20,6 +21,7 @@ use tickora_core::save::{Parts, SaveError};
 use tickora_core::sim::Sim;
 use tickora_mcp::Playable;
 pub use tickora_objects::Wanted;
+use tickora_objects::console::{Asked, Here};
 use tickora_objects::way::Muffling;
 use tickora_objects::{
     Arrival, Arriving, CreatureMind, Crossing, Glance, Journal, MeterStates, OnScreen, Pack, Page,
@@ -35,6 +37,7 @@ use tickora_render::{PixelRect, Scene3};
 
 use crate::assets::ASSETS;
 use crate::command::Command;
+use crate::console::OURS;
 use crate::game::{Hints, words};
 use crate::level::{self, Levels, Plan};
 use crate::parts::{Gait, Lamp, Outcome, Player};
@@ -150,6 +153,10 @@ impl Cellar {
             self.plan = plan;
         }
         Ok(())
+    }
+
+    pub fn levels(&self) -> &Levels {
+        &self.levels
     }
 
     pub fn plan(&self) -> &Plan {
@@ -452,6 +459,10 @@ impl Cellar {
             *self = Cellar::among(self.levels.clone(), self.sound_rng.clone());
             return;
         }
+        if let Command::Console(line) = command {
+            self.hear_the_console(line);
+            return;
+        }
         if self.outcome() != Outcome::Playing {
             return;
         }
@@ -494,7 +505,7 @@ impl Cellar {
             Command::NotSaved { place } => {
                 self.things.give_back_a_use(&mut self.world, place);
             }
-            Command::Restart => {}
+            Command::Restart | Command::Console(_) => {}
             Command::Pack => self.put_on_screen(OnScreen::Pack),
             Command::Journal => self.put_on_screen(OnScreen::Journal),
             Command::Page(number) => self.put_on_screen(OnScreen::Page(number.into())),
@@ -506,6 +517,50 @@ impl Cellar {
                 self.move_what_he_holds(command);
             }
         }
+    }
+
+    fn hear_the_console(&mut self, line: Line) {
+        let words = line.words();
+        let (name, rest) = words.split_first().expect("a line has a word");
+        if let Some(ours) = OURS.iter().find(|order| order.name == name) {
+            let answer = (ours.run)(self, rest);
+            self.things.objects_mut().answer_in_the_console(answer);
+            return;
+        }
+        let plan = self.plan.clone();
+        let here = Here {
+            feet: *self.player(),
+            yaw: self.player::<Mover>().yaw,
+            world: &mut self.world,
+            meters: &plan.meters,
+            levels: &self.levels.files(),
+        };
+        let at = match self.things.hear_the_console(line, here) {
+            Asked::Nothing => return,
+            Asked::StandAt(at) => at,
+            Asked::FindAFooting => *self.player(),
+        };
+        let is_through = self.things.objects().is_flying();
+        let room = self.plan.solids.room_to_stand(&self.physics, at);
+        let feet = room.or(Some(at).filter(|_| is_through));
+        let Some(feet) = feet else {
+            let why = "there is no room to stand there, so he stays".to_string();
+            self.things.objects_mut().answer_in_the_console(Err(why));
+            return;
+        };
+        let objects = self.things.objects_mut();
+        objects.let_go(&mut self.world, &mut self.physics);
+        objects.let_go_of_the_climb();
+        *self.edit(self.player) = feet;
+        *self.edit(self.player) = CharacterMovement::standing(&tuning::body(), feet);
+    }
+
+    pub fn fill_the_lamp(&mut self, words: &[String]) -> Result<String, String> {
+        let seconds = words.first().and_then(|word| word.parse::<u16>().ok());
+        let seconds = seconds.ok_or("it is: lamp SECONDS")?;
+        let charge = self.edit::<Charge>(self.player);
+        charge.fill(u32::from(seconds) * tuning::TICKS_PER_SECOND);
+        Ok("the lamp has oil".to_string())
     }
 
     fn put_on_screen(&mut self, wanted: OnScreen) {

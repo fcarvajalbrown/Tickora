@@ -13,6 +13,7 @@ use tickora_collision::ENDING;
 use tickora_core::ecs::World;
 use tickora_core::noise::Location;
 use tickora_core::path::AssetPath;
+use tickora_level::outlines::{Color, boxes_of};
 use tickora_level::{Added, BakedLight, NOTHING_ADDED, Parts, Source, add_placed_models};
 use tickora_objects::way::Solids;
 use tickora_objects::{Ground, Objects, Setup, Words, check, taken_while_playing, words_of_a_note};
@@ -29,7 +30,7 @@ use tickora_project::{
     level_file, level_kinds, level_names, meter_file, missing_words, project_items,
     project_languages, project_meters, scripts_for, texts_of_the_game,
 };
-use tickora_render::{MeshInstance, PerspectiveCamera, Scene3};
+use tickora_render::{Lines, MeshInstance, PerspectiveCamera, Scene3};
 
 use crate::hanging::about_lights_that_hung_by_themselves;
 use crate::{assets, screens, sounds, tuning};
@@ -126,6 +127,12 @@ impl Levels {
 
     pub fn are_several(&self) -> bool {
         !self.others.is_empty()
+    }
+
+    pub fn files(&self) -> Vec<AssetPath> {
+        let others = self.others.values();
+        let all = others.chain([&self.first]);
+        all.map(|plan| plan.file().clone()).collect()
     }
 
     pub fn with_first(&self, first: Arc<Plan>) -> Levels {
@@ -352,6 +359,10 @@ impl Plan {
 
     pub fn empty_scene(&self, camera: PerspectiveCamera) -> Scene3 {
         self.source(&assets::now()).empty_scene(camera).0
+    }
+
+    pub fn outlines(&self, kinds: &[&str], color: Color) -> Lines {
+        boxes_of(self.source(&assets::now()), kinds, color)
     }
 
     fn source<'a>(&'a self, assets: &'a AssetSet) -> Source<'a> {

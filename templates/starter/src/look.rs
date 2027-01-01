@@ -1,17 +1,19 @@
 use std::sync::{Arc, LazyLock};
 
+use tickora_app::Show;
 use tickora_app::head::Shake;
 use tickora_assets::{AssetPath, AssetSet, placeholder};
 use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
 use tickora_level::Parts;
-use tickora_objects::Drawn;
+use tickora_level::outlines::{NO_GO, TRIGGER};
+use tickora_objects::{Drawn, Watcher};
 use tickora_play::{Charge, Mover};
 use tickora_project::{ObjectId, Value};
 use tickora_render::scene3::{MAX_LIGHTS, MAX_SPOTS};
 use tickora_render::surface::glow_picture_name;
 use tickora_render::{
-    Encode, Fog, GoboRef, Image, Indirect, Material, Mesh, MeshInstance, PerspectiveCamera,
+    Encode, Fog, GoboRef, Image, Indirect, Lines, Material, Mesh, MeshInstance, PerspectiveCamera,
     PointLight, Post, Rotator, Sampling, Scene3, ShadowResolution, SpotLight, SpotShape, Ssao,
 };
 
@@ -577,4 +579,25 @@ pub fn between(from: [f64; 3], to: [f64; 3], part: f64) -> [f64; 3] {
 
 pub fn degrees(hundredths: i32) -> f64 {
     f64::from(hundredths) / 100.0
+}
+
+pub fn debug_lines(cellar: &Cellar, show: Show) -> Vec<Lines> {
+    let mut lines = Vec::new();
+    if show.areas {
+        lines.push(cellar.plan().outlines(&["no_go_area"], NO_GO));
+    }
+    if show.triggers {
+        lines.push(
+            cellar
+                .plan()
+                .outlines(&["trigger", "exit", "checkpoint"], TRIGGER),
+        );
+    }
+    if show.paths {
+        let mut watcher = Watcher::default();
+        watcher.look(cellar.glance());
+        watcher.minds = Some(cellar.minds());
+        lines.extend(tickora_level::minds::lines(&watcher, None));
+    }
+    lines
 }

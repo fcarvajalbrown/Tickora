@@ -23,14 +23,16 @@ use tickora_app::words::PROGRESS_KEPT;
 use tickora_app::{
     Action, ButtonInput, Controls, ControlsPage, Device, Game, KeyCode, KeyInput, Letters,
     MouseButton, MouseScrollDelta, Options, PadButton, PadInput, Picture, Place, Preferences,
-    Saves, Sound, Stage, Subtitles, Words, store,
+    Saves, Show, Sound, Stage, Subtitles, Words, store,
 };
 use tickora_assets::AssetSet;
+use tickora_core::console::{IS_BUILT_IN, Line, Word};
 use tickora_core::sim::Loaded;
 use tickora_mcp::Playable;
 use tickora_objects::{CreatureMind, Glance, OnScreen};
 use tickora_play::Mover;
 use tickora_project::Saving;
+use tickora_render::Lines;
 
 use crate::cellar::{Cellar, Wanted};
 use crate::command::Command;
@@ -40,7 +42,7 @@ use crate::screens::{
     TO_START_AGAIN, VIEW_WIDTHS,
 };
 use crate::tuning::{MAY_CROUCH, TICKS_PER_SECOND, WALKER};
-use crate::{assets, level, look};
+use crate::{assets, console, level, look};
 
 const BY_HAND_BEFORE: &str = "hand_before";
 const NOTICE_TICKS: u64 = 3 * TICKS_PER_SECOND as u64;
@@ -64,6 +66,7 @@ pub enum Key {
     Turn,
     Jump,
     Crouch,
+    Console,
 }
 
 impl Act for Key {
@@ -82,6 +85,7 @@ impl Act for Key {
         Key::Turn,
         Key::Jump,
         Key::Crouch,
+        Key::Console,
     ];
     const KEYS: &'static [(Key, Press)] = &[
         (Key::Forward, Press::Key(KeyCode::KeyW)),
@@ -99,6 +103,7 @@ impl Act for Key {
         (Key::Turn, Press::Key(KeyCode::KeyQ)),
         (Key::Jump, Press::Key(KeyCode::Space)),
         (Key::Crouch, Press::Key(KeyCode::ControlLeft)),
+        (Key::Console, Press::Key(KeyCode::Backquote)),
     ];
     const LAYOUTS: &'static [Layout<Key>] = &[
         (
@@ -147,6 +152,7 @@ impl Act for Key {
             Key::Turn => "turn",
             Key::Jump => "jump",
             Key::Crouch => "crouch",
+            Key::Console => "console",
         }
     }
 
@@ -166,7 +172,12 @@ impl Act for Key {
             Key::Turn => "Turn what you hold",
             Key::Jump => "Jump",
             Key::Crouch => "Crouch",
+            Key::Console => "Developer console",
         }
+    }
+
+    fn is_offered(self) -> bool {
+        self != Key::Console || IS_BUILT_IN
     }
 }
 
@@ -242,6 +253,7 @@ pub struct Window {
     pointer: (f64, f64),
     notice: Option<(String, u64)>,
     loaded: bool,
+    answers: Vec<Result<String, String>>,
 }
 
 impl Game for Window {
@@ -328,6 +340,7 @@ impl Game for Window {
             pointer: (-1.0, -1.0),
             notice: None,
             loaded: false,
+            answers: Vec::new(),
         }
         .opened(options.opens_menu())
     }
@@ -341,6 +354,53 @@ impl Game for Window {
     fn wear(folder: &Path, assets: &Arc<AssetSet>) -> bool {
         assets::wear(folder, assets);
         true
+    }
+
+    fn letters(&self) -> Letters {
+        self.front.settings.letters()
+    }
+
+    fn opens_console(&self, press: Press) -> bool {
+        self.controls.act(press) == Some(Key::Console)
+    }
+
+    fn console_words(&self) -> Vec<Word> {
+        console::words(self.stage.sim())
+    }
+
+    fn console_follows(&self, before: &[String]) -> Vec<String> {
+        if before == ["level"] {
+            return level::names(self.project.as_deref());
+        }
+        let cellar = self.stage.sim();
+        let things = cellar.things();
+        let meters = &cellar.plan().meters;
+        things
+            .objects()
+            .could_follow(before, things.scripts(), meters)
+    }
+
+    fn console_line(&mut self, line: Line) -> Result<String, String> {
+        if let ["level", name] = line.words().iter().map(String::as_str).collect::<Vec<_>>()[..]
+            && !self.is_joined(name)
+        {
+            return self.begin_in(name);
+        }
+        self.pressed.push(Command::Console(line));
+        Ok(String::new())
+    }
+
+    fn console_answers(&mut self) -> Vec<Result<String, String>> {
+        std::mem::take(&mut self.answers)
+    }
+
+    fn console_lines(&self, show: Show) -> Vec<Lines> {
+        look::debug_lines(self.stage.sim(), show)
+    }
+
+    fn mistakes(&self) -> Vec<String> {
+        let things = self.stage.sim().things();
+        things.mistakes().map(str::to_string).collect()
     }
 
     fn boxes_run(&mut self) -> tickora_app::BoxesRun {
@@ -615,6 +675,9 @@ impl Game for Window {
         self.before = eyes(self.stage.sim());
         let leaves = self.is_loading();
         self.stage.step(commands);
+        let answers = self.stage.sim().things().objects();
+        self.answers
+            .extend_from_slice(answers.told_in_the_console());
         if leaves {
             self.stage.sim().plan().tell_what_is_wrong();
             self.look.take();
@@ -682,6 +745,32 @@ impl Game for Window {
 }
 
 impl Window {
+    fn is_joined(&self, name: &str) -> bool {
+        let files = self.stage.sim().levels().files();
+        files
+            .iter()
+            .any(|file| file.as_str() == name || tickora_project::level_name(file) == Some(name))
+    }
+
+    fn begin_in(&mut self, name: &str) -> Result<String, String> {
+        let seed = self.stage.seed();
+        let place = || Place {
+            project: self.project.as_deref(),
+            start: Some(name),
+        };
+        let fresh = Stage::new(Cellar::at(seed, place())?, seed).started_at(name);
+        let save = fresh.to_save(Self::NAME);
+        let save = save.map_err(|error| error.to_string())?;
+        let cellar = Cellar::at(seed, place())?;
+        self.stage
+            .load(cellar, &save)
+            .map_err(|error| error.to_string())?;
+        self.settle_in(None);
+        Ok(format!(
+            "{name} begins anew, for no exit leads there from here"
+        ))
+    }
+
     fn opened(mut self, at_the_title: bool) -> Self {
         if at_the_title {
             self.open_the_title();
@@ -1099,6 +1188,15 @@ impl Window {
             note(format!("{name} cannot be loaded: {error}"));
             FROM_BEFORE_A_CHANGE.to_string()
         })?;
+        let is_changed = matches!(loaded, Loaded::WithProgress { .. });
+        let kept = || (PROGRESS_KEPT.to_string(), self.stage.ticks());
+        let notice = is_changed.then(kept);
+        self.settle_in(notice);
+        self.further.loaded(name, self.stage.ticks());
+        Ok(())
+    }
+
+    fn settle_in(&mut self, notice: Option<(String, u64)>) {
         let cellar = self.stage.sim();
         let mover = cellar.player::<Mover>();
         (self.walking, self.running) = ((mover.forward, mover.right), mover.running);
@@ -1110,13 +1208,9 @@ impl Window {
         self.pressed.clear();
         self.crouch_was_pressed = false;
         self.uses_unsaved.clear();
-        let is_changed = matches!(loaded, Loaded::WithProgress { .. });
-        let kept = || (PROGRESS_KEPT.to_string(), self.stage.ticks());
-        self.notice = is_changed.then(kept);
+        self.notice = notice;
         self.arrived = None;
         self.loaded = true;
-        self.further.loaded(name, self.stage.ticks());
-        Ok(())
     }
 
     fn write(&self, canvas: &mut Canvas) {

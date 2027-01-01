@@ -2,6 +2,7 @@ pub mod added;
 pub mod assets;
 pub mod cellar;
 pub mod command;
+pub mod console;
 pub mod game;
 pub mod hanging;
 pub mod level;

@@ -1,3 +1,4 @@
+use tickora_core::console::{LONGEST_LINE, Line};
 use tickora_core::input::InputCodec;
 use tickora_mcp::game::{self, Field, Form, Words};
 
@@ -5,6 +6,7 @@ pub const MOST_LOOK: i32 = 36_000;
 const MOST_PLACE: i32 = u16::MAX as i32;
 const MOST_ROW: i32 = 1_000;
 const MOST_NOTCHES: i32 = 100;
+const CONSOLE: &str = "console";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Command {
@@ -29,6 +31,7 @@ pub enum Command {
     Farther { notches: i32 },
     Jump,
     Crouch(bool),
+    Console(Line),
 }
 
 const fn whole(name: &'static str, limit: i32) -> Field {
@@ -71,6 +74,13 @@ impl Words for Command {
         form("farther", &[whole("notches", MOST_NOTCHES)]),
         form("jump", &[]),
         form("crouch", &[Field::Flag("on")]),
+        form(
+            CONSOLE,
+            &[Field::Text {
+                name: "line",
+                most: LONGEST_LINE,
+            }],
+        ),
     ];
 
     fn say(&self) -> (&'static str, Vec<i32>) {
@@ -96,6 +106,7 @@ impl Words for Command {
             Command::Farther { notches } => ("farther", vec![notches]),
             Command::Jump => ("jump", vec![]),
             Command::Crouch(on) => ("crouch", vec![on.into()]),
+            Command::Console(_) => (CONSOLE, vec![]),
         }
     }
 
@@ -135,6 +146,18 @@ impl Words for Command {
             ("crouch", &[on]) => Command::Crouch(on != 0),
             _ => return None,
         })
+    }
+
+    fn say_text(&self) -> Option<(&'static str, &str)> {
+        match self {
+            Command::Console(line) => Some((CONSOLE, line.text())),
+            _ => None,
+        }
+    }
+
+    fn hear_text(name: &str, text: &str) -> Option<Self> {
+        let line = Line::new(text).filter(|_| name == CONSOLE);
+        line.map(Command::Console)
     }
 }
 

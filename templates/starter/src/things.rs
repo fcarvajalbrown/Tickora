@@ -2,12 +2,14 @@ use std::collections::BTreeSet;
 
 use tickora_app::report::tell;
 use tickora_audio::{SoundBank, SoundId};
+use tickora_core::console::Line;
 use tickora_core::ecs::{Entity, World};
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
 use tickora_core::noise::{Location, Noise};
 use tickora_core::rng::Rng;
 use tickora_core::save::{Parts, SaveError};
+use tickora_objects::console::{Asked, Here};
 use tickora_objects::{
     Arrival, Arriving, Away, CreatureMind, Crossing, Doing, Ending, Entry, Glance, LevelProgress,
     Objects, OnScreen, OpenLevel, Prey, Prompt, Scripts, Seen, Shelf, Standing, Wanted,
@@ -128,6 +130,14 @@ impl Things {
     fn creatures(&self, world: &World) -> Vec<(String, Location)> {
         let creatures = self.objects.creatures(world);
         creatures.map(|it| (it.id.to_string(), it.at)).collect()
+    }
+
+    pub fn scripts(&self) -> &Scripts {
+        &self.scripts
+    }
+
+    pub fn hear_the_console(&mut self, line: Line, here: Here) -> Asked {
+        self.objects.hear_the_console(line, here, &self.scripts)
     }
 
     pub fn objects(&self) -> &Objects {
