@@ -58,7 +58,9 @@ impl Project {
         let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("old-project-{old}"));
         let _ = std::fs::remove_dir_all(&root);
         let here = Path::new(env!("CARGO_MANIFEST_DIR"));
-        let old = here.join("../../crates/tickora-project/tests/old").join(old);
+        let old = here
+            .join("../../crates/tickora-project/tests/old")
+            .join(old);
         copy_all(&old, &root);
         copy_all(&here.join("assets"), &root.join("assets"));
         Project(root)

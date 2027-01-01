@@ -1,3 +1,4 @@
+#[allow(dead_code)]
 mod common;
 #[path = "shared/hands.rs"]
 #[allow(dead_code)]
@@ -46,10 +47,7 @@ fn empty_handed() -> Hands {
 
 fn wishes(hands: &mut Hands, root: &Path) {
     hands.key(Modifiers::COMMAND, Key::O);
-    hands
-        .editor
-        .app_mut()
-        .take_folder(Some(root.to_path_buf()));
+    hands.editor.app_mut().take_folder(Some(root.to_path_buf()));
     hands.idle(4);
 }
 

@@ -6,9 +6,9 @@ use tickora_level::{BakedLight, Lens, LevelView, Source, start_camera};
 use tickora_link::{Client, LinkFile};
 use tickora_project::folder::ASSET_FOLDER;
 use tickora_project::{
-    Answers, COPIED_ASIDE_CM, Command, Conversion, ConversionNote, Edit, Field, Hundredths, Json, Kind, Kinds, Level, Line,
-    NewLevel, Object, ObjectId, Reading, Setting, Type, Unit, Warning, Word, aside, copied_level,
-    copies, light_of, moved, named,
+    Answers, COPIED_ASIDE_CM, Command, Conversion, ConversionNote, Edit, Field, Hundredths, Json,
+    Kind, Kinds, Level, Line, NewLevel, Object, ObjectId, Reading, Setting, Type, Unit, Warning,
+    Word, aside, copied_level, copies, light_of, moved, named,
 };
 use tickora_render::camera::DEFAULT_FOV;
 use tickora_render::{DEFAULT_SIZE, MAX_SIZE, MIN_SIZE, PerspectiveCamera, Rotator, Viewport};
@@ -398,7 +398,10 @@ fn bring_up_to_date(root: &Path, convert: bool) -> Result<Option<Value>, String>
         ));
     }
     if is_in_an_editor(root) {
-        return Err("an editor has this project open, so it is not converted; close it there first".to_string());
+        return Err(
+            "an editor has this project open, so it is not converted; close it there first"
+                .to_string(),
+        );
     }
     let backup = found.convert()?;
     let files: Vec<&str> = found.files().map(AssetPath::as_str).collect();

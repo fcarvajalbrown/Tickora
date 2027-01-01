@@ -882,7 +882,8 @@ impl EditorApp {
         self.change_level(ui.ctx());
         self.keep_title(ui.ctx());
         self.leave(ui.ctx());
-        let may_ask = self.opening.is_none() && self.switching.is_none() && self.converting.is_none();
+        let may_ask =
+            self.opening.is_none() && self.switching.is_none() && self.converting.is_none();
         if self.leaving == Leaving::No && may_ask {
             self.ask_about_files(ui.ctx());
         }

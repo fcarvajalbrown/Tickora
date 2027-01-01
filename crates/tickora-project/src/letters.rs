@@ -201,7 +201,9 @@ impl Builder<'_> {
     }
 
     fn sounds(&self, sounds: &[(&str, &str)]) -> Members {
-        let sounds = sounds.iter().filter(|(_, file)| self.around.has_asset(file));
+        let sounds = sounds
+            .iter()
+            .filter(|(_, file)| self.around.has_asset(file));
         sounds.map(|(name, file)| with(name, text(file))).collect()
     }
 
@@ -435,7 +437,9 @@ pub(crate) fn rooms_from_letters(
     let letters = objects.remove(index);
     let id = text_of(&letters, "id").to_string();
     let stays = |why: &str| {
-        format!("is a map of letters that stays as it is: {why}. Build its rooms from placed pieces")
+        format!(
+            "is a map of letters that stays as it is: {why}. Build its rooms from placed pieces"
+        )
     };
     let map = match Map::read(&letters) {
         Ok(map) => map,
@@ -452,7 +456,10 @@ pub(crate) fn rooms_from_letters(
     let mut builder = Builder {
         around,
         folder: if name.is_empty() { "Rooms" } else { name }.to_string(),
-        taken: objects.iter().map(|it| text_of(it, "id").to_string()).collect(),
+        taken: objects
+            .iter()
+            .map(|it| text_of(it, "id").to_string())
+            .collect(),
         objects: Vec::new(),
         missing: BTreeSet::new(),
     };
@@ -484,14 +491,18 @@ pub(crate) fn rooms_from_letters(
     for object in &objects {
         let kind = text_of(object, "kind");
         if QUIET_AMONG_LETTERS.contains(&kind) {
-            let what = format!("is not changed, but this {kind} did nothing beside letters and works now");
+            let what =
+                format!("is not changed, but this {kind} did nothing beside letters and works now");
             told.left(Some(text_of(object, "id")), what);
         }
     }
-    let has_functions = level.member("on").is_some()
-        || objects.iter().any(|object| object.member("on").is_some());
+    let has_functions =
+        level.member("on").is_some() || objects.iter().any(|object| object.member("on").is_some());
     if has_functions {
-        told.left(None, "what is under \"on\" is not changed, but did not run beside letters and runs now");
+        told.left(
+            None,
+            "what is under \"on\" is not changed, but did not run beside letters and runs now",
+        );
     }
     objects.extend(built);
     level.set_member("objects", Json::List(objects));

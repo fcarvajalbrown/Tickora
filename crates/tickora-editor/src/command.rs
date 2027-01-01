@@ -272,8 +272,14 @@ fn open(options: Options, game: Option<LinkedGame>) -> Result<(), String> {
     let has_a_window = options.picture.is_none();
     let found = folder.as_deref().map(Conversion::look).transpose()?;
     let is_older = has_a_window && found.is_some_and(|found| found.is_needed());
-    let (older, folder) = if is_older { (folder, None) } else { (None, folder) };
-    let project = folder.map(|folder| OpenProject::open(&folder)).transpose()?;
+    let (older, folder) = if is_older {
+        (folder, None)
+    } else {
+        (None, folder)
+    };
+    let project = folder
+        .map(|folder| OpenProject::open(&folder))
+        .transpose()?;
     let Some(file) = options.picture else {
         let path = options.layout.unwrap_or_else(crate::layout_path);
         let own = crate::theme_path();

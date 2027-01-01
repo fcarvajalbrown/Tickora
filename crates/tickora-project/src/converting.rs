@@ -276,9 +276,8 @@ impl Chain {
                 break;
             }
             let onward = self.steps.iter().filter(here).find(|it| it.to > version);
-            let step = onward.ok_or_else(|| {
-                format!("this Tickora knows no way on from format {version}")
-            })?;
+            let step = onward
+                .ok_or_else(|| format!("this Tickora knows no way on from format {version}"))?;
             (step.does)(json, around, told)?;
             version = step.to;
             sort.write_version(json, version);
@@ -317,7 +316,10 @@ impl Chain {
                     continue;
                 };
                 let Some(version) = sort.version_of(&json) else {
-                    told.left(None, format!("does not say which {} format it has", sort.what));
+                    told.left(
+                        None,
+                        format!("does not say which {} format it has", sort.what),
+                    );
                     found.left.append(&mut told.left);
                     continue;
                 };
@@ -333,7 +335,9 @@ impl Chain {
                     .climb(sort, version, &mut json, &around, &mut told)
                     .and_then(|()| {
                         let is_new = json != was;
-                        is_new.then(|| written(root, sort, &file, &json)).transpose()
+                        is_new
+                            .then(|| written(root, sort, &file, &json))
+                            .transpose()
                     });
                 match after {
                     Ok(Some(after)) => found.files.push(Rewritten {
@@ -422,8 +426,8 @@ fn replace_all(
         }
         places.push(place);
     }
-    let backup = Backups::keep_whole(root, why)
-        .map_err(|reason| format!("{reason}. {NOTHING_CHANGED}"))?;
+    let backup =
+        Backups::keep_whole(root, why).map_err(|reason| format!("{reason}. {NOTHING_CHANGED}"))?;
     for (it, place) in files.iter().zip(&places) {
         let folder = place.parent().map_or(Ok(()), fs::create_dir_all);
         if let Err(error) = folder.and_then(|()| write_half(place, &it.after)) {
@@ -622,7 +626,10 @@ mod tests {
     }
 
     fn two_steps() -> Chain {
-        chain(2, &[step(1, 2, says_it_is_dark), step(0, 1, name_from_title)])
+        chain(
+            2,
+            &[step(1, 2, says_it_is_dark), step(0, 1, name_from_title)],
+        )
     }
 
     #[test]

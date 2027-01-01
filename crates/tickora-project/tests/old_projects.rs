@@ -100,10 +100,7 @@ impl Scratch {
         let mut program = Command::new(PROGRAM);
         let ran = program.args(words).arg(&self.0).output().unwrap();
         let said = [ran.stdout, ran.stderr].concat();
-        (
-            ran.status.code().unwrap(),
-            String::from_utf8(said).unwrap(),
-        )
+        (ran.status.code().unwrap(), String::from_utf8(said).unwrap())
     }
 }
 
@@ -180,7 +177,8 @@ fn an_old_cellar_of_letters_becomes_the_same_rooms_from_placed_pieces() {
         let walls = walls.map(|wall| with_model(level, wall));
         assert_eq!(walls.iter().sum::<usize>(), 138);
         let lamps = of_kind(level, "spot_light").into_iter();
-        let hanging = lamps.filter(|it| it.get(project.kinds(), "hangs") == Some(&Value::Flag(true)));
+        let hanging =
+            lamps.filter(|it| it.get(project.kinds(), "hangs") == Some(&Value::Flag(true)));
         assert_eq!(hanging.count(), 2);
     }
 }
@@ -289,7 +287,10 @@ fn a_project_of_a_newer_engine_is_refused_and_not_touched() {
         fs::write(&path, text.replace(old, new)).unwrap();
         let before = scratch.files();
         let told = Conversion::look(&scratch.0).unwrap_err();
-        assert!(told.starts_with("a newer Tickora made this project"), "{told}");
+        assert!(
+            told.starts_with("a newer Tickora made this project"),
+            "{told}"
+        );
         assert!(told.contains(file) && told.contains("Nothing was changed"));
         let (code, said) = scratch.runs(&["--convert"]);
         assert!(code == 2 && said.contains("a newer Tickora"), "{said}");
