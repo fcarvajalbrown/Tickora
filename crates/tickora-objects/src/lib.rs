@@ -57,6 +57,7 @@ mod volume;
 pub mod waiting;
 mod water;
 pub mod way;
+mod winch;
 mod zoom;
 
 pub use airborne::Emitting;
@@ -111,4 +112,5 @@ pub use tickora_script::{Hands, Kept, Thing, check};
 pub use trace::{Entry, MOST_KEPT};
 pub use trigger::TriggerState;
 pub use water::{Filled, WaterState, WetStep};
+pub use winch::Winch;
 pub use zoom::{Mark, Near, STEP_BACK, ZoomState};

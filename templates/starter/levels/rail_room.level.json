@@ -150,6 +150,50 @@
       }
     },
     {
+      "id": "box_shape-rr14",
+      "kind": "box_shape",
+      "name": "Side wall of the store",
+      "folder": "Store",
+      "at": [75, 820, 0],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [150, 20, 220]
+      }
+    },
+    {
+      "id": "box_shape-rr15",
+      "kind": "box_shape",
+      "name": "Front of the store, left",
+      "folder": "Store",
+      "at": [140, 845, 0],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [20, 30, 220]
+      }
+    },
+    {
+      "id": "box_shape-rr16",
+      "kind": "box_shape",
+      "name": "Front of the store, right",
+      "folder": "Store",
+      "at": [140, 980, 0],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [20, 40, 220]
+      }
+    },
+    {
+      "id": "box_shape-rr17",
+      "kind": "box_shape",
+      "name": "Roof of the store",
+      "folder": "Store",
+      "at": [75, 905, 220],
+      "set": {
+        "material": "materials/timber.material.json",
+        "size": [150, 190, 20]
+      }
+    },
+    {
       "id": "cart-rr30",
       "kind": "cart",
       "name": "Tub cart",
@@ -202,6 +246,17 @@
       "at": [1780, 300, 105],
       "set": {
         "size": [40, 200, 210]
+      }
+    },
+    {
+      "id": "lamp_oil-rr36",
+      "kind": "lamp_oil",
+      "name": "Oil in the store",
+      "folder": "Store",
+      "at": [60, 910, 0],
+      "set": {
+        "model": "meshes/flask.glb",
+        "sound": "audio/lamp.wav"
       }
     },
     {
@@ -312,6 +367,21 @@
         "model": "meshes/loose_crate.glb",
         "size": [40, 40, 40],
         "weight": 80
+      }
+    },
+    {
+      "id": "loose_thing-rr37",
+      "kind": "loose_thing",
+      "name": "Crates before the store",
+      "folder": "Store",
+      "at": [240, 910, 0],
+      "set": {
+        "can_be_held": false,
+        "hard_hit_sound": "audio/thud_hard.wav",
+        "hit_sound": "audio/thud_soft.wav",
+        "model": "meshes/crates.glb",
+        "size": [172, 174, 138],
+        "weight": 150
       }
     },
     {
@@ -539,6 +609,22 @@
       ]
     },
     {
+      "id": "rope-rr44",
+      "kind": "rope",
+      "name": "Rope of the winch",
+      "folder": "Store",
+      "at": [240, 910, 400],
+      "set": {
+        "by_hand": false,
+        "holds": "loose_thing-rr37",
+        "length": 264,
+        "loudness": 5,
+        "wind_sound": "audio/wood_slide.wav",
+        "winds_at": 50,
+        "winds_to": 60
+      }
+    },
+    {
       "id": "spot_light-rr74",
       "kind": "spot_light",
       "name": "Light on the chain",
@@ -580,6 +666,21 @@
       "set": {
         "material": "materials/timber.material.json",
         "size": [500, 260, 140]
+      }
+    },
+    {
+      "id": "wheel-rr53",
+      "kind": "wheel",
+      "name": "Wheel of the winch",
+      "folder": "Store",
+      "at": [430, 978, 115],
+      "turn": [0, -90, 0],
+      "set": {
+        "drives": "rope-rr44",
+        "end_sound": "audio/thud_soft.wav",
+        "frame": "meshes/valve_pipe.glb",
+        "loudness": 5,
+        "model": "meshes/valve_wheel.glb"
       }
     }
   ]

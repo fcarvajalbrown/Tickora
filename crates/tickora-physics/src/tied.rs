@@ -7,7 +7,10 @@ use tickora_solver::body::{
     destroy_body,
 };
 use tickora_solver::id::{BodyId, JointId};
-use tickora_solver::joint::{create_distance_joint, destroy_joint};
+use tickora_solver::joint::{
+    create_distance_joint, destroy_joint, distance_joint_set_length,
+    distance_joint_set_length_range, joint_wake_bodies,
+};
 use tickora_solver::math_functions::Transform;
 use tickora_solver::real::Real;
 use tickora_solver::types::{BodyDef, DistanceJointDef, default_distance_joint_def};
@@ -75,6 +78,15 @@ impl PhysicsWorld {
         };
         self.tied.insert(rope, tied);
         Ok(())
+    }
+
+    pub fn wind(&mut self, rope: Entity, long: Fx) {
+        if let Some(tied) = self.tied.get(&rope) {
+            let long = to_metres(long);
+            distance_joint_set_length_range(&mut self.solver, tied.joint, Real::ZERO, long);
+            distance_joint_set_length(&mut self.solver, tied.joint, long);
+            joint_wake_bodies(&mut self.solver, tied.joint);
+        }
     }
 
     pub fn untie(&mut self, rope: Entity) -> bool {

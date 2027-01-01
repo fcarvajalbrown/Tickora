@@ -6,6 +6,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Added
 
+- **A winch** (`docs/design/ropes-and-carts.md`): a rope is wound and let out by a wheel, a lever or a script, at a speed, between two ends with events. Its load holds when it is let go, or runs back. `rail_room` has one.
 - **Using things near a zoom area** (`docs/design/stick-and-zoom.md`): buttons, levers, loose things and an item of the pack, by the middle of the view or by a pointer that mouse and controller move. `socket_room` has a switchboard.
 - **A dark plate behind words** (`docs/design/fonts.md`): every prompt, notice and message has the plate that subtitles had, so it can be read over a bright wall. It is a little darker than before and follows *Text size*.
 - **A developer console** (`docs/design/console.md`): the key left of 1 opens it over the running game. It goes to levels and objects, gives items, calls actions and functions, reads and sets values and meters, flies, goes through walls, freezes creatures, slows and stops time, draws ways and areas, and shows frame times, memory, the log and script mistakes, with completion and history. What it changes is recorded like a step of the player. A script or one line of Rust adds commands. `package.py` leaves it out of a finished game unless `tickora.json` has `"console": true`.

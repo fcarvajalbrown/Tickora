@@ -210,7 +210,7 @@ fn done_with(plan: &Plan, world: &World, row: &Row) -> Option<ObjectProgress> {
         Body::Crank(plan) => crank::keep(world, row, plan, &mut done),
         Body::Lift(plan) => lift::keep(world, row, plan, &mut done),
         Body::Water(plan) => water::keep(world, row, plan, &mut done),
-        Body::Rope(_) => rope::keep(world, row, &mut done),
+        Body::Rope(plan) => rope::keep(world, row, plan, &mut done),
         Body::Rail => rail::keep(world, row, &mut done),
         Body::Cart(cart) => cart::keep(plan, world, row, cart, &mut done),
         Body::Stick(_) => stick::keep(world, row, &mut done),

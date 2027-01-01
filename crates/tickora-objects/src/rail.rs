@@ -15,6 +15,7 @@ use crate::plan::{Body, Plan, Row};
 use crate::progress::ObjectProgress;
 use crate::stages::Objects;
 use crate::volume::Volume;
+use crate::winch::WinchPlan;
 
 const PARTS_OF_A_BEND: i64 = 12;
 const STRAIGHT: Fx = Fx::from_raw(Fx::ONE.raw() / 20);
@@ -541,6 +542,11 @@ impl Objects {
 }
 
 impl Plan {
+    fn drives_a_rope_without_a_winch(&self, driven: &str) -> bool {
+        let row = self.row(driven);
+        row.is_some_and(|row| matches!(&row.body, Body::Rope(rope) if rope.winch.is_none()))
+    }
+
     pub(crate) fn about_the_tracks(&self) -> Vec<Warning> {
         let about = |id: &str, reason: &str| Warning {
             object: Some(id.to_string()),
@@ -556,6 +562,13 @@ impl Plan {
             Body::Rope(rope) if rope.is_too_short(&self.rows) => {
                 Some(about(&row.id, "is shorter than the way to what it holds"))
             }
+            Body::Rope(rope) if rope.winch.as_ref().is_some_and(WinchPlan::is_of_no_use) => Some(
+                about(&row.id, "cannot be wound: winds_to is not less than length"),
+            ),
+            Body::Crank(wheel) if self.drives_a_rope_without_a_winch(&wheel.drives) => Some(about(
+                &row.id,
+                "drives a rope that cannot be wound: give it winds_to",
+            )),
             _ => None,
         });
         faults.chain(rows).collect()

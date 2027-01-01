@@ -1,14 +1,18 @@
 use std::path::Path;
+use std::sync::Arc;
 
 use serde_json::{Map, Value, json};
 use starter_game::cellar::Cellar;
 use starter_game::command::Command;
+use starter_game::level::Plan;
 use starter_game::parts::Outcome;
 use tickora_app::Place;
+use tickora_audio::component::audio_rng;
+use tickora_core::console::Line;
 use tickora_core::ecs::Component;
 use tickora_core::fx::Fx;
 use tickora_core::input::InputLog;
-use tickora_core::sim::{Origin, Runner};
+use tickora_core::sim::{Origin, Runner, Sim};
 use tickora_mcp::game::{Field, Words};
 use tickora_objects::{CartState, Placed, RopeState};
 use tickora_physics::Body;
@@ -162,6 +166,43 @@ impl Bot {
         self.goes_to(450.0, 430.0);
     }
 
+    fn lifts_the_crates_with_the_winch(&mut self) {
+        self.goes_to(440.0, 690.0);
+        self.goes_to(430.0, 890.0);
+        self.looks_at([430.0, 978.0, 115.0]);
+        self.wait(2);
+        self.shows("07_the_winch");
+        self.says(Command::Use);
+        assert_eq!(self.cellar().holds(), Some("wheel-rr53"));
+        for step in 0..420_i32 {
+            let turn = f64::from(step * 10).to_radians();
+            let [yaw, pitch] = [turn.cos(), turn.sin()].map(|part| (part * 120.0) as i32);
+            self.says(Command::Look { yaw, pitch });
+        }
+        self.says(Command::LetGo);
+        self.wait(150);
+        let lifted = self.place("Crates before the store");
+        assert!(
+            lifted[2] > 195.0,
+            "{lifted:?} {:?}",
+            self.state::<RopeState>("Rope of the winch").winch
+        );
+        self.wait(120);
+        let held = self.place("Crates before the store");
+        assert!((held[2] - lifted[2]).abs() < 1.0, "{held:?}");
+        self.faces(200.0, 910.0);
+        self.shows("08_the_crates_hang");
+        self.goes_to(110.0, 910.0);
+        self.looks_at([60.0, 910.0, 10.0]);
+        self.wait(2);
+        let before = self.cellar().things().objects().oil_ticks();
+        self.says(Command::Use);
+        assert!(self.cellar().things().objects().oil_ticks() > before);
+        self.goes_to(440.0, 890.0);
+        self.goes_to(440.0, 690.0);
+        self.goes_to(450.0, 430.0);
+    }
+
     fn sends_the_tub_to_the_side(&mut self) {
         self.goes_to(900.0, 400.0);
         self.pulls([900.0, 307.0, 110.0]);
@@ -240,6 +281,7 @@ impl Bot {
 
     fn plays(&mut self) {
         self.walks_through_the_rope();
+        self.lifts_the_crates_with_the_winch();
         self.sends_the_tub_to_the_side();
         self.rides_the_flat_cart();
         self.drops_the_crate_and_leaves();
@@ -268,7 +310,7 @@ fn a_bot_throws_the_switch_rides_a_cart_and_drops_the_crate() {
     assert_eq!(mistakes, Vec::<&str>::new());
     let last = bot.runner.tick();
     let played = bot.scenario(
-        "walk through a rope, send a tub to the side track, ride a cart and drop a crate from its chain",
+        "walk through a rope, lift crates with a winch, send a tub to the side track, ride a cart and drop a crate from its chain",
         &[
             json!({"at": last, "state_hash": bot.runner.state_hash().to_string()}),
             json!({"at": last, "replay_hash": bot.runner.replay_hash().hash.to_string()}),
@@ -311,4 +353,36 @@ fn saved_at_any_moment_ropes_and_carts_go_on_the_same() {
             assert_eq!(loaded.state_hash(), same, "saved after {after}, at {tick}");
         }
     }
+}
+
+#[test]
+fn a_wound_winch_winds_itself_up_again_after_an_update_of_the_game() {
+    let text = include_str!("../levels/rail_room.level.json");
+    let driven = r#""drives": "rope-rr44","#;
+    assert!(text.contains(driven));
+    let plan = Plan::read(text.replace(driven, "").as_bytes()).unwrap();
+    let plan = Arc::new(plan);
+    let fresh = || Cellar::new(plan.clone(), audio_rng(SEED));
+    let mut runner = Runner::new(fresh(), SEED);
+    let mut log = InputLog::new();
+    let line = Line::new("act rope-rr44 wind_up").unwrap();
+    log.push(5, Command::Console(line));
+    runner.run(&log, 400);
+    let height = |runner: &Runner<Cellar>| {
+        let world = runner.sim().what_there_is();
+        let placed = world.query::<Placed>().into_iter();
+        let mut crates = placed.filter(|(_, placed)| placed.id == "loose_thing-rr37");
+        let body: &Body = world.get(crates.next().unwrap().0).unwrap();
+        body.place.at.z.to_f64()
+    };
+    assert!(height(&runner) > 195.0, "{}", height(&runner));
+    let kept = runner.sim().progress().unwrap().unwrap();
+    let mut told = Vec::new();
+    let next = fresh().with_progress(kept, &mut told).unwrap();
+    assert_eq!(told, [""; 0]);
+    let mut next = Runner::new(next, SEED);
+    next.run(&InputLog::new(), 10);
+    assert!(height(&next) < 30.0, "{}", height(&next));
+    next.run(&InputLog::new(), 400);
+    assert!(height(&next) > 195.0, "{}", height(&next));
 }

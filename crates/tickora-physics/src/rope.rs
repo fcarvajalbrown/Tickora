@@ -130,6 +130,15 @@ impl Rope {
         self.asleep
     }
 
+    pub fn set_long(&mut self, long: Fx) {
+        self.segment = long / Fx::from_int(self.points.len() as i32 - 1);
+        self.wake();
+    }
+
+    pub fn reaches(&self, index: u32) -> Fx {
+        self.segment * Fx::from_int(index as i32)
+    }
+
     pub fn cut_after(&self) -> Option<u32> {
         self.cut_after
     }

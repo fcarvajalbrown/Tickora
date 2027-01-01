@@ -6,8 +6,8 @@ A `rope` hangs, swings, carries a thing and is pulled. A `cart` rolls on `rail` 
 
 | Engine | What it does | For us |
 | --- | --- | --- |
-| HPL2, [`PhysicsRope.cpp`](https://github.com/FrictionalGames/AmnesiaTheDarkDescent/blob/HEAD/HPL2/core/sources/physics/PhysicsRope.cpp), [`VerletParticle.cpp`](https://github.com/FrictionalGames/AmnesiaTheDarkDescent/blob/HEAD/HPL2/core/sources/physics/VerletParticle.cpp) | A rope is a row of points that keep their distance (Verlet), three rounds a tick, 0.1 percent damping, asleep after three checks without movement. A body on it is pulled by a force that grows with the distance. Its collision code is there and switched off. A motor winds it | The points, the damping and the sleep |
-| Amnesia, [`LuxArea_Rope.cpp`](https://github.com/FrictionalGames/AmnesiaTheDarkDescent/blob/HEAD/amnesia/src/game/LuxArea_Rope.cpp) | A place, a node for its end, a body at either end, a length that may wind by itself, with a sound. Which levels use it, and for what, is in the game's files, which were not looked at | The same settings, without winding |
+| HPL2, [`PhysicsRope.cpp`](https://github.com/FrictionalGames/AmnesiaTheDarkDescent/blob/HEAD/HPL2/core/sources/physics/PhysicsRope.cpp), [`VerletParticle.cpp`](https://github.com/FrictionalGames/AmnesiaTheDarkDescent/blob/HEAD/HPL2/core/sources/physics/VerletParticle.cpp) | A rope is a row of points that keep their distance (Verlet), three rounds a tick, 0.1 percent damping, asleep after three checks without movement. A body on it is pulled by a force that grows with the distance. Its collision code is there and switched off. A motor winds it to a wanted length, at a speed by the way left, between two ends. Another mode lets it run with a growing speed (`UpdateMotorAndAutoMove`) | The points, the damping, the sleep, the two ways of winding |
+| Amnesia, [`LuxArea_Rope.cpp`](https://github.com/FrictionalGames/AmnesiaTheDarkDescent/blob/HEAD/amnesia/src/game/LuxArea_Rope.cpp) | A place, a node for its end, a body at either end, a length that may wind by itself, with a sound. Which levels use it, and for what, is in the game's files, which were not looked at | The same settings |
 | The same, chains of things | Bodies joined one to another; the hand skips what has two joints ([wiki](https://wiki.frictionalgames.com/page/HPL2/TDD/Entity_Types)) | Not taken: a light link between heavy things stretches, and each link is a body to solve |
 | The same, things on rails | None found. `MoveObject` slides or turns a thing on one axis by script; `Push` drags a heavy thing. HPL3's wiki has no rail either | Our own cart |
 | Box2D, and [Rapier's `RopeJoint`](https://docs.rs/rapier3d/0.18.0/rapier3d/dynamics/struct.RopeJoint.html) | A joint with a longest distance, and nothing between its ends | The same joint holds the load here |
@@ -24,6 +24,17 @@ So: HPL2's points for what is seen, and the solver's own distance joint for the 
 5. Asleep after a second in which no point moved 0.04 cm in a tick. It wakes when somebody is in it, when its end moves, or by the hand.
 6. Held, the point nearest the view follows the hand. Farther than the rope allows, its place comes down by up to `gives`, and at 80 percent of that it tells `pulled`, once until it has gone back to 40. It slips out of the hand 60 cm beyond.
 7. `cut` parts it at `cuts_at`; both parts stay. `drop` lets go of the far end.
+
+## The winch
+
+A rope with `winds_to` can be wound.
+
+1. A wheel that `drives` it says how far: shut is the whole `length`, open is `winds_to`. The rope follows at `winds_at`, so a fast hand waits for a slow winch.
+2. Without a wheel, `wind_up` and `let_out` start it and hold it at the end, `stop` ends either. A lever calls them by its events `pulled` and `pushed_back`, as a script or a graph does.
+3. Let go, it holds. With `runs_back` its load pulls it out, faster and faster up to that speed, and turns the wheel back, until the load lies on something. A locked wheel holds.
+4. A load that is caught under something stops the winding; nothing is torn.
+5. The distance joint is made shorter a little each tick, and the points come nearer to each other. Their number stays.
+6. After an update of the game the load starts again where it was placed, and the winch winds itself back to where it was. It tells `fully_wound` again then.
 
 ## The track and the cart
 
@@ -63,7 +74,8 @@ Most of a rope's share is its points looking for solid things. A rope that moves
 
 - Ropes do not touch loose things, each other, or themselves, and nobody climbs them.
 - A rope cannot tie two things together, nor a cart; a cart cannot be towed or coupled.
-- A rope cannot be wound.
+- A wound rope has no drum: it gets shorter at its place.
+- A rope between two fixed ends should not be wound shorter than the way between them: it then only stays tight.
 - A lamp cannot hang on a rope yet.
 - A rail may have two ways out or two in, not both.
 - The bends of a track do not lean.
@@ -71,11 +83,10 @@ Most of a rope's share is its points looking for solid things. A rope that moves
 
 ## The sample room
 
-`rail_room` in the starter, a blockout: a tub on a ramp with a lever for its brake, a switch with a lever, a flat cart to ride that a bell rope sends off, a trolley with a crate, a loose rope in the way, a slack one along the wall, a chain with a crate that a lever drops, and a hunter that wakes at the noise.
+`rail_room` in the starter, a blockout: a tub on a ramp with a lever for its brake, a switch with a lever, a flat cart to ride that a bell rope sends off, a trolley with a crate, a loose rope in the way, a slack one along the wall, a chain with a crate that a lever drops, a winch with a wheel that lifts a stack of crates off the door of a store, and a hunter that wakes at the noise.
 
 ## Next step
 
-1. Winding a rope (HPL2's motor), by a function or a wheel, for a winch.
-2. A lamp on a rope, whose light moves with it.
-3. Real sounds: a rolling loop, a chain, a creak. They shift the recorded hashes once.
-4. His answers in `notes/overnight-decisions.md`, "Ropes and carts".
+1. A lamp on a rope, whose light moves with it.
+2. Real sounds: a rolling loop, a chain, a creak. They shift the recorded hashes once.
+3. His answers in `notes/overnight-decisions.md`, "Ropes and carts".

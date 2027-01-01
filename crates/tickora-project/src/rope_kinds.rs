@@ -97,6 +97,27 @@ pub(crate) fn rope() -> Result<Kind, String> {
         "How far it comes down at its place when it is pulled, as a bell rope does",
     )?
     .has(
+        "winds_to",
+        between(0.0, 3_000.0),
+        Unit::Centimetres,
+        amount(0.0),
+        "How short a winch winds it, by a wheel that drives it or by wind_up; 0: it cannot be wound",
+    )?
+    .has(
+        "winds_at",
+        between(1.0, 300.0),
+        Unit::CentimetresASecond,
+        amount(40.0),
+        "How fast it is wound and let out",
+    )?
+    .has(
+        "runs_back",
+        between(0.0, 1_000.0),
+        Unit::CentimetresASecond,
+        amount(0.0),
+        "How fast its load pulls it out again when the wheel is let go or after stop; 0: it holds",
+    )?
+    .has(
         "slows",
         between(0.1, 20.0),
         Unit::Percent,
@@ -123,6 +144,10 @@ pub(crate) fn rope() -> Result<Kind, String> {
         &[
             ("pull_sound", "Played when it is pulled down"),
             ("cut_sound", "Played when it is cut or lets go"),
+            (
+                "wind_sound",
+                "Played every 25 cm as it is wound or runs out",
+            ),
         ],
     )?
     .event("grabbed", "The player took hold of it")?
@@ -131,12 +156,33 @@ pub(crate) fn rope() -> Result<Kind, String> {
         "The player let go of it, or it slipped out of his hand",
     )?
     .event("pulled", "The player pulled it down as far as it gives")?
+    .event("fully_wound", "It was wound as short as it goes")?
+    .event("fully_out", "It ran out to its whole length")?
     .event("cut", "It was cut")?
     .event("dropped", "It let go of what was at its far end")?
     .action("cut", "Cuts it through")?
     .action(
         "drop",
         "Lets go of what it holds, or of the place its far end is fastened to",
+    )?
+    .action("wind_up", "Winds it up to winds_to and holds it there")?
+    .action(
+        "let_out",
+        "Lets it out to its whole length at the same speed",
+    )?
+    .action(
+        "stop",
+        "Stops the winch; with runs_back its load pulls it out",
+    )?
+    .reading(
+        "percent_wound",
+        Answers::Number,
+        "How far it is wound, in percent",
+    )?
+    .reading(
+        "is_fully_wound",
+        Answers::YesOrNo,
+        "Whether it is as short as it goes",
     )?
     .reading("is_held", Answers::YesOrNo, "Whether the player holds it")?
     .reading(

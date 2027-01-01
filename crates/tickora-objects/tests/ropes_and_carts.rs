@@ -5,7 +5,9 @@ use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
 use tickora_core::noise::Location;
 use tickora_core::save::Parts;
-use tickora_objects::{CartState, Hands, Kept, RailState, Room, RopeState, Seen, Thing, Walk};
+use tickora_objects::{
+    CartState, Hands, Kept, LooseState, RailState, Room, RopeState, Seen, Thing, Walk,
+};
 use tickora_physics::{
     Axes, Body, CharacterInput, CharacterMovement, CharacterTuning, Eye, Passenger,
 };
@@ -438,4 +440,176 @@ fn a_saved_room_of_ropes_and_carts_goes_on_the_same() {
     }
     assert_eq!(other.hash(), man.hash());
     assert!(man.game.world.query::<RailState>()[1].1.is_aside);
+}
+
+const LOAD: &str = r#"{"id": "loose_thing-a", "kind": "loose_thing", "name": "Load", "at": [200, 0, 0], "set": {"model": "crate.glb", "size": [60, 60, 60], "weight": 120}}"#;
+const WINCH: &str = r#"{"id": "rope-a", "kind": "rope", "name": "Winch", "at": [200, 0, 360], "set": {"length": 300, "holds": "loose_thing-a", "winds_to": 100, "winds_at": 60, "wind_sound": "winds.wav"}}"#;
+const WINCH_WHEEL: &str = r#"{"id": "wheel-a", "kind": "wheel", "name": "Wheel", "at": [60, 0, 150], "turn": [0, 180, 0], "set": {"model": "wheel.glb", "turns": 2, "drives": "rope-a"}}"#;
+const RUNS_BACK: (&str, &str) = ("\"winds_to\"", "\"runs_back\": 200, \"winds_to\"");
+
+impl Man {
+    fn load(&self) -> Location {
+        let plan = self.game.world.query::<LooseState>();
+        self.game.world.get::<Body>(plan[0].0).unwrap().place.at
+    }
+
+    fn long(&self) -> Fx {
+        self.rope().winch.as_ref().unwrap().long
+    }
+
+    fn reads(&mut self, id: &str, reading: &str) -> Kept {
+        let id = Thing::Object(id.to_string());
+        self.in_the_room(|room| room.read(&id, reading)).unwrap()
+    }
+
+    fn turns_the_wheel(&mut self, way: i32, ticks: u32) {
+        let circle = |step: u32| {
+            let turn = Fx::from_int(way * (step as i32 % 36) * 10);
+            let axes = Axes::from_degrees(Fx::ZERO, turn, Fx::ZERO).forward;
+            [axes.x, axes.y].map(|it| (it * Fx::from_int(150)).floor_to_int() as i32)
+        };
+        for step in 0..ticks {
+            let [yaw, pitch] = circle(step);
+            self.game.objects.move_hand(yaw, pitch);
+            self.tick();
+        }
+    }
+}
+
+fn load_is_at(man: &Man, height: i32) {
+    let load = man.load();
+    assert!(near(load, at(200, 0, height), 4), "{load:?}, not {height}");
+}
+
+#[test]
+fn a_winch_lifts_its_load_holds_it_and_lets_it_down() {
+    let mut man = level(&[], &[LOAD, WINCH], at(-300, 0, 0));
+    man.stays(60);
+    load_is_at(&man, 0);
+    assert!(man.told.is_empty(), "{:?}", man.told);
+    man.acts("rope-a", "wind_up");
+    man.stays(100);
+    man.acts("rope-a", "stop");
+    man.stays(5);
+    load_is_at(&man, 100);
+    let held = man.load();
+    assert_eq!(man.reads("rope-a", "percent_wound"), Kept::Whole(50));
+    man.stays(240);
+    assert!(near(man.load(), held, 1), "{:?}", man.load());
+    assert!(!man.says("rope-a", "is_fully_wound"));
+    man.acts("rope-a", "wind_up");
+    man.stays(150);
+    load_is_at(&man, 200);
+    assert!(man.says("rope-a", "is_fully_wound"));
+    assert_eq!(man.count("fully_wound"), 1);
+    man.acts("rope-a", "let_out");
+    man.stays(240);
+    load_is_at(&man, 0);
+    assert_eq!((man.count("fully_wound"), man.count("fully_out")), (1, 1));
+    assert_eq!(man.heard.iter().filter(|it| *it == "winds.wav").count(), 16);
+}
+
+#[test]
+fn a_winch_whose_load_runs_back_drops_it_to_the_floor_after_stop() {
+    let winch = WINCH.replace(RUNS_BACK.0, RUNS_BACK.1);
+    let mut man = level(&[], &[LOAD, &winch], at(-300, 0, 0));
+    man.acts("rope-a", "wind_up");
+    man.stays(300);
+    load_is_at(&man, 200);
+    man.acts("rope-a", "stop");
+    man.stays(20);
+    assert!(man.load().z < Fx::from_int(199), "{:?}", man.load());
+    assert!(man.load().z > Fx::from_int(150), "{:?}", man.load());
+    man.stays(180);
+    load_is_at(&man, 0);
+    assert!(man.long() > Fx::from_int(290), "{:?}", man.long());
+}
+
+#[test]
+fn a_wheel_winds_a_rope_which_holds_or_turns_the_wheel_back() {
+    for runs_back in [false, true] {
+        let winch = if runs_back {
+            WINCH.replace(RUNS_BACK.0, RUNS_BACK.1)
+        } else {
+            WINCH.to_string()
+        };
+        let mut man = level(&[], &[LOAD, &winch, WINCH_WHEEL], Location::default());
+        man.stays(20);
+        man.view = [-5, 0];
+        assert_eq!(man.takes_hold().as_deref(), Some("wheel-a"));
+        man.turns_the_wheel(-1, 200);
+        let way = if man.long() == Fx::from_int(300) {
+            1
+        } else {
+            -1
+        };
+        man.turns_the_wheel(way, 300);
+        let wound = man.load().z;
+        assert!(wound > Fx::from_int(100), "{wound:?}, {runs_back}");
+        man.lets_go();
+        man.stays(240);
+        let turned = man.reads("wheel-a", "percent_open");
+        if runs_back {
+            load_is_at(&man, 0);
+            assert!(percent(&turned) < 8, "{turned:?}");
+        } else {
+            assert!(man.load().z >= wound - Fx::ONE, "{:?}", man.load());
+            assert!(percent(&turned) > 50, "{turned:?}");
+        }
+        man.acts("rope-a", "wind_up");
+        man.stays(30);
+        assert!(runs_back == (man.load().z < Fx::from_int(5)));
+    }
+}
+
+#[test]
+fn a_winch_waits_while_its_load_is_caught_and_goes_on_when_it_is_cut() {
+    let mut man = level(&[], &[LOAD, WINCH], at(-300, 0, 0));
+    let roof = (at(200, 0, 170), at(100, 100, 10));
+    let ground = (at(0, 0, -10), at(2_000, 1_000, 10));
+    man.game = Game::new(read(&[LOAD, WINCH]), Closures::default()).among(solids(&[ground, roof]));
+    man.acts("rope-a", "wind_up");
+    man.stays(400);
+    assert!(man.load().z < Fx::from_int(104), "{:?}", man.load());
+    assert!(man.long() > Fx::from_int(195), "{:?}", man.long());
+    assert_eq!(man.count("fully_wound"), 0);
+    man.acts("rope-a", "cut");
+    man.stays(200);
+    load_is_at(&man, 0);
+    assert_eq!(man.count("fully_wound"), 1);
+}
+
+#[test]
+fn a_rope_without_a_winch_says_so_and_a_save_keeps_the_winding() {
+    let plain = WINCH.replace("\"winds_to\": 100, ", "");
+    let mut man = level(&[], &[LOAD, &plain], at(-300, 0, 0));
+    assert_eq!(man.reads("rope-a", "percent_wound"), Kept::Whole(0));
+    man.acts("rope-a", "wind_up");
+    man.stays(60);
+    load_is_at(&man, 0);
+
+    let winch = WINCH.replace(RUNS_BACK.0, RUNS_BACK.1);
+    for (action, ticks) in [("wind_up", 50), ("stop", 170)] {
+        let mut man = level(&[], &[LOAD, &winch], at(-300, 0, 0));
+        man.acts("rope-a", "wind_up");
+        man.stays(150);
+        man.acts("rope-a", action);
+        man.stays(ticks / 5);
+        let (parts, tick) = (man.game.save(), man.game.tick);
+        let (movement, feet) = (man.movement, man.feet);
+        man.stays(ticks);
+        let after = man.hash();
+        let mut again = level(&[], &[LOAD, &winch], at(-300, 0, 0));
+        again.took_back(parts, tick);
+        (again.movement, again.feet) = (movement, feet);
+        again.stays(ticks);
+        assert_eq!(again.hash(), after, "{action}");
+    }
+}
+
+fn percent(kept: &Kept) -> i64 {
+    match kept {
+        Kept::Whole(whole) => *whole,
+        _ => -1,
+    }
 }

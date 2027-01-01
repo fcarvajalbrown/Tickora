@@ -147,8 +147,11 @@ pub(crate) fn acts_at_once(kind: &str, setting: &str) -> bool {
             "look",
             "loudness",
             "material",
+            "runs_back",
             "slows",
             "thickness",
+            "wind_sound",
+            "winds_at",
         ],
         "rail" => &[
             "drawn",

@@ -77,7 +77,7 @@ Test names are shortened where they are long; the file is always given. Paths un
 | 43 | Separate levels, loaded one at a time, that remember everything | Works | `starter/tests/store_room.rs`: `he_comes_back_and_finds_the_room_as_he_left_it`; `tickora-objects/tests/away.rs` |
 | 44 | Water | Works | The kind `water`: it slows, floats things, puts out lamps, rises and sinks, mirrors the room: `tickora-objects/tests/water.rs`, `tickora-render/tests/water.rs`, `starter/tests/flooded_room.rs` |
 | 45 | Swimming | Works | `starter/tests/flooded_room.rs`: `a_bot_wades_swims_dives_and_climbs_out_of_the_flooded_room`, `who_stays_under_runs_out_of_air` |
-| 46 | Ropes and chains | Works, on `overnight/ropes` | `docs/design/ropes-and-carts.md`; tests `ropes.rs` in `tickora-physics`, `ropes_and_carts.rs` in `tickora-objects`, `rail_room.rs` in the starter. Nobody climbs them, and none winds |
+| 46 | Ropes and chains | Works, on `overnight/ropes` | `docs/design/ropes-and-carts.md`; tests `ropes.rs` in `tickora-physics`, `ropes_and_carts.rs` in `tickora-objects`, `rail_room.rs` in the starter. Wheels, levers and scripts wind them: `a_wheel_winds_a_rope_which_holds_or_turns_the_wheel_back`. Nobody climbs them |
 
 ## Physics
 

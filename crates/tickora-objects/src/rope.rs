@@ -4,7 +4,8 @@ use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
 use tickora_core::noise::Location;
 use tickora_physics::{
-    Axes, Body as Pose, Eye, Passerby, PhysicsError, PhysicsWorld, Rope, RopeEnds, RopeTuning,
+    Axes, Body as Pose, Eye, Passerby, PhysicsError, PhysicsWorld, Placement, Rope, RopeEnds,
+    RopeTuning,
 };
 use tickora_play::Prompt;
 use tickora_script::{Kept, Thing};
@@ -15,6 +16,7 @@ use crate::progress::ObjectProgress;
 use crate::rail::length;
 use crate::stages::Objects;
 use crate::volume::Volume;
+use crate::winch::{Load, Winch, WinchPlan};
 
 const LEAST_SEGMENT_CM: i32 = 10;
 const MOST_SEGMENTS: i64 = 60;
@@ -35,6 +37,8 @@ pub struct RopeState {
     pub dropped: bool,
     pub is_pulled: bool,
     pub gives: Fx,
+    #[serde(default)]
+    pub winch: Option<Winch>,
 }
 
 #[derive(Clone, Debug)]
@@ -51,6 +55,7 @@ pub(crate) struct RopePlan {
     loudness: Fx,
     pull_sound: String,
     cut_sound: String,
+    pub winch: Option<WinchPlan>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -74,11 +79,18 @@ impl Component for RopeState {
         hasher.write_bool(self.dropped);
         hasher.write_bool(self.is_pulled);
         self.gives.hash_into(hasher);
+        if let Some(winch) = &self.winch {
+            winch.hash_into(hasher);
+        }
     }
 
     fn fields(&self) -> Fields {
         let end = self.rope.points().last().unwrap_or_default();
-        vec![
+        let long = self
+            .winch
+            .as_ref()
+            .map(|winch| ("long", FieldValue::Fx(winch.long)));
+        let usual = vec![
             ("end_x", FieldValue::Fx(end.x)),
             ("end_y", FieldValue::Fx(end.y)),
             ("end_z", FieldValue::Fx(end.z)),
@@ -86,7 +98,8 @@ impl Component for RopeState {
             ("dropped", FieldValue::Bool(self.dropped)),
             ("is_pulled", FieldValue::Bool(self.is_pulled)),
             ("asleep", FieldValue::Bool(self.rope.is_asleep())),
-        ]
+        ];
+        usual.into_iter().chain(long).collect()
     }
 }
 
@@ -140,6 +153,7 @@ impl RopePlan {
             loudness: row.share("loudness"),
             pull_sound: row.text("pull_sound"),
             cut_sound: row.text("cut_sound"),
+            winch: WinchPlan::new(row, long),
         }
     }
 
@@ -172,6 +186,7 @@ impl RopePlan {
             dropped: false,
             is_pulled: false,
             gives: Fx::ZERO,
+            winch: self.winch.as_ref().map(WinchPlan::at_start),
         }
     }
 
@@ -240,15 +255,14 @@ pub(crate) fn hold_on(
         eye.at.y + gaze.y * grip.depth,
         eye.at.z + gaze.z * grip.depth,
     );
-    let to_the_hand = plan.reaches(&state.rope, grip.index);
+    let to_the_hand = state.rope.reaches(grip.index);
     let far = length(minus(grip.hand, plan.top));
     state.rope.holds_at_start(grip.index) && far <= to_the_hand + plan.gives + SLIPS_BEYOND
 }
 
 impl RopePlan {
-    fn reaches(&self, rope: &Rope, index: u32) -> Fx {
-        let segments = rope.points().len() as i32 - 1;
-        self.long / Fx::from_int(segments) * Fx::from_int(index as i32)
+    fn long_now(&self, state: &RopeState) -> Fx {
+        state.winch.as_ref().map_or(self.long, |winch| winch.long)
     }
 }
 
@@ -264,6 +278,11 @@ pub(crate) fn act(
     let Some(state) = row.entity.and_then(|it| world.get_mut::<RopeState>(it)) else {
         return Ok(false);
     };
+    if matches!(action, "wind_up" | "let_out" | "stop") {
+        let winch = plan.winch.as_ref().zip(state.winch.as_mut());
+        let (winds, winch) = winch.ok_or("it cannot be wound: winds_to is 0")?;
+        return winds.act(winch, action, who);
+    }
     let (changed, event) = if action == "cut" {
         (state.rope.cut(plan.cuts_at), "cut")
     } else if holds_nothing {
@@ -282,6 +301,14 @@ pub(crate) fn act(
 
 pub(crate) fn answer(world: &World, row: &Row, plan: &RopePlan, reading: &str) -> Option<Kept> {
     let state = state(world, row)?;
+    if matches!(reading, "percent_wound" | "is_fully_wound") {
+        let winch = plan.winch.as_ref().zip(state.winch.as_ref());
+        return Some(match (winch, reading) {
+            (Some((winds, winch)), _) => winds.answer(winch, reading),
+            (None, "percent_wound") => Kept::Whole(0),
+            (None, _) => Kept::Flag(false),
+        });
+    }
     let is_cut = state.rope.cut_after().is_some();
     Some(Kept::Flag(match reading {
         "is_pulled" => state.is_pulled,
@@ -291,10 +318,13 @@ pub(crate) fn answer(world: &World, row: &Row, plan: &RopePlan, reading: &str) -
     }))
 }
 
-pub(crate) fn keep(world: &World, row: &Row, done: &mut ObjectProgress) {
+pub(crate) fn keep(world: &World, row: &Row, plan: &RopePlan, done: &mut ObjectProgress) {
     if let Some(state) = state(world, row) {
         done.broken = state.rope.cut_after().is_some();
         done.gone = state.dropped;
+        if let Some((winds, winch)) = plan.winch.as_ref().zip(state.winch.as_ref()) {
+            winds.keep(winch, done);
+        }
     }
 }
 
@@ -304,6 +334,9 @@ pub(crate) fn lay(world: &mut World, row: &Row, plan: &RopePlan, done: &ObjectPr
             state.rope.cut(plan.cuts_at);
         }
         state.dropped = done.gone;
+        if let Some((winds, winch)) = plan.winch.as_ref().zip(state.winch.as_mut()) {
+            winds.lay(winch, done);
+        }
     }
 }
 
@@ -338,7 +371,7 @@ impl Objects {
                 && physics.setup(thing).is_some()
             {
                 let top = Location::new(Fx::ZERO, Fx::ZERO, high);
-                physics.tie(entity, thing, rope.top, top, rope.long)?;
+                physics.tie(entity, thing, rope.top, top, rope.long_now(state))?;
             }
         }
         Ok(())
@@ -369,10 +402,39 @@ impl Objects {
                 Some((_, top, _)) => Some(*top),
                 None => rope.is_fixed.then_some(rope.end),
             };
+            if let Some((winds, winch)) = rope.winch.as_ref().zip(state.winch.as_mut()) {
+                let hangs = thing.as_ref().filter(|_| {
+                    !state.dropped && state.rope.cut_after().is_none() && !rope.holds.is_empty()
+                });
+                let load = hangs.and_then(|(thing, top, high)| {
+                    let Body::Loose(loose) = &plan.row(&rope.holds)?.body else {
+                        return None;
+                    };
+                    let place = physics.body(*thing)?.place;
+                    let up = place.turn.axes().up;
+                    let half = *high / Fx::from_int(2);
+                    let at = place.at;
+                    let middle =
+                        Location::new(at.x + up.x * half, at.y + up.y * half, at.z + up.z * half);
+                    Some(Load {
+                        thing: *thing,
+                        away: length(minus(*top, rope.top)),
+                        middle: Placement {
+                            at: middle,
+                            ..place
+                        },
+                        half: loose.half(),
+                    })
+                });
+                let here = (&mut *world, &mut *physics);
+                if self.wind(here, row, winds, (winch, load), (rope.top, rope.loudness)) {
+                    state.rope.set_long(winch.long);
+                }
+            }
             let held = self.rope_in_his_hand(row).cloned();
             let wanted = held.as_ref().map_or(Fx::ZERO, |grip| {
                 let far = length(minus(grip.hand, rope.top));
-                (far - rope.reaches(&state.rope, grip.index)).clamp(Fx::ZERO, rope.gives)
+                (far - state.rope.reaches(grip.index)).clamp(Fx::ZERO, rope.gives)
             });
             state.gives += (wanted - state.gives).clamp(-GOES_BACK, COMES_DOWN);
             let start = match &held {
@@ -380,7 +442,7 @@ impl Objects {
                 None => Location::new(rope.top.x, rope.top.y, rope.top.z - state.gives),
             };
             let hand = held.map(|grip| {
-                let most = rope.reaches(&state.rope, grip.index);
+                let most = state.rope.reaches(grip.index);
                 let far = length(minus(grip.hand, start));
                 let hand = if far > most {
                     beyond(start, grip.hand, most)

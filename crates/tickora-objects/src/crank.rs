@@ -358,6 +358,42 @@ pub(crate) fn share_of(world: &World, plan: &Plan, wheel: &str) -> Option<Fx> {
     Some(crank.share(world.get::<CrankState>(row.entity?)?))
 }
 
+pub(crate) struct Turned {
+    pub share: Fx,
+    pub is_moved: bool,
+    pub is_locked: bool,
+    pub by: Option<Thing>,
+}
+
+fn crank_of<'a>(plan: &'a Plan, wheel: &str) -> Option<(&'a Row, &'a CrankPlan)> {
+    let row = plan.row(wheel)?;
+    match &row.body {
+        crate::plan::Body::Crank(crank) => Some((row, crank)),
+        _ => None,
+    }
+}
+
+pub(crate) fn turned(objects: &Objects, world: &World, wheel: &str) -> Option<Turned> {
+    let plan = objects.plan();
+    let (row, crank) = crank_of(&plan, wheel)?;
+    let state = world.get::<CrankState>(row.entity?)?;
+    Some(Turned {
+        share: crank.share(state),
+        is_moved: state.goal.is_some() || objects.in_his_hand() == Some(wheel),
+        is_locked: state.locked,
+        by: state.by.clone(),
+    })
+}
+
+pub(crate) fn turn_back(objects: &Objects, world: &mut World, wheel: &str, share: Fx) {
+    let plan = objects.plan();
+    if let Some((row, crank)) = crank_of(&plan, wheel)
+        && let Some(state) = state(world, row)
+    {
+        state.at = crank.turns_to * share;
+    }
+}
+
 pub(crate) fn offer(world: &World, row: &Row, plan: &CrankPlan) -> Option<Offer> {
     let state = world.get::<CrankState>(row.entity?)?;
     let prompt = if state.locked {

@@ -457,6 +457,11 @@ fn join_the_wheels(rows: &mut [Row]) {
             Some(Body::Door(door)) => door.follow(wheel),
             Some(Body::Lift(lift)) => lift.driven_by = Some(wheel),
             Some(Body::Water(water)) => water.driven_by = Some(wheel),
+            Some(Body::Rope(rope)) => {
+                if let Some(winch) = &mut rope.winch {
+                    winch.driven_by = Some(wheel);
+                }
+            }
             _ => {}
         }
     }

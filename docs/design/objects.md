@@ -819,7 +819,7 @@ A handle that goes down towards its front. The player holds it and moves the mou
 
 ### Wheel
 
-A wheel or valve. The player holds it and moves the mouse in circles, against the clock to open. It can hold a door, a lift or water: half open is half way.
+A wheel or valve. The player holds it and moves the mouse in circles, against the clock to open. It can hold a door, a lift, water or a rope: half open is half way.
 
 | Setting | Takes | Default | Meaning |
 | --- | --- | --- | --- |
@@ -828,7 +828,7 @@ A wheel or valve. The player holds it and moves the mouse in circles, against th
 | `size` | three lengths, cm | 10, 40, 40 | Where the hand takes hold: depth, width, height |
 | `turns` | whole turns, 0.25 to 50 | 3 | From fully shut to fully open |
 | `starts_at` | percent, 0 to 100 | 0 | |
-| `drives` | a door, a lift or water | none | It is moved by this wheel alone. The hand, functions and creatures cannot open it; a locked door stays shut |
+| `drives` | a door, a lift, water or a rope | none | It is moved by this wheel alone. The hand, functions and creatures cannot open it; a locked door stays shut. A rope with `runs_back` turns the wheel back |
 | `locked` | yes or no | no | |
 | `locked_text` | text | `It will not move.` | |
 | `turn_sound` | sound file | none | At every quarter turn |
@@ -935,19 +935,23 @@ Hangs from its place. It turns only about the upright axis.
 | `holds` | a loose thing or a trolley | none | Hangs on the far end by the middle of its top. Comes before `ends_at` |
 | `by_hand` | yes or no | yes | |
 | `gives` | cm, 0 to 100 | 20 | How far it comes down at its place when it is pulled. 0 and it never tells `pulled` |
+| `winds_to` | cm, 0 to 3,000 | 0 | How short a winch winds it. 0: it cannot be wound |
+| `winds_at` | cm a second, 1 to 300 | 40 | Wound and let out |
+| `runs_back` | cm a second, 0 to 1,000 | 0 | How fast the load pulls it out when the wheel is let go, or after `stop`. 0: it holds |
 | `slows` | percent, 0.1 to 20 | 1 | Of its speed, each tick |
 | `cuts_at` | percent, 0 to 100 | 30 | Where `cut` goes through it |
 | `color` | colour | 0.3, 0.22, 0.13 | Where it has no material |
 | `material` | material file | none | |
 | `pull_sound`, `cut_sound` | sound file | none | `cut_sound` also when it lets go |
+| `wind_sound` | sound file | none | Every 25 cm that it is wound or let out |
 | `loudness` | percent, 0 to 100 | 20 | |
 
 | | |
 | --- | --- |
-| Events | `grabbed`, `let_go`, `pulled`, `cut`, `dropped` |
-| Actions | `cut`, `drop`, common |
-| Readings | `is_held`, `is_pulled`, `is_cut`, `is_loaded` |
-| State | Its points, where it is cut, whether it let go, how far it is pulled |
+| Events | `grabbed`, `let_go`, `pulled`, `fully_wound`, `fully_out`, `cut`, `dropped` |
+| Actions | `cut`, `drop`, `wind_up`, `let_out`, `stop`, common. The last three are refused while a wheel drives it |
+| Readings | `percent_wound`, `is_fully_wound`, `is_held`, `is_pulled`, `is_cut`, `is_loaded` |
+| State | Its points, where it is cut, whether it let go, how far it is pulled, how long it is wound |
 | Switched off | It is not there: not drawn, and what it held falls |
 
 #### Rail
@@ -1219,7 +1223,7 @@ This is one table in `Kinds`. The editor's lists, the script's words, the boxes 
 | `water` | `entered`, `left`, `went_under`, `came_up`, `full`, `low` | `rise`, `sink`, `stop` | `percent_full`, `is_rising`, `is_sinking`, `is_occupied`, `is_under` |
 | `stick_area` | `went_in`, `came_out` | `let_out` | `is_full` |
 | `zoom_area` | `came_near`, `item_used`, `went_back` | `zoom_in`, `zoom_out` | `is_near` |
-| `rope` | `grabbed`, `let_go`, `pulled`, `cut`, `dropped` | `cut`, `drop` | `is_held`, `is_pulled`, `is_cut`, `is_loaded` |
+| `rope` | `grabbed`, `let_go`, `pulled`, `fully_wound`, `fully_out`, `cut`, `dropped` | `cut`, `drop`, `wind_up`, `let_out`, `stop` | `percent_wound`, `is_fully_wound`, `is_held`, `is_pulled`, `is_cut`, `is_loaded` |
 | `rail` | `passed`, `switched` | `switch_over`, `set_straight`, `set_aside` | `is_aside` |
 | `cart` | `grabbed`, `let_go`, `started`, `stopped`, `bumped`, `reached_end` | `brake`, `release`, `shove_ahead`, `shove_back` | `is_held`, `is_moving`, `is_braked`, `is_ridden`, `speed` |
 | `trolley` | `grabbed`, `let_go`, `thrown`, `hit_hard` | common | `is_held` |
