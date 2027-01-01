@@ -1841,3 +1841,17 @@ On `overnight/two-floors`, `docs/design/objects.md`, "Floors above each other". 
 | A noise on the floor above | a. Its distance counts the height, the floor muffles nothing (recommended: simple, and as Amnesia does). b. A floor or wall between also makes it quieter, which changes every recorded game with a creature. c. Only the way on foot counts | a | a: `BroadcastEnemySoundMessage` in `LuxMap.cpp` takes the straight distance | `away` in `nav.rs` |
 | A player on a floor it cannot walk to, heard from below | a. It goes to the place under him and searches there, as before (recommended: he hears it below him). b. It ignores him | a | Not looked up | `tile_under` in `nav.rs` |
 | The edges of open stairs and ramps | a. They may have no points, so a maker builds them at least 120 cm wide (recommended for now: levels keep their hashes). b. Each joint is kept with the points, so narrow ones work too, and recordings in levels with ledges change | a | Joints are kept with each node | `walkable.rs` and `nav.rs` |
+
+## Water and swimming (open, for Felipe)
+
+On `overnight/water`, `docs/design/water.md`. "Amnesia" is its public source.
+
+| Question | Options | Taken, and why | Amnesia | Undo |
+| --- | --- | --- | --- | --- |
+| The sound of water | a. Sounds that are there already: wood sliding for a stroke, a soft thud for a splash (taken, as the task said; it does not sound like water). b. Three to five real recordings, which shifts the recorded hashes once (recommended as the next step) | a | It has its own step and splash sounds for water | `step_sound` and `splash_sound` of the water in `flooded_room` |
+| Does a creature see someone who dives | a. Yes, as above the water (recommended until it is tried: nothing surprises a maker). b. Not while his eyes are under and his lamp is out, so water becomes a hiding place | a | Nothing: its player cannot dive | `Prey` in `creature.rs` |
+| Where a meter for air is present | a. Only in games whose joined levels have water (recommended: one file works in every project and dry levels keep their hashes). b. Everywhere. c. Each meter names its levels, a new member of the file | a | Not applicable | `without_water` in `level.rs` of the starter |
+| His lamp under water | a. A switch of the level, off at first, on in `flooded_room` (recommended). b. Always out. c. Always on | a | Not applicable | `water_puts_out_lamp` |
+| Creatures in deep water | a. They stop at a depth the water sets, 120 cm (recommended). b. They swim. c. They walk on the bed | a | Its creatures only walk, one lives in water | `creatures_wade_to` |
+| How deep before he swims | a. 140 cm, when he could only just keep his head out (recommended). b. At the chest, 120 cm | a | No swimming | `SWIMS_BEFORE_HE_FLOATS` in `swim.rs` |
+| A player's own switch for the look of water | a. None, the setting for mirrors covers the dear part (recommended). b. A switch of its own | a | On and off for the reflection | `Field::Mirrors` |

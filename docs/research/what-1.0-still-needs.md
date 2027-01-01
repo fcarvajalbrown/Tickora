@@ -4,10 +4,10 @@ Every feature of [engine-1.0-answers.md](engine-1.0-answers.md), without the eig
 
 ## Summary
 
-- **109 features** once every line of the answers page is split. **74 work for a maker without Rust, none only in the mine or only from Rust, 8 work partly, 27 are not there.** Features differ much in size, so this is no measure of the work left.
+- **109 features** once every line of the answers page is split. **76 work for a maker without Rust, none only in the mine or only from Rust, 8 work partly, 25 are not there.** Features differ much in size, so this is no measure of the work left.
 - **How it was counted:** the third column of the 109 numbered rows below, one row for one feature.
 - The strong part is the one a maker touches first: the editor, placed objects with events and scripts, doors, drawers, notes, the pack and journal, several levels that remember, saving, grabbing and throwing, an agent working in the open editor.
-- The weak parts are whole areas with nothing in them: graphs (5 of 6 missing), text and accessibility (1 of 9 missing), water, ropes and carts.
+- The weak parts are whole areas with nothing in them: graphs (5 of 6 missing), text and accessibility (1 of 9 missing), ropes and carts.
 - **No test was run on this computer for this page.** The states are read from the code and from the name and body of a test. On GitHub every job passed on `main` with fonts, machines, meters, the placed hunter and baked light (run 52749115433 on 791c2689), on Windows and Linux.
 - The rules that make a level playable are still in the template, not in the engine: `templates/starter/src/cellar.rs`, `level.rs` and `things.rs`, about 2,000 lines that every new game copies. So "without Rust" means today "without writing Rust": a maker still installs Rust and builds. The editor as a zip, mods and custom stories all wait for that to change.
 - Beside the engine, 1.0.0 needs a game worth 5 USD and a frame time measured on a real GTX 1080. Neither exists.
@@ -75,8 +75,8 @@ Test names are shortened where they are long; the file is always given. Paths un
 | 41 | Item combining | Works | `starter/tests/screens.rs`: `a_controller_and_the_mouse_combine_and_use_and_turn_the_sheets_of_a_letter` |
 | 42 | Journal pages | Works | same two tests |
 | 43 | Separate levels, loaded one at a time, that remember everything | Works | `starter/tests/store_room.rs`: `he_comes_back_and_finds_the_room_as_he_left_it`; `tickora-objects/tests/away.rs` |
-| 44 | Water | None | `overnight/kit` paints water into the mine's floor; that is a look, not water a maker can place |
-| 45 | Swimming | None | |
+| 44 | Water | Works | The kind `water`: it slows, floats things, puts out lamps, rises and sinks, mirrors the room: `tickora-objects/tests/water.rs`, `tickora-render/tests/water.rs`, `starter/tests/flooded_room.rs` |
+| 45 | Swimming | Works | `starter/tests/flooded_room.rs`: `a_bot_wades_swims_dives_and_climbs_out_of_the_flooded_room`, `who_stays_under_runs_out_of_air` |
 | 46 | Ropes and chains | None | The solver has a distance joint (`tickora-solver/src/joint/distance.rs`); `tickora-physics` does not reach it |
 
 ## Physics

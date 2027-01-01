@@ -341,6 +341,23 @@ Press F to put the lamp out and wait. The edges go dark, the colours fade and a 
 
 Nothing is drawn on the screen for it, as in Amnesia. `"on_screen": "when_it_moves"` or `"always"` adds a thin bar. [meters-comfort.md](design/meters-comfort.md) has the rest.
 
+### Water to wade, swim and dive in
+
+Play it first: `cargo run --release -- --start flooded_room`. Wade in, swim to the lever on the left wall, pull it, and dive under the wall that the water has closed.
+
+1. Build a hollow in the floor, deeper than 140 cm where he should swim.
+2. *Add*, *Water*. Lay its box into the hollow, from the bed up to where the water stands when it is full.
+3. *Clear To* says how far one sees in it, *Color* what hides the rest.
+4. To raise it, call `object("Water").rise()` and `.sink()` in a script or a graph, name a lift in *Follows*, or name the water under *Drives* of a wheel. *Level* is where it stands at first, *Low Level* where it sinks to.
+5. For breath, copy `meters/breath.meter.json` of the starter. It is in the game only where a level has water.
+6. Tick *Goes Out In Water* on lamps the water should put out, and *Water Puts Out Lamp* in the World for the lamp in his hand.
+
+**It worked when** he floats with his eyes over the water, and the edges go dark while he dives.
+
+**If he only walks on the bed**, the water is less than 140 cm deep there. A passage under water needs 190 cm of height, because he swims upright.
+
+[water.md](design/water.md) has the rest.
+
 ### Your own font
 
 1. Put a `.ttf` or `.otf` file in a folder `fonts/` of your game.

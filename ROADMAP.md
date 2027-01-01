@@ -110,7 +110,7 @@ All Not Started unless the line says otherwise.
 | 0.19.0 | People from a small text file, made from free data; sliders in the editor if there is time | In Progress: four trial faces on `overnight/people`, judged only by their maker: three pass, the boy does not. No text file yet | `docs/research/people-maker.md` |
 | 0.20.0 | Creatures that think: trees as text or graph, a hunter by settings, views of its plan | In Progress: the hunter for placed creatures, by settings and a text tree, is on `main`. No graph, no view of its plan. Needs 0.19.0 | ADR 0012 |
 | 0.21.0 | Echo zones, music that reacts, mixer sliders, sound settings panel, 3D sound for headphones. The game's part with the hunter | In Progress: echo zones and music that reacts are on `main`, heard by no person yet. The rest is left | steps 24.1 to 24.5 |
-| 0.22.0 | Water, swimming, ropes, carts and trolleys | Needs 0.14.0 and 0.16.0 | steps 26.1 to 26.4 |
+| 0.22.0 | Water, swimming, ropes, carts and trolleys | In Progress: water and swimming on `overnight/water`. Needs 0.14.0 and 0.16.0 | steps 26.1 to 26.4 |
 | 0.23.0 | Simple shapes for rooms, with holes cut in them | In Progress: on `main`; Felipe accepted the four shapes (ADR 0027). No person has built a room with them | step 27.1 |
 | 0.24.0 | SketchUp through glTF, OBJ, `.blend`, CSV | In Progress: glTF loads; its SketchUp step is not written | steps 28.5, 28.6 |
 | 0.25.0 | Timeline for cutscenes. The game's beginning, end, voices and captions | Needs 0.17.0 to 0.19.0 | steps 29.1, 29.2 |
