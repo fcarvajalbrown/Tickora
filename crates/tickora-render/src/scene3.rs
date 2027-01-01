@@ -15,6 +15,7 @@ use crate::scene::Color;
 pub use crate::surface::{MATERIAL_BYTES_SIZE, Material};
 use crate::texture::Sampling;
 use crate::tone::{self, Display};
+use crate::water::Water;
 
 pub const VERTEX_SIZE: u64 = 48;
 pub const TANGENT_SIZE: u64 = 16;
@@ -348,6 +349,7 @@ pub struct Scene3 {
     pub fog: Fog,
     pub fog_areas: Vec<FogArea>,
     pub emitters: Vec<Emitter>,
+    pub waters: Vec<Water>,
     pub indirect: Indirect,
     pub ssao: Ssao,
     pub post: Post,
@@ -443,6 +445,7 @@ impl Scene3 {
             fog: Fog::default(),
             fog_areas: Vec::new(),
             emitters: Vec::new(),
+            waters: Vec::new(),
             indirect: Indirect::default(),
             ssao: Default::default(),
             post: Post::default(),
@@ -556,6 +559,7 @@ impl Scene3 {
         self.fog.check()?;
         check_fog_areas(&self.fog_areas)?;
         self.emitters.iter().try_for_each(Emitter::check)?;
+        self.waters.iter().try_for_each(Water::check)?;
         self.indirect.check()?;
         self.ssao.check()?;
         self.post.check()
@@ -869,6 +873,7 @@ mod tests {
             fog: Default::default(),
             fog_areas: Vec::new(),
             emitters: Vec::new(),
+            waters: Vec::new(),
             indirect: Default::default(),
             ssao: Default::default(),
             post: Default::default(),

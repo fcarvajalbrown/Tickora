@@ -46,6 +46,7 @@ mod stains;
 mod stream;
 mod timer;
 mod uniforms;
+mod water;
 
 use mirrors::Area;
 use uniforms::{Uniform, Uniforms};
@@ -935,6 +936,7 @@ pub struct Renderer {
     particles: particles::Particles,
     glass: glass::Glass,
     mirrors: mirrors::Mirrors,
+    waters: water::Waters,
     scratch: scratch::Scratch,
     retained: Mutex<Retained>,
 }
@@ -961,6 +963,7 @@ impl Renderer {
             particles: particles::Particles::default(),
             glass: glass::Glass::default(),
             mirrors: mirrors::Mirrors::default(),
+            waters: water::Waters::default(),
             mesh,
             scratch: scratch::Scratch::default(),
             retained: Mutex::new(Retained::default()),
@@ -1250,6 +1253,15 @@ impl Renderer {
         }
         cost.particles = sprites.len() as u32;
         let steps = glass::steps(&mut sprites, &pieces);
+        let waters = if lit && mirrored.is_none() {
+            water::in_sight(scene, camera, (width, height))
+        } else {
+            Vec::new()
+        };
+        if !waters.is_empty() {
+            self.waters.get_ready(&self.device, &self.mesh, cost);
+        }
+        let is_read = !steps.is_empty() || !waters.is_empty();
         let elsewhere = cost.textures_ms + cost.pipelines_ms - elsewhere_before;
         cost.geometry_ms = cost::milliseconds(start) - elsewhere;
         let start = Instant::now();
@@ -1342,7 +1354,7 @@ impl Renderer {
                 },
             ],
         });
-        let depth_store = if aired_view.is_some() || ground.is_some() || !steps.is_empty() {
+        let depth_store = if aired_view.is_some() || ground.is_some() || is_read {
             wgpu::StoreOp::Store
         } else {
             wgpu::StoreOp::Discard
@@ -1451,7 +1463,7 @@ impl Renderer {
                 }],
             })
         });
-        let air_buffer = (aired_view.is_some() || !steps.is_empty() || has_mirrors).then(|| {
+        let air_buffer = (aired_view.is_some() || is_read || has_mirrors).then(|| {
             kept_uniforms.buffer(
                 &self.device,
                 &self.queue,
@@ -1546,6 +1558,23 @@ impl Renderer {
                     area,
                 },
             );
+            timer.end(encoder, timed);
+        }
+        if let Some(air_buffer) = air_buffer.as_ref().filter(|_| !waters.is_empty()) {
+            let timed = timer.begin(encoder, told(Effect::Water));
+            let mirrored = reflection.as_ref();
+            let asked = water::WaterPass {
+                scratch,
+                size: (width, height),
+                frame_group: &frame_group,
+                air: air_buffer,
+                depth: &depth_view,
+                output: shown_view,
+                tick: scene.tick,
+                mirrored: mirrored.and_then(|it| Some((&it.seen, it.picture()?))),
+            };
+            let card = (&self.device, &self.queue);
+            self.waters.record(card, encoder, &waters, &asked);
             timer.end(encoder, timed);
         }
         if let Some(air_buffer) = air_buffer.as_ref().filter(|_| !steps.is_empty()) {

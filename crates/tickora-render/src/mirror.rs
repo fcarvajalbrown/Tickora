@@ -35,6 +35,13 @@ impl Plane {
         dot(self.normal, other.normal) > SAME_WAY && (self.along - other.along).abs() < FLAT_CM
     }
 
+    pub(crate) fn is_level_at(&self, height: f64) -> bool {
+        self.is_same(&Plane {
+            normal: [0.0, 0.0, 1.0],
+            along: height,
+        })
+    }
+
     fn turned(&self, direction: Vec3) -> Vec3 {
         let across = 2.0 * dot(self.normal, direction);
         [0, 1, 2].map(|axis| direction[axis] - across * self.normal[axis])
@@ -150,6 +157,16 @@ pub(crate) fn faces(primitive: &Primitive) -> Vec<Face> {
 }
 
 impl Face {
+    pub(crate) fn level(corners: [Vec3; 4]) -> Face {
+        Face {
+            plane: Plane {
+                normal: [0.0, 0.0, 1.0],
+                along: corners[0][2],
+            },
+            corners,
+        }
+    }
+
     pub(crate) fn seen(
         &self,
         model: &Mat4,

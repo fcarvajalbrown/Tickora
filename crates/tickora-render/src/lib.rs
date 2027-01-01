@@ -29,6 +29,7 @@ pub mod skin;
 pub mod surface;
 pub mod texture;
 pub mod tone;
+pub mod water;
 
 pub use ambient::{Hemisphere, Indirect, Irradiance, Probe, ProbeBox};
 pub use atmosphere::{Bloom, Fog, FogArea, Post};
@@ -56,6 +57,7 @@ pub use skin::{Layer, SkinnedMesh};
 pub use surface::{Drawn, MaterialFile, Shading};
 pub use texture::Sampling;
 pub use tone::{Display, Encode};
+pub use water::Water;
 
 pub const MIN_SIZE: u32 = 16;
 pub const MAX_SIZE: u32 = 2048;

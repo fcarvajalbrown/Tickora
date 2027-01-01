@@ -105,6 +105,7 @@ fn scene() -> Result<Scene3, String> {
         fog: Fog::default(),
         fog_areas: Vec::new(),
         emitters: Vec::new(),
+        waters: Vec::new(),
         indirect: Indirect::default(),
         ssao: Default::default(),
         post: Post::default(),

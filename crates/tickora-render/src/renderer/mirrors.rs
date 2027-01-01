@@ -16,6 +16,7 @@ use crate::mirror::{self, FLAT_CM, Face, Part, Seen};
 use crate::scene::ViewMode;
 use crate::scene3::{MeshInstance, Scene3};
 use crate::surface::Drawn;
+use crate::water::Water;
 
 const SMALLER: u32 = 2;
 const SPARE_PIXELS: f64 = 2.0;
@@ -25,6 +26,19 @@ const PICTURE: u32 = 3;
 const AIR: u32 = 5;
 const SAMPLER: u32 = 7;
 const PLACE: u32 = 8;
+
+pub(super) const BEFORE_ITS_OWN_FOG: &str = "
+fn before_its_own_fog(seen: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
+    if air.fog_colour_density.w <= 0.0 {
+        return seen;
+    }
+    let from_eye = world - air.eye_near.xyz;
+    let distance = max(length(from_eye), 0.0001);
+    let veil = fog_amount(from_eye / distance, distance);
+    let left = max(seen - air.fog_colour_density.rgb * veil, vec3<f32>(0.0));
+    return left / max(1.0 - veil, LEAST_LEFT);
+}
+";
 
 const MIRROR_SHADER: &str = "
 const LEAST_LEFT: f32 = 0.001;
@@ -54,17 +68,6 @@ fn place_in_the_picture(input: Glass, look: Look) -> vec2<f32> {
     );
     let place = vec2<f32>(1.0 - share.x, share.y) - 0.5 * aside;
     return clamp(place, mirrored.part.xy, mirrored.part.zw);
-}
-
-fn before_its_own_fog(seen: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
-    if air.fog_colour_density.w <= 0.0 {
-        return seen;
-    }
-    let from_eye = world - air.eye_near.xyz;
-    let distance = max(length(from_eye), 0.0001);
-    let veil = fog_amount(from_eye / distance, distance);
-    let left = max(seen - air.fog_colour_density.rgb * veil, vec3<f32>(0.0));
-    return left / max(1.0 - veil, LEAST_LEFT);
 }
 
 @fragment
@@ -211,7 +214,9 @@ impl Mirrors {
         size: (u32, u32),
     ) -> Option<Seen> {
         let mut materials = scene.materials.values();
-        if !materials.any(|material| material.drawn == Drawn::Mirror) {
+        let has_mirrors = materials.any(|material| material.drawn == Drawn::Mirror);
+        let reflects = |water: &&Water| water.reflects;
+        if !has_mirrors && !scene.waters.iter().any(|water| reflects(&water)) {
             return None;
         }
         forget(&self.faces);
@@ -229,6 +234,8 @@ impl Mirrors {
                 found.extend(seen.flatten());
             }
         }
+        let waters = scene.waters.iter().filter(reflects);
+        found.extend(waters.filter_map(|water| water.seen(camera, &projection)));
         if found.is_empty() {
             return None;
         }
@@ -340,6 +347,7 @@ fn shader() -> String {
     [
         glass::shader_over(mesh_shader(false)).as_str(),
         flat.as_str(),
+        BEFORE_ITS_OWN_FOG,
         MIRROR_SHADER,
     ]
     .concat()

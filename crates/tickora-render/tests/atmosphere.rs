@@ -53,6 +53,7 @@ fn scene(instances: Vec<MeshInstance>) -> Scene3 {
         fog: Fog::default(),
         fog_areas: Vec::new(),
         emitters: Vec::new(),
+        waters: Vec::new(),
         indirect: Default::default(),
         ssao: Default::default(),
         post: Post::default(),

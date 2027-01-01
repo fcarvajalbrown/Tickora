@@ -124,6 +124,7 @@ fn draw(scene: &Scene3) -> Image {
 fn without(scene: &Scene3) -> Image {
     draw(&Scene3 {
         emitters: Vec::new(),
+        waters: Vec::new(),
         ..scene.clone()
     })
 }

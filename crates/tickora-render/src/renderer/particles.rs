@@ -12,16 +12,7 @@ const SPRITE_FLOATS: usize = 18;
 const SPRITE_BYTES: u64 = SPRITE_FLOATS as u64 * 4;
 const LEAST_SPRITES: u64 = 16 << 10;
 
-const PARTICLE_SHADER: &str = "
-struct Particle {
-    @builtin(position) position: vec4<f32>,
-    @location(0) across: vec2<f32>,
-    @location(1) depth: f32,
-    @location(2) shown: vec4<f32>,
-    @location(3) veil: vec4<f32>,
-    @location(4) @interpolate(flat) soft_puff_chance: vec3<f32>,
-}
-
+pub(super) const LIGHT_IN_THE_AIR: &str = "
 fn light_in_the_air(point: vec3<f32>) -> vec3<f32> {
     let above = starting_light(point, vec3<f32>(0.0, 0.0, 1.0));
     let below = starting_light(point, vec3<f32>(0.0, 0.0, -1.0));
@@ -57,6 +48,17 @@ fn light_in_the_air(point: vec3<f32>) -> vec3<f32> {
         light = light + spot.color_intensity.rgb * spot.color_intensity.w * shape * falloff;
     }
     return light;
+}
+";
+
+const PARTICLE_SHADER: &str = "
+struct Particle {
+    @builtin(position) position: vec4<f32>,
+    @location(0) across: vec2<f32>,
+    @location(1) depth: f32,
+    @location(2) shown: vec4<f32>,
+    @location(3) veil: vec4<f32>,
+    @location(4) @interpolate(flat) soft_puff_chance: vec3<f32>,
 }
 
 @vertex
@@ -213,6 +215,7 @@ fn build(device: &wgpu::Device, frame_layout: &wgpu::BindGroupLayout) -> Built {
     let shader = [
         mesh_shader(false).as_str(),
         air::AIR_SHADER,
+        LIGHT_IN_THE_AIR,
         PARTICLE_SHADER,
     ]
     .concat();

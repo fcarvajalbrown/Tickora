@@ -50,6 +50,7 @@ fn scene() -> Scene3 {
         fog: Default::default(),
         fog_areas: Vec::new(),
         emitters: Vec::new(),
+        waters: Vec::new(),
         indirect: Default::default(),
         ssao: Default::default(),
         post: Default::default(),

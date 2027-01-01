@@ -542,9 +542,9 @@ fn pipeline(
     })
 }
 
-struct Region {
-    from: (u32, u32),
-    size: (u32, u32),
+pub(super) struct Region {
+    pub from: (u32, u32),
+    pub size: (u32, u32),
 }
 
 fn region(pane: &Pane, bend: f64, camera: &PerspectiveCamera, size: (u32, u32)) -> Region {
@@ -792,7 +792,7 @@ impl Glass {
     }
 }
 
-fn copy(
+pub(super) fn copy(
     encoder: &mut wgpu::CommandEncoder,
     from: &wgpu::TextureView,
     to: &wgpu::TextureView,
