@@ -43,7 +43,7 @@ Test names are shortened where they are long; the file is always given. Paths un
 | 14 | Views of collision and triggers | Works | `tickora-editor/tests/views.rs`: `marks_are_drawn_over_the_level_and_go_again`; for an agent `tickora-mcp/tests/rest.rs`: `every_view_of_the_editor_is_a_picture_of_its_own` |
 | 15 | Frame time per effect | Works | `tickora-render/tests/frame_cost.rs`: `the_graphics_card_times_each_effect_that_is_on`; the editor's Cost view |
 | 16 | A limit on frame time that can fail a test | Works | `--measure` with `--limit` ends with an error when the slowest 1% is above it (`tickora-app/src/run.rs`: `a_measured_game_above_its_limit_ends_with_an_error`) |
-| 17 | Developer console | None | |
+| 17 | Developer console | Works | `starter/tests/console.rs`: `a_meter_a_script_and_an_object_follow_the_console_and_the_recording_replays`, `he_flies_through_walls_goes_to_an_object_and_lands`. Left out: `tickora-app/src/console.rs`: `a_console_that_was_left_out_hears_shows_and_changes_nothing`; `tests/tools/test_package.py`: `test_the_console_stays_out_unless_the_project_asks_for_it_and_is_then_told`. No person has typed in it in a real window |
 | 18 | Everything except Rust updates while the game runs | Partly | In the editor's Play in the 3D view, steps, scripts and many settings act at once (`starter/tests/wiring.rs`: `steps_changed_while_it_plays_act_at_once_and_details_says_what_waits`), and so do materials, pictures, models and sounds (`starter/tests/live_files.rs`: `pictures_and_materials_change_in_the_running_game_which_goes_on`). What is solid, items, meters and levels changed by another program wait. A game in its own window and the mine take nothing. |
 | 19 | A Rust change rebuilds and returns to the same moment | None | |
 | 20 | Automatic backups | Works | `tickora-editor/tests/backups.rs`: `a_killed_editor_offers_what_was_not_saved`; `tickora-editor/tests/play.rs`: `a_backup_is_made_before_each_play_and_none_when_nothing_changed`. Not tried in a real window |
@@ -55,8 +55,8 @@ Test names are shortened where they are long; the file is always given. Paths un
 | --- | --- | --- | --- |
 | 22 | Scripts on objects (ADR 0015) | Works | By clicks: `tickora-editor/tests/when.rs`: `a_person_makes_a_trigger_shut_a_door_put_out_a_lamp_and_play_a_sound`. As text: `starter/tests/things.rs`: `starting_again_runs_what_started_runs_and_can_be_saved` |
 | 23 | Area: climb | Works | The kinds `ladder` and `ledge`: `starter/tests/machine_room.rs`; `tickora-physics/tests/climbing.rs`; a ladder and a ledge in `rooms` (`rooms/tests/climbs.rs`). |
-| 24 | Area: stick | None | |
-| 25 | Area: zoom | None | |
+| 24 | Area: stick | Works | The kind `stick_area`: `starter/tests/socket_room.rs`: `a_crate_snaps_into_the_socket_opens_the_gate_and_the_player_gets_out` |
+| 25 | Area: zoom | Works | The kind `zoom_area`: `starter/tests/socket_room.rs`: `the_view_comes_near_the_plate_looks_at_it_and_goes_back` |
 | 26 | Area: hiding spot | Works | `tickora-objects/tests/hiding.rs`: `a_creature_does_not_find_a_player_it_did_not_see_hide`; `starter/tests/hiding_room.rs` |
 | 27 | Area: no-go for monsters | Works | `tickora-objects/tests/hiding.rs`: `no_creature_enters_a_no_go_area_though_it_hunts_through_it` |
 | 28 | Area: checkpoint | Works | `starter/tests/saving.rs`: `a_checkpoint_saves_once_and_a_save_place_each_time_it_is_used` |
@@ -197,7 +197,7 @@ One more came up while reading and Felipe has answered it: the rules of a level 
 
 A proposal. What others stand on comes first, then what a stranger making a small horror game would miss soonest; size breaks ties. Sizes are rough guesses in agent sessions of about 80 turns, made without building anything.
 
-**Built since this list was made, and taken out of the table:** items 2 to 21, 23 to 26, 30 and 33. **Being built now, not in the list:** the look of the mine.
+**Built since this list was made, and taken out of the table:** items 2 to 21, 23 to 26, 30, 33 and 37. **Being built now, not in the list:** the look of the mine.
 
 Lanes say who may work at the same time. Two items in the same lane touch the same files and go one after the other; items in different lanes can be built together.
 
@@ -225,7 +225,6 @@ Lanes say who may work at the same time. Two items in the same lane touch the sa
 | 34 | Graphs: functions, construction scripts, debugging, menus and HUD (55 to 58) | G | 2 | 6 | The checks of steps 21.1 to 21.6 in `roadmap-draft.md` |
 | 35 | State machines as a graph (62) | G | 2 | 3 | A placed creature goes from walk to run by a graph |
 | 36 | The timeline window (108) | E | 34, 35 | 3 | A camera and a sound follow two tracks in a starter level |
-| 37 | Developer console (17) | T | 27 | 2 | A key opens it in a debug build and it is absent in a package |
 | 38 | Old projects converted (21) | E | file formats at rest | 2 | A level of an older format opens, with a backup and a list |
 | 39 | A Rust change returns to the same moment (19) | T | 27 | 3 | A changed constant is seen at the same tick after the rebuild |
 | 40 | The editor as a zip, mods folder and custom stories (96, 97, 98) | S | 1, 22, 34 | 4 | An unpacked zip on a computer without Rust opens the editor and plays a story from the mods folder |

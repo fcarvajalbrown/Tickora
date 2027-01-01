@@ -836,6 +836,52 @@ A wheel or valve. The player holds it and moves the mouse in circles, against th
 | `locked_sound` | sound file | none | |
 | `loudness` | percent, 0 to 100 | 15 | Every quarter turn and both ends |
 
+### Stick area
+
+A box that a fitting loose thing snaps into and is held in. [stick-and-zoom.md](stick-and-zoom.md) says how.
+
+| Setting | Takes | Default | Meaning |
+| --- | --- | --- | --- |
+| `size` | width, depth, height in cm | 40, 40, 40 | A thing snaps in when its middle is inside |
+| `fits` | id of a loose thing | none | The one thing that fits. None asks `fits_named` |
+| `fits_named` | text | none | Things with these words in their name fit. None lets every loose thing fit |
+| `turns` | yes or no | yes | The thing is turned as the area is |
+| `time` | seconds, 0 to 10 | 0.4 | Its way to the middle of the box |
+| `lets_out` | yes or no | yes | Whether the player may take it out |
+| `in_sound` | sound file | none | |
+| `out_sound` | sound file | none | |
+| `loudness` | percent, 0 to 100 | 0 | How loud both are to the creature |
+
+| | |
+| --- | --- |
+| Events | `went_in`, `came_out`; `who` is the thing |
+| Action, reading | `let_out`, `is_full` |
+| State | what it holds, and how far it has come |
+
+### Zoom area
+
+A box the view comes near to. Its arrow points to where the view comes from.
+
+| Setting | Takes | Default | Meaning |
+| --- | --- | --- | --- |
+| `size` | width, depth, height in cm | 40, 40, 40 | What he uses or looks at |
+| `starts_by` | `use`, `look`, `action` | `use` | What brings the view near |
+| `prompt` | text | look closer | With `use` |
+| `look_time` | seconds, 0 to 60 | 0.5 | With `look` |
+| `look_distance` | cm, 0 to 1000 | 200 | With `look` |
+| `distance` | cm, 5 to 500 | 45 | From the middle of the box to the view |
+| `view_width` | degrees, 10 to 120 | 50 | From side to side |
+| `looks_around` | degrees, 0 to 60 | 6 | How far he may look away |
+| `time` | seconds, 0 to 10 | 0.6 | There, and back again |
+| `walking_leaves` | yes or no | yes | A walking key takes him back |
+| `lasts` | seconds, 0 to 600 | 0 | Then it goes back by itself. 0 is never |
+
+| | |
+| --- | --- |
+| Events | `came_near`, `went_back` |
+| Actions, reading | `zoom_in`, `zoom_out`, `is_near` |
+| State | of the player: which area, how near, and whether he goes back |
+
 ### Water
 
 A box full of water. Its top is where it stands when it is full. [water.md](water.md) has the rest.
@@ -1168,6 +1214,8 @@ This is one table in `Kinds`. The editor's lists, the script's words, the boxes 
 | `lever` | `grabbed`, `let_go`, `tried_locked`, `pulled`, `pushed_back` | `lock`, `unlock`, `pull`, `push_back` | `is_held`, `is_locked`, `is_pulled` |
 | `wheel` | `grabbed`, `let_go`, `tried_locked`, `turned`, `fully_open`, `fully_shut` | `lock`, `unlock`, `open`, `shut` | `is_held`, `is_locked`, `is_open`, `is_shut`, `percent_open` |
 | `water` | `entered`, `left`, `went_under`, `came_up`, `full`, `low` | `rise`, `sink`, `stop` | `percent_full`, `is_rising`, `is_sinking`, `is_occupied`, `is_under` |
+| `stick_area` | `went_in`, `came_out` | `let_out` | `is_full` |
+| `zoom_area` | `came_near`, `went_back` | `zoom_in`, `zoom_out` | `is_near` |
 | `rope` | `grabbed`, `let_go`, `pulled`, `cut`, `dropped` | `cut`, `drop` | `is_held`, `is_pulled`, `is_cut`, `is_loaded` |
 | `rail` | `passed`, `switched` | `switch_over`, `set_straight`, `set_aside` | `is_aside` |
 | `cart` | `grabbed`, `let_go`, `started`, `stopped`, `bumped`, `reached_end` | `brake`, `release`, `shove_ahead`, `shove_back` | `is_held`, `is_moving`, `is_braked`, `is_ridden`, `speed` |

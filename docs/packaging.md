@@ -43,6 +43,10 @@ also = ["voices/*.csv"]
 
 `folder` is the name of the player's folder, by default the title; see "Where a game keeps its files" below. `credits` is relative to the game's folder. `server` is the program with the tool server, by default the game's name with `-mcp`. `host` is the simulation the server opens first, needed only when it has several. `also` names files inside `assets` that the engine does not read but your own code does; without it they are left out. The icon is `icon.ico` in a new game, put in by its `build.rs`.
 
+## The developer console
+
+It is left out: the programs of an archive are built without it, and packing stops when it is found in one of them. With `"console": true` in `tickora.json` it stays, and `README.txt` tells the player.
+
 ## Check an archive
 
 ```

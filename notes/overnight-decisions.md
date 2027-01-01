@@ -1870,3 +1870,17 @@ On `overnight/ropes`, `docs/design/ropes-and-carts.md`. "Amnesia" is its public 
 | Winding a rope, for a winch | a. As the next piece of work (recommended: Amnesia has it, and a cage or a bucket needs it). b. After 1.0 | Not built | It winds by a motor | Nothing |
 | Climbing a rope | a. Not in 1.0, a ladder serves (recommended). b. As a ladder that swings | a | None | Nothing |
 | The sound of rolling and of chains | a. Wood sliding and thuds that are there already (taken, as the task said; they do not sound like iron). b. Three or four real recordings, which shifts the recorded hashes once (recommended as the next step) | a | It has a motor sound for ropes | The sounds of `rail_room` |
+
+## The console, stick and zoom (open, for Felipe)
+
+On `overnight/console`, `docs/design/console.md` and `docs/design/stick-and-zoom.md`. "Amnesia" is its public source, SOMA its wiki.
+
+| Question | Options | Taken, and why | Amnesia | Undo |
+| --- | --- | --- | --- | --- |
+| How the console is left out of a finished game | a. Not compiled in, unless `"console": true` in `tickora.json` (recommended: a player cannot switch it on, and the packer checks it). b. Compiled in and locked behind a start option, as Source does | a | Its debug window is opened by a setting in a file | `IS_BUILT_IN` in `tickora-core/src/console.rs` |
+| Does the game go on while the console is open | a. Yes (recommended: you see what a command does; `pause` stops it). b. It stops, as in a menu | a | It goes on | `Console::hear` in `tickora-app` |
+| The key | a. The one left of 1, as in Quake and Source (recommended). b. A function key, which no keyboard puts elsewhere | a; *Controls* changes it | Its key was not looked up | `Key::KEYS` in the starter |
+| A level that no exit leads to | a. It begins there anew, with a new recording (recommended: every level can be reached). b. Only joined levels | a | It loads any map anew | `begin_in` in `game.rs` of the starter |
+| What stuck things are | a. Solid and fixed in place (recommended: nothing shakes, others can stand on them). b. Held by a joint that gives a little | a | Without weight, set to its place | `setup_held_fast` in `loose.rs` |
+| Using things while the view is near | a. Not yet, only going back (taken: a small start). b. As the next piece: levers and buttons near the area, for keypads and dials (recommended as the next step) | a | SOMA draws screens to touch on such areas | `in_hand` in `hand.rs` |
+| Where the two stand in the *Add* menu | a. Under *Stick and Zoom* (recommended: two more lines push the last ones off the screen). b. All areas under *Areas*, which moves seven known ones | a | Not looked up | `AREAS` in `menus.rs` of the editor |

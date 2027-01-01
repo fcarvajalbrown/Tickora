@@ -359,6 +359,17 @@ Play it first: `cargo run --release -- --start flooded_room`. Wade in, swim to t
 [water.md](design/water.md) has the rest.
 
 
+### A place a thing snaps into, and a closer look
+
+*Add*, *Stick and Zoom* has both. `--start socket_room` shows them.
+
+1. Put a *Stick Area* where the thing belongs, for example on top of a block. Its box is where the thing has to come to, and its middle is where it ends up.
+2. In *Details*, set `fits` to the loose thing, or `fits_named` to a word that all fitting things have in their name.
+3. Give the event `went_in` a function that opens something, and `came_out` one that shuts it. Take `lets_out` away if it has to stay.
+4. Put a *Zoom Area* on a plate, a dial or a picture, and turn its arrow towards the player. `distance` and `view_width` say how near the view comes.
+
+**It worked when** the thing leaves your hand and sits straight, and when E at the plate brings the view near and E again takes it back.
+
 ### Ropes, chains and carts
 
 Play it first: `cargo run --release -- --start rail_room`. Walk through the rope, pull the two levers on the left, then jump on the flat cart and pull the rope that hangs beside it.
@@ -384,6 +395,27 @@ Carts carry him and give way to his body as they are. For a trolley to do so, sw
 **It worked when** the cart stands on the rails as you press Play.
 
 **If it stands still beside them**, the terminal says that no rail is within 100 cm. [ropes-and-carts.md](design/ropes-and-carts.md) has the rest.
+
+### The developer console
+
+Press the key left of 1 while you play. *Controls* gives it another key.
+
+| Type | And |
+| --- | --- |
+| `help` | every command is listed; `help act` explains one |
+| `level small_room`, `go "Way out"` | you are there |
+| `give oil_flask`, `meter breath 20` | the pack and the meters change |
+| `act Gate open`, `run opens_the_gate`, `read Gate` | an object does, a function runs, an object answers |
+| `fly`, `noclip`, `freeze` | you fly, go through walls, and the creatures stand |
+| `time 0.25`, `pause`, `step 10` | time runs slower, stands, goes on by ten ticks |
+| `show all`, `stats` | ways of creatures, no-go areas and triggers are drawn; frame time and memory |
+| `log`, `mistakes` | the log, and what scripts did wrong |
+
+Tab completes names, Up brings back a line, Page Up scrolls. Names with a space stand in quotes.
+
+A command of your own is one line. In a script of the level, a function whose name begins with `console_` is one: `fn console_flood(me, who) { object("Pool").rise(); }` is called with `flood`, and words after it are in `get("console", "")`. In Rust it is an entry of `OURS` in `src/console.rs`.
+
+The console is not in the archive of `package.py`. `"console": true` in `tickora.json` keeps it there.
 
 ### Your own font
 
