@@ -63,7 +63,7 @@ None was measured on a GTX 1080. It needs nothing that card lacks. A scene witho
 - Water is not seen in a mirror, nor in other water.
 - Two waters beside each other at one height share the mirror; at different heights the larger one has it.
 - A thing floats by its middle: it bobs and does not right itself. The pieces of what broke are not moved by water.
-- A creature sees and hears a diver as if he were above the water.
+- A creature sees and hears a diver as if he were above the water, but his strokes are a quarter as loud while his eyes are under.
 - No stream, no splash to be seen, no ring where something falls in.
 
 ## What a level without water pays
