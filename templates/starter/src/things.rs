@@ -3,6 +3,7 @@ use std::collections::BTreeSet;
 use tickora_app::report::tell;
 use tickora_audio::{SoundBank, SoundId};
 use tickora_core::console::Line;
+use tickora_core::debugging::Watched;
 use tickora_core::ecs::{Entity, World};
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
@@ -130,6 +131,11 @@ impl Things {
     fn creatures(&self, world: &World) -> Vec<(String, Location)> {
         let creatures = self.objects.creatures(world);
         creatures.map(|it| (it.id.to_string(), it.at)).collect()
+    }
+
+    pub fn be_watched(&mut self, by: Option<&Watched>) {
+        self.objects.be_watched(by);
+        self.scripts.be_watched(by);
     }
 
     pub fn scripts(&self) -> &Scripts {

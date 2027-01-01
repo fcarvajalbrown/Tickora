@@ -5,6 +5,7 @@ use std::time::Duration;
 use tickora_assets::AssetSet;
 use tickora_audio::Levels;
 use tickora_core::console::{Line, Word};
+use tickora_core::debugging::{Values, Watched};
 use tickora_core::input::InputCodec;
 use tickora_core::sim::Sim;
 use tickora_play::minds::{CreatureMind, Glance};
@@ -149,6 +150,12 @@ pub trait Game: Sized {
 
     fn boxes_run(&mut self) -> BoxesRun {
         BoxesRun::default()
+    }
+
+    fn be_watched(&mut self, _by: Option<&Watched>) {}
+
+    fn values(&self, _object: Option<&str>) -> Option<Values> {
+        None
     }
 
     fn glance(_sim: &Self::Sim) -> Option<Glance> {
@@ -299,33 +306,44 @@ pub fn menu_key(button: PadButton, playing: bool) -> Option<KeyCode> {
 }
 
 pub fn advance<G: Game>(game: &mut G, elapsed: Duration, on_tick: impl FnMut(&G::Sim, bool)) {
-    advance_timed_by(&mut Console::default(), game, elapsed, on_tick);
+    advance_timed_by(&mut Console::default(), None, game, elapsed, on_tick);
 }
 
 pub(crate) fn advance_timed_by<G: Game>(
     console: &mut Console,
+    watched: Option<&Watched>,
     game: &mut G,
     elapsed: Duration,
     mut on_tick: impl FnMut(&G::Sim, bool),
 ) {
     game.elapsed(elapsed);
-    if !game.running() {
+    let stands = || watched.is_some_and(|by| by.borrow().stands());
+    if !game.running() || stands() {
         return;
     }
+    let mut tick = |game: &mut G| {
+        if let Some(by) = watched {
+            game.be_watched(Some(by));
+            by.borrow_mut().begin_tick();
+        }
+        let restarted = game.tick();
+        if let Some(by) = watched {
+            by.borrow_mut().end_tick();
+        }
+        on_tick(game.stage().sim(), restarted);
+    };
     let elapsed = game.stage_mut().played_for(elapsed);
     if game.is_loading() {
         if game.stage_mut().has_shown_the_dark(elapsed) {
-            let restarted = game.tick();
-            on_tick(game.stage().sim(), restarted);
+            tick(game);
             game.stage_mut().has_loaded();
         }
         return;
     }
     let due = game.stage_mut().ticks_due(console.played(elapsed));
     for _ in 0..due.saturating_add(console.take_steps()) {
-        let restarted = game.tick();
-        on_tick(game.stage().sim(), restarted);
-        if game.is_loading() {
+        tick(game);
+        if game.is_loading() || stands() {
             break;
         }
     }

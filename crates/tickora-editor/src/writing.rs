@@ -2,6 +2,7 @@ use egui::text::{CCursor, CCursorRange, LayoutJob, TextFormat};
 use egui::{
     Align, Align2, Color32, Context, FontId, Id, ScrollArea, TextEdit, TextStyle, Ui, vec2,
 };
+use tickora_core::debugging::{Mark, Spot};
 use tickora_core::path::AssetPath;
 use tickora_project::{Author, Command, Edit, Kinds, script_of};
 use tickora_script::check;
@@ -12,8 +13,10 @@ use crate::coloring::{Part, parts};
 use crate::details::call;
 use crate::look;
 use crate::open::OpenProject;
+use crate::stops::Stops;
 
 pub(crate) const FIELD: &str = "Script";
+const GUTTER: &str = "Lines of the script";
 const REST_SECONDS: f64 = 1.0;
 const LINES_ABOVE: usize = 4;
 const LINES_BELOW: usize = 40;
@@ -37,8 +40,18 @@ pub(crate) struct Writing {
     file: Option<AssetPath>,
     draft: Option<Draft>,
     goes_to: Option<usize>,
+    shows: Option<usize>,
+    marks: Option<Mark>,
     found: Option<(u64, AssetPath, Vec<Mistaken>)>,
     lost: Option<String>,
+}
+
+fn gutter_name() -> Id {
+    Id::unique("the lines of the script")
+}
+
+fn line_at(text: &str, letter: usize) -> usize {
+    1 + text.chars().take(letter).filter(|it| *it == '\n').count()
 }
 
 fn field() -> Id {
@@ -80,7 +93,7 @@ fn start_of_line(text: &str, line: usize) -> usize {
     lines.map(|line| line.chars().count()).sum()
 }
 
-fn colored(ui: &Ui, text: &str, kinds: &Kinds, bad: &[usize]) -> LayoutJob {
+fn colored(ui: &Ui, text: &str, kinds: &Kinds, bad: &[usize], stands: Option<usize>) -> LayoutJob {
     let look = look::of(ui.ctx());
     let colors = &look.terminal;
     let font = TextStyle::Monospace.resolve(ui.style());
@@ -98,6 +111,8 @@ fn colored(ui: &Ui, text: &str, kinds: &Kinds, bad: &[usize]) -> LayoutJob {
         for piece in text[place].split_inclusive('\n') {
             let background = if bad.contains(&line) {
                 look.colors.warning.gamma_multiply(0.25)
+            } else if stands == Some(line) {
+                look.colors.accent.gamma_multiply(0.35)
             } else {
                 Color32::TRANSPARENT
             };
@@ -118,6 +133,17 @@ impl Writing {
     pub fn open(&mut self, file: Option<AssetPath>, line: Option<usize>) {
         self.file = file;
         self.goes_to = line;
+    }
+
+    pub fn see(&mut self, mark: &Mark) {
+        if let (Ok(file), Spot::Line(line)) = (AssetPath::new(&mark.file), &mark.spot) {
+            self.file = Some(file);
+            self.shows = Some(*line);
+        }
+    }
+
+    pub fn take_mark(&mut self) -> Option<Mark> {
+        self.marks.take()
     }
 
     pub fn is_writing(&self) -> bool {
@@ -221,7 +247,13 @@ impl Writing {
         }
     }
 
-    pub fn show(&mut self, ui: &mut Ui, project: &OpenProject) {
+    pub fn show(
+        &mut self,
+        ui: &mut Ui,
+        project: &OpenProject,
+        stops: &Stops,
+        stands: Option<&Mark>,
+    ) {
         let Some(file) = self.shown(project) else {
             return;
         };
@@ -245,8 +277,15 @@ impl Writing {
         let font: FontId = TextStyle::Monospace.resolve(ui.style());
         let height = ui.text_style_height(&TextStyle::Monospace);
         let digits = text.lines().count().max(100).to_string().len();
-        let wide = ui.fonts_mut(|fonts| fonts.glyph_width(&font, '0')) * (digits + 2) as f32;
+        let wide = ui.fonts_mut(|fonts| fonts.glyph_width(&font, '0')) * (digits + 4) as f32;
         let goes_to = self.goes_to.take();
+        let shows = self.shows.take().or(goes_to);
+        let marked = stops.lines_of(&file);
+        let stands = stands.filter(|mark| mark.file == file.as_str());
+        let stands = stands.and_then(|mark| match mark.spot {
+            Spot::Line(line) => Some(line),
+            Spot::Box { .. } => None,
+        });
         ScrollArea::both()
             .auto_shrink(false)
             .id_salt((FIELD, &file))
@@ -256,7 +295,7 @@ impl Writing {
                     let (gutter, _) =
                         ui.allocate_exact_size(vec2(wide, height), egui::Sense::hover());
                     let mut layouter = |ui: &Ui, text: &dyn egui::TextBuffer, _: f32| {
-                        let job = colored(ui, text.as_str(), kinds, &bad);
+                        let job = colored(ui, text.as_str(), kinds, &bad, stands);
                         ui.fonts_mut(|fonts| fonts.layout_job(job))
                     };
                     if let Some(line) = goes_to {
@@ -277,11 +316,29 @@ impl Writing {
                         .desired_rows(LINES_BELOW)
                         .layouter(&mut layouter)
                         .show(ui);
+                    let all = egui::Rect::from_min_max(
+                        gutter.min,
+                        egui::pos2(gutter.right(), output.response.rect.bottom()),
+                    );
+                    let side = ui.interact(all, gutter_name(), egui::Sense::click());
+                    call(ui, &side, GUTTER);
+                    let side = side.on_hover_text("Click to stop the game at a line, or press F9");
+                    let pressed = side.interact_pointer_pos().filter(|_| side.clicked());
                     let mut number = 1;
                     let mut starts = true;
                     for row in &output.galley.rows {
                         let top = output.galley_pos.y + row.pos.y;
+                        let is_here = |at: egui::Pos2| (top..top + row.height()).contains(&at.y);
+                        if pressed.is_some_and(is_here) {
+                            self.marks = Some(Mark::line(file.as_str(), number));
+                        }
                         if starts {
+                            if marked.contains(&number) {
+                                let middle =
+                                    egui::pos2(gutter.left() + height / 2.0, top + height / 2.0);
+                                let color = look.colors.warning;
+                                ui.painter().circle_filled(middle, height * 0.3, color);
+                            }
                             let color = if bad.contains(&number) {
                                 look.colors.warning
                             } else {
@@ -290,7 +347,7 @@ impl Writing {
                             let at = egui::pos2(gutter.right() - height / 2.0, top);
                             let painter = ui.painter();
                             painter.text(at, Align2::RIGHT_TOP, number, font.clone(), color);
-                            if goes_to == Some(number) {
+                            if shows == Some(number) {
                                 let around = LINES_ABOVE as f32 * height;
                                 let place = egui::Rect::from_min_size(at, vec2(1.0, height));
                                 let place = place.expand2(vec2(0.0, around));
@@ -301,6 +358,16 @@ impl Writing {
                         number += usize::from(starts);
                     }
                     call(ui, &output.response.response, FIELD);
+                    let cursor = output.cursor_range.map(|range| range.primary.index);
+                    if let Some(letter) = cursor
+                        && self.has_keyboard(ui.ctx())
+                        && ui.input_mut(|input| {
+                            input.consume_key(egui::Modifiers::NONE, egui::Key::F9)
+                        })
+                    {
+                        let line = line_at(&text, letter.into());
+                        self.marks = Some(Mark::line(file.as_str(), line));
+                    }
                     if output.response.response.changed() {
                         let from = match self.draft.take() {
                             Some(draft) => draft.from,

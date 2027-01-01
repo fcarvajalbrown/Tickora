@@ -16,6 +16,7 @@ use tickora_app::{
 use tickora_assets::AssetSet;
 use tickora_assets::set::MESH_ENDINGS;
 use tickora_audio::import::ENDINGS as SOUND_ENDINGS;
+use tickora_core::debugging::{Mark, Order, Values, Watched};
 use tickora_core::path::AssetPath;
 use tickora_level::minds;
 use tickora_objects::{Waits, Watcher, taken_while_playing, waiting};
@@ -87,6 +88,7 @@ pub struct Play {
     watcher: Option<Watcher>,
     draws: Option<Draws>,
     camera: Option<PerspectiveCamera>,
+    watched: Watched,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -358,6 +360,8 @@ impl Play {
         };
         let mut guest = game.begin(seed, &options)?;
         guest.record_to(folder.join(SESSION));
+        let watched = Watched::default();
+        guest.be_watched(watched.clone());
         if devices.sound {
             guarded(|| guest.open_sound())?;
         }
@@ -396,6 +400,7 @@ impl Play {
             watcher: None,
             draws: None,
             camera: None,
+            watched,
         })
     }
 
@@ -433,6 +438,36 @@ impl Play {
 
     pub(crate) fn boxes_run(&mut self) -> Option<BoxesRun> {
         self.with(|guest| guest.boxes_run())
+    }
+
+    pub fn watched(&self) -> &Watched {
+        &self.watched
+    }
+
+    pub fn stands(&self) -> bool {
+        self.watched.borrow().stands()
+    }
+
+    pub fn stands_at(&self) -> Option<Mark> {
+        let debugger = self.watched.borrow();
+        debugger.now().map(|now| now.mark.clone())
+    }
+
+    pub fn follow_order(&mut self, order: Order) {
+        self.watched.borrow_mut().follow(order);
+    }
+
+    pub fn values(&mut self, object: Option<&str>) -> Option<Values> {
+        self.with(|guest| guest.values(object)).flatten()
+    }
+
+    pub fn say(&mut self, order: &str) -> Result<(), String> {
+        let said = self.with(|guest| guest.order(order));
+        said.unwrap_or(Err("the game has ended".to_string()))
+    }
+
+    pub(crate) fn take_answer(&mut self) -> Option<Result<String, String>> {
+        self.with(|guest| guest.take_answer()).flatten()
     }
 
     pub fn watcher(&self) -> Option<&Watcher> {
@@ -743,7 +778,7 @@ impl Play {
             });
             (pressed.collect::<Vec<_>>(), input.pointer.latest_pos())
         });
-        if pressed.is_empty() || self.has_the_mouse() {
+        if pressed.is_empty() || self.has_the_mouse() || self.stands() {
             return;
         }
         if !response.is_pointer_button_down_on() {

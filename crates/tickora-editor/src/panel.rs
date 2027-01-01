@@ -14,6 +14,7 @@ pub enum Panel {
     Meter,
     Graph,
     Minds,
+    Debugger,
 }
 
 impl Panel {
@@ -25,13 +26,14 @@ impl Panel {
         Panel::Terminal,
     ];
 
-    pub const ON_REQUEST: [Panel; 6] = [
+    pub const ON_REQUEST: [Panel; 7] = [
         Panel::Script,
         Panel::Material,
         Panel::Item,
         Panel::Meter,
         Panel::Graph,
         Panel::Minds,
+        Panel::Debugger,
     ];
 
     pub fn name(self) -> &'static str {
@@ -47,6 +49,7 @@ impl Panel {
             Panel::Meter => "Meter",
             Panel::Graph => "Graph",
             Panel::Minds => "Creature Minds",
+            Panel::Debugger => "Debugger",
         }
     }
 
@@ -58,7 +61,9 @@ impl Panel {
             Panel::ContentBrowser => "No project is open",
             Panel::Terminal => "No terminal is running",
             Panel::Script | Panel::Graph => "No level is open",
-            Panel::Material | Panel::Item | Panel::Meter | Panel::Minds => "No project is open",
+            Panel::Material | Panel::Item | Panel::Meter | Panel::Minds | Panel::Debugger => {
+                "No project is open"
+            }
         }
     }
 
@@ -69,6 +74,7 @@ impl Panel {
             Panel::Details => Some(Panel::Outliner),
             Panel::Material | Panel::Item | Panel::Meter | Panel::Minds => Some(Panel::Details),
             Panel::Script => Some(Panel::Terminal),
+            Panel::Debugger => Some(Panel::ContentBrowser),
         }
     }
 }

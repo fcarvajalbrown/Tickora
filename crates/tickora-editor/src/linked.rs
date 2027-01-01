@@ -117,6 +117,7 @@ impl EditorApp {
             let reply = match &asked.request {
                 Request::Ask { about, again } => self.take_question(about, *again),
                 Request::Play(order) => self.play_for_the_agent(*order),
+                Request::Debug(asked) => self.debug_for_the_agent(asked),
                 request => self.answer_the_agent(request),
             };
             asked.answer(reply);

@@ -9,6 +9,7 @@ use egui::{
 use egui_dock::{DockArea, DockState};
 use tickora_app::pacing::TICK_RATE;
 use tickora_app::{PadEvent, Preview};
+use tickora_core::debugging::Mark;
 use tickora_core::path::AssetPath;
 use tickora_level::Surface;
 use tickora_level::add_placed_models;
@@ -22,6 +23,7 @@ use crate::backups::Safety;
 use crate::browser::Browser;
 use crate::canvas::Graphics;
 use crate::carried::{Carried, Thing};
+use crate::debugger::DebuggerPanel;
 use crate::deeds::Deed;
 use crate::details::Details;
 use crate::dock::{self, Panels};
@@ -51,6 +53,7 @@ use crate::selection::Selection;
 use crate::settings::SettingsFile;
 use crate::shades::Shade;
 use crate::small::SmallPictures;
+use crate::stops::Stops;
 use crate::terminal::shells::Shells;
 use crate::terminal::{Pressed, Terminals};
 use crate::tools::{Group, Tools};
@@ -118,6 +121,9 @@ pub struct EditorApp {
     pub(crate) carried: Carried,
     pub(crate) graph: GraphPanel,
     pub(crate) minds: MindsPanel,
+    pub(crate) debugger: DebuggerPanel,
+    pub(crate) stops: Stops,
+    pub(crate) stood_at: Option<Option<Mark>>,
     pub(crate) selection: Selection,
     pub(crate) tools: Tools,
     memory: Memory,
@@ -199,6 +205,9 @@ impl EditorApp {
             carried: Carried::default(),
             graph: GraphPanel::default(),
             minds: MindsPanel::default(),
+            debugger: DebuggerPanel::default(),
+            stops: Stops::default(),
+            stood_at: None,
             selection: Selection::default(),
             tools: Tools::default(),
             terminals: Terminals::default(),
@@ -270,6 +279,7 @@ impl EditorApp {
 
     pub fn remember_the_levels(&mut self) {
         self.memory.writes_files();
+        self.stops.writes_files();
     }
 
     fn give_back_the_view(&mut self) {
@@ -404,6 +414,7 @@ impl EditorApp {
         self.forget_level();
         let root = self.project.as_ref().map(|it| it.folder().root());
         self.memory.open(root);
+        self.stops.open(root);
         self.give_back_the_view();
     }
 
@@ -466,6 +477,10 @@ impl EditorApp {
 
     pub fn play(&self) -> Option<&Play> {
         self.play.as_ref()
+    }
+
+    pub fn play_mut(&mut self) -> Option<&mut Play> {
+        self.play.as_mut()
     }
 
     pub fn apart(&self) -> Option<&Apart> {
@@ -810,6 +825,7 @@ impl EditorApp {
         let run = self.play.as_mut().and_then(Play::boxes_run);
         self.graph.take_run(run, ui.ctx().input(|input| input.time));
         self.follow_in_the_game();
+        self.follow_the_debugger(ui.ctx());
         let mut panels = Panels {
             view: &mut self.view,
             outliner: &mut self.outliner,
@@ -819,6 +835,8 @@ impl EditorApp {
             carried: &mut self.carried,
             graph: &mut self.graph,
             minds: &mut self.minds,
+            debugger: &mut self.debugger,
+            stops: &self.stops,
             selection: &mut self.selection,
             tools: &self.tools,
             terminals: &mut self.terminals,
@@ -842,6 +860,7 @@ impl EditorApp {
             self.browser.show_carried(ui.ctx());
         }
         self.settle(ui.ctx());
+        self.do_as_the_debugger_wishes(ui.ctx());
         self.follow_materials(ui.ctx());
         self.follow_carried(ui.ctx());
         self.show_and_play_files(ui.ctx());
@@ -1472,6 +1491,7 @@ impl EditorApp {
                         self.file.problem(),
                         self.settings.problem(),
                         self.memory.problem(),
+                        self.stops.problem(),
                         self.link_problem(),
                         self.project.as_ref().and_then(OpenProject::backup_problem),
                     ]

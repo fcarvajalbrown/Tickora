@@ -24,6 +24,10 @@ name = "editor"
 required-features = ["editor"]
 
 [[test]]
+name = "live_debugging"
+required-features = ["editor"]
+
+[[test]]
 name = "live_files"
 required-features = ["editor"]
 

@@ -290,7 +290,7 @@ impl Layout {
                 (Some(rest), Panel::Terminal | Panel::Script) => {
                     Area::split(Split::SideBySide, TERMINAL_FROM, rest, new)
                 }
-                (Some(rest), Panel::ContentBrowser | Panel::Graph) => {
+                (Some(rest), Panel::ContentBrowser | Panel::Graph | Panel::Debugger) => {
                     Area::split(Split::Stacked, LOWER_ROW_FROM, rest, new)
                 }
                 (Some(rest), _) => Area::split(Split::SideBySide, RIGHT_COLUMN_FROM, rest, new),

@@ -1,6 +1,7 @@
 #![doc = include_str!("../README.md")]
 
 mod client;
+mod debugging;
 mod file;
 mod listener;
 mod many;
@@ -10,6 +11,7 @@ mod serve;
 mod wire;
 
 pub use client::{Client, Content, Failed, Found, State, Taken};
+pub use debugging::{Debug, Debugged, Debugging};
 pub use file::{LINK_FILE, LinkFile};
 pub use listener::{Asked, Listener, Opened};
 pub use many::{

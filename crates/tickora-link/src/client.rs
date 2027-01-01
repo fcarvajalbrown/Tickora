@@ -6,6 +6,7 @@ use tickora_core::path::AssetPath;
 use tickora_project::{Command, Json, Named};
 
 use crate::VERSION;
+use crate::debugging::Debugging;
 use crate::file::LinkFile;
 use crate::many::ManyDeletes;
 use crate::playing::{PlayOrder, Playing};
@@ -248,6 +249,10 @@ impl Client {
 
     pub fn play(&mut self, order: PlayOrder) -> Result<Playing, Failed> {
         Ok(Playing::read(&self.ask(&Request::Play(order))?))
+    }
+
+    pub fn debug(&mut self, asked: &Debugging) -> Result<Json, Failed> {
+        self.ask(&Request::Debug(asked.clone()))
     }
 }
 

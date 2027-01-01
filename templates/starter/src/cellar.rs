@@ -11,6 +11,7 @@ use tickora_audio::{
     Block, Mixer, Mood, MusicCue, Occluder, Score, SoundId, Surroundings, TakeHistory,
 };
 use tickora_core::console::{IS_BUILT_IN, Line};
+use tickora_core::debugging::{Values, Watched};
 use tickora_core::ecs::{Component, Entity, World};
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
@@ -161,6 +162,15 @@ impl Cellar {
 
     pub fn plan(&self) -> &Plan {
         &self.plan
+    }
+
+    pub fn be_watched(&mut self, by: Option<&Watched>) {
+        self.things.be_watched(by);
+    }
+
+    pub fn values(&self, object: Option<&str>) -> Values {
+        let objects = self.things.objects();
+        objects.values(&self.world, &self.plan.meters, object)
     }
 
     pub fn boxes_run(&mut self) -> tickora_app::BoxesRun {

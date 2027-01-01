@@ -4,6 +4,7 @@ use tickora_project::{
     check_takes_no_file_away, is_graph, is_text_file, light_text,
 };
 
+use crate::debugging::Debugging;
 use crate::many::{Guard, Rule, Stopped, deletes};
 use crate::playing::PlayOrder;
 use crate::questions::Question;
@@ -50,6 +51,7 @@ pub enum Request {
         again: Option<u64>,
     },
     Play(PlayOrder),
+    Debug(Debugging),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -99,6 +101,7 @@ impl Request {
             Request::Play(order) => {
                 object(vec![("ask", text("play")), ("order", text(order.name()))])
             }
+            Request::Debug(asked) => asked.to_json(),
         }
     }
 
@@ -145,6 +148,7 @@ impl Request {
                     order.ok_or("\"play\" needs an order: start, stop or look")?,
                 ))
             }
+            "debug" => Ok(Request::Debug(Debugging::read(json)?)),
             other => Err(format!("{other:?} is not something a link can ask")),
         }
     }
@@ -391,7 +395,7 @@ pub fn answer(
         Request::Undo => take(shared, guard, true),
         Request::Redo => take(shared, guard, false),
         Request::Ask { .. } => (refused(NO_PERSON), None),
-        Request::Play(_) => (refused(NO_GAME), None),
+        Request::Play(_) | Request::Debug(_) => (refused(NO_GAME), None),
         Request::Save => match shared.save() {
             Ok(written) => {
                 let made = Made {

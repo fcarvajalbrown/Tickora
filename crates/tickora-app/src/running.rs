@@ -3,6 +3,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use tickora_assets::AssetSet;
+use tickora_core::console::Line;
+use tickora_core::debugging::Watched;
 use winit::event::{MouseButton, MouseScrollDelta};
 
 use crate::console::Console;
@@ -14,6 +16,7 @@ use crate::pad::{Device, PadEvent, Pads, Sticks};
 use crate::sound::Mute;
 use crate::starts;
 
+const NO_ORDER: &str = "that is empty, too long, or this game was built without its console";
 const MOUSE_IN_USE: f64 = 2.0;
 
 pub struct Running<G: Game> {
@@ -27,6 +30,8 @@ pub struct Running<G: Game> {
     buttons: Held<MouseButton>,
     pads: Pads,
     console: Console,
+    watched: Option<Watched>,
+    answer: Option<Result<String, String>>,
 }
 
 impl<G: Game> Running<G> {
@@ -45,6 +50,8 @@ impl<G: Game> Running<G> {
             buttons: Held::default(),
             pads: Pads::default(),
             console: Console::default(),
+            watched: None,
+            answer: None,
             game,
         })
     }
@@ -61,6 +68,25 @@ impl<G: Game> Running<G> {
             self.game.stage_mut().was_changed();
         }
         is_worn
+    }
+
+    pub fn be_watched(&mut self, by: Option<Watched>) {
+        self.game.be_watched(by.as_ref());
+        self.watched = by;
+    }
+
+    pub fn stands(&self) -> bool {
+        let by = self.watched.as_ref();
+        by.is_some_and(|by| by.borrow().stands())
+    }
+
+    pub fn order(&mut self, text: &str) -> Result<(), String> {
+        let line = Line::new(text).ok_or(NO_ORDER)?;
+        self.game.console_line(line).map(drop)
+    }
+
+    pub fn take_answer(&mut self) -> Option<Result<String, String>> {
+        self.answer.take()
     }
 
     pub fn open_sound(&mut self) {
@@ -246,13 +272,14 @@ impl<G: Game> Running<G> {
         self.game.stage_mut().frame_time(elapsed);
         let had_a_screen = self.game.running() && !self.game.wants_mouse();
         self.audio.mend(Instant::now());
+        let is_usual = self.console.usual_time() && !self.stands();
         let audio = &mut self.audio;
-        let is_usual = self.console.usual_time();
         if !is_usual {
             audio.pause();
         }
         advance_timed_by(
             &mut self.console,
+            self.watched.as_ref(),
             &mut self.game,
             elapsed,
             |sim, restarted| {
@@ -263,6 +290,7 @@ impl<G: Game> Running<G> {
             },
         );
         for answer in self.game.console_answers() {
+            self.answer = Some(answer.clone());
             self.console.answer(answer);
         }
         self.game.stage_mut().save_if_due(Instant::now());

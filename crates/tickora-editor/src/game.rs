@@ -9,6 +9,7 @@ use tickora_app::{
     Place, Running,
 };
 use tickora_assets::AssetSet;
+use tickora_core::debugging::{Values, Watched};
 use tickora_level::{Added, Source};
 use tickora_objects::{CreatureMind, Watcher};
 use tickora_project::Warning;
@@ -40,6 +41,10 @@ pub trait Guest {
     fn change(&mut self, project: &Path, start: &str) -> Result<(), String>;
     fn wear(&mut self, folder: &Path, assets: &Arc<AssetSet>) -> bool;
     fn boxes_run(&mut self) -> BoxesRun;
+    fn be_watched(&mut self, by: Watched);
+    fn values(&self, object: Option<&str>) -> Option<Values>;
+    fn order(&mut self, text: &str) -> Result<(), String>;
+    fn take_answer(&mut self) -> Option<Result<String, String>>;
 }
 
 impl<G: Game> Guest for Running<G> {
@@ -113,6 +118,22 @@ impl<G: Game> Guest for Running<G> {
 
     fn boxes_run(&mut self) -> BoxesRun {
         self.game_mut().boxes_run()
+    }
+
+    fn be_watched(&mut self, by: Watched) {
+        Running::be_watched(self, Some(by));
+    }
+
+    fn values(&self, object: Option<&str>) -> Option<Values> {
+        self.game().values(object)
+    }
+
+    fn order(&mut self, text: &str) -> Result<(), String> {
+        Running::order(self, text)
+    }
+
+    fn take_answer(&mut self) -> Option<Result<String, String>> {
+        Running::take_answer(self)
     }
 
     fn ticks(&self) -> u64 {

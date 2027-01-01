@@ -8,6 +8,7 @@ use egui_dock::{
 
 use crate::browser::Browser;
 use crate::carried::Carried;
+use crate::debugger::DebuggerPanel;
 use crate::details::Details;
 use crate::graph::GraphPanel;
 use crate::greeting;
@@ -21,6 +22,7 @@ use crate::panel::Panel;
 use crate::picking::Picking;
 use crate::play::Play;
 use crate::selection::Selection;
+use crate::stops::Stops;
 use crate::terminal::Terminals;
 use crate::tools::Tools;
 use crate::view::{Desk, View};
@@ -38,6 +40,8 @@ pub struct Panels<'a> {
     pub carried: &'a mut Carried,
     pub graph: &'a mut GraphPanel,
     pub minds: &'a mut MindsPanel,
+    pub debugger: &'a mut DebuggerPanel,
+    pub stops: &'a Stops,
     pub browser: &'a mut Browser,
     pub selection: &'a mut Selection,
     pub tools: &'a Tools,
@@ -91,11 +95,20 @@ impl TabViewer for Panels<'_> {
                 let watcher = self.play.as_ref().and_then(|play| play.watcher());
                 self.minds.show(ui, watcher);
             }
+            (Panel::Debugger, Some(project)) => {
+                let play = self.play.as_deref_mut();
+                self.debugger
+                    .show(ui, project, self.selection, self.stops, play);
+            }
             (Panel::Terminal, project) => {
                 let folder = project.map(|project| project.folder().root());
                 self.terminals.show(ui, folder);
             }
-            (Panel::Script, Some(project)) => self.details.script.show(ui, project),
+            (Panel::Script, Some(project)) => {
+                let stands = self.play.as_ref().and_then(|play| play.stands_at());
+                let script = &mut self.details.script;
+                script.show(ui, project, self.stops, stands.as_ref());
+            }
             (Panel::Viewport, None) => self.order = greeting::show(ui, self.recent),
             (panel, _) => words(ui, panel.empty_text()),
         }

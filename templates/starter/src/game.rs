@@ -27,6 +27,7 @@ use tickora_app::{
 };
 use tickora_assets::AssetSet;
 use tickora_core::console::{IS_BUILT_IN, Line, Word};
+use tickora_core::debugging::{Values, Watched};
 use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
 use tickora_core::sim::Loaded;
@@ -408,6 +409,14 @@ impl Game for Window {
 
     fn boxes_run(&mut self) -> tickora_app::BoxesRun {
         self.stage.sim_mut().boxes_run()
+    }
+
+    fn be_watched(&mut self, by: Option<&Watched>) {
+        self.stage.sim_mut().be_watched(by);
+    }
+
+    fn values(&self, object: Option<&str>) -> Option<Values> {
+        Some(self.stage.sim().values(object))
     }
 
     fn glance(cellar: &Cellar) -> Option<Glance> {
