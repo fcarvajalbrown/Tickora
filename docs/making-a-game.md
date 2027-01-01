@@ -354,6 +354,18 @@ Select a placed sound and write what is said into *Subtitle*. For a sound that n
 
 The player's settings have *Volume* over everything and three sliders under it. *Voices* turns the placed sounds that have *Speech* on and words in *Subtitle*, *Music* turns the music of the level, and *Effects* turns every other sound. *Headphones* lets a placed sound be heard in front, behind, above and below; it is off until he turns it on ([headphones.md](design/headphones.md)).
 
+### Light, stains, echo, music and a hunter, finished
+
+Two rooms of the game show these. Play them with `--start stone_hall` and `--start hunting_room`, and open them in the editor to see the settings.
+
+| What | Where to see or hear it | How to make one |
+| --- | --- | --- |
+| Baked light | `stone_hall`: two lamps shine at the floor of the hall, and the walls are lit by what the floor throws back. Put your own lamp out with F | *Add*, *Light Box* around the room, then *Edit*, *Bake Light*, [as above](#light-that-comes-back-from-the-walls) |
+| A stain | `stone_hall`: soot on the wall over the stove, two hands on the boards of the small room | *Add*, *Decal*, with its box reaching into the wall; write `marks/soot` or `marks/hand` in *Material*. More sheets are in `assets/gen/stains` of the engine: copy the material and its pictures into `assets` |
+| An echo zone | `stone_hall`: your steps ring in the hall and not in the small room before it. Throw the stone | *Add*, *Echo Zone*, as large as the room. *Ring* is in seconds, *Amount* says how loud the echo is |
+| Music | `hunting_room`: a slow beat, louder while the creature searches, with a second layer while it hunts you | Copy `assets/music/hunt.music.json`, name your recordings in it, all of one length, and choose the file under *Music* of the World |
+| A hunter | `hunting_room`: it walks a round, hunts who it sees, and searches where it lost you. No creature comes into the low passage you start in | *Add*, *Creature*, set *Mind* to `hunter` and *Path* to the first of some *Path Nodes* |
+
 To begin in a level without the editor, name it:
 
 ```

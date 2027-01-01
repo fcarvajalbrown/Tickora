@@ -4,7 +4,7 @@ Every feature of [engine-1.0-answers.md](engine-1.0-answers.md), without the eig
 
 ## Summary
 
-- **109 features** once every line of the answers page is split. **72 work for a maker without Rust, none only in the mine or only from Rust, 10 work partly, 27 are not there.** Features differ much in size, so this is no measure of the work left.
+- **109 features** once every line of the answers page is split. **74 work for a maker without Rust, none only in the mine or only from Rust, 8 work partly, 27 are not there.** Features differ much in size, so this is no measure of the work left.
 - **How it was counted:** the third column of the 109 numbered rows below, one row for one feature.
 - The strong part is the one a maker touches first: the editor, placed objects with events and scripts, doors, drawers, notes, the pack and journal, several levels that remember, saving, grabbing and throwing, an agent working in the open editor.
 - The weak parts are whole areas with nothing in them: graphs (5 of 6 missing), text and accessibility (1 of 9 missing), water, ropes and carts.
@@ -112,18 +112,18 @@ Climbing is row 23, levers and wheels rows 31 and 32, breakables row 36.
 | 61 | Blending of animations | Works | The setting *Fade*: `tickora-objects/tests/animations.rs`: `one_animation_goes_over_into_the_next_and_never_jumps`. Two animations at once, for walking and turning, only from Rust (`tickora-render/tests/skin.rs`) |
 | 62 | State machines, drawn as a graph | None | |
 | 63 | Behaviour trees as a graph or as text | Works | A text file named by the creature's `tree`, a mistake told with its line: `tickora-play/src/tree.rs`, `tickora-play/tests/hunter.rs`, `starter/tests/follower.rs`: `a_creature_with_the_hunters_mind_and_the_shipped_tree_hunts_in_a_level`. No graph |
-| 64 | A ready-made hunter with settings | Works | `mind` of a placed creature is `simple` or `hunter`, with the hunter's numbers as settings: `tickora-objects/tests/creatures.rs` and the same test of the starter |
+| 64 | A ready-made hunter with settings | Works | `mind` of a placed creature is `simple` or `hunter`, with the hunter's numbers as settings: `tickora-objects/tests/creatures.rs` and the same test of the starter. One walks its round in `hunting_room`: `starter/tests/hunting_room.rs`: `the_hunter_finds_him_loses_him_searches_and_goes_back_to_its_round` |
 
 ## Picture
 
 | # | Feature | State | Evidence, and what is missing |
 | --- | --- | --- | --- |
 | 65 | Particles | Works | Dust, smoke, steam, sparks, drips and embers, placed in the editor: `starter/tests/dust_room.rs`: `dust_is_seen_in_the_beam_of_the_lamp`; `tickora-render/tests/particles.rs` |
-| 66 | Decals | Partly | Placed from the editor's Add menu (`tickora-editor/tests/menus.rs`: `the_ground_menu_adds_every_kind_that_games_play_where_the_click_was`) and drawn (`tickora-level/tests/decals.rs`). No test plays a game with one |
+| 66 | Decals | Works | Placed from the editor's Add menu (`tickora-editor/tests/menus.rs`: `the_ground_menu_adds_every_kind_that_games_play_where_the_click_was`) and drawn (`tickora-level/tests/decals.rs`). The starter's `stone_hall` has soot and hands: `starter/tests/stone_hall.rs`: `soot_and_hands_are_seen_on_the_walls_of_the_game` |
 | 67 | Glass | Works | `tickora-render/tests/glass.rs`: `glass_shows_the_wall_behind_it_in_its_own_colour`, `two_panes_give_the_predicted_colour_from_both_sides`; `starter/tests/glass_room.rs`: `the_room_behind_the_glass_wall_is_seen_through_it`. The room it mirrors is only its soft light, and no graphics card has timed it ([glass.md](../design/glass.md)) |
 | 68 | Cut-out materials | Works | `tickora-render/tests/materials.rs`: `a_cut_out_shows_what_is_behind_its_holes_and_nothing_else`; reached through a material file (`tickora-editor/tests/outside.rs`) |
 | 69 | Glowing materials | Works | `tickora-render/tests/materials.rs`: `glow_shows_in_a_black_room_with_its_set_brightness` |
-| 70 | Baked light with bounces | Works | *Bake Light* in the editor (`tickora-editor/tests/light.rs`), the command `bake_light` (`tickora-level/tests/baking.rs`), and the starter draws the file (`starter/tests/light.rs`) |
+| 70 | Baked light with bounces | Works | The starter's `stone_hall` has it: `starter/tests/stone_hall.rs`: `the_hall_is_lighter_with_its_baked_light_than_without`. *Bake Light* in the editor (`tickora-editor/tests/light.rs`), the command `bake_light` (`tickora-level/tests/baking.rs`), and the starter draws the file (`starter/tests/light.rs`) |
 | 71 | Very basic mirrors and reflections | Works | A material: `starter/tests/mirror_room.rs`: `the_mirror_on_the_wall_shows_the_lamp_opposite`; `tickora-render/tests/mirrors.rs`. One plane in a picture; the player has no body in it; metal and glass still mirror only soft light |
 | 72 | Materials of metal and roughness, made with textures and sliders | Works | `tickora-editor/tests/material.rs`: a material is opened, changed with a slider, undone and saved by clicks; an agent does the same (`tickora-mcp/tests/editing.rs`). Play keeps the materials it began with |
 
@@ -131,8 +131,8 @@ Climbing is row 23, levers and wheels rows 31 and 32, breakables row 36.
 
 | # | Feature | State | Evidence, and what is missing |
 | --- | --- | --- | --- |
-| 73 | Echo zones | Works | The kind `echo_zone`: `starter/tests/things.rs`: `steps_ring_inside_an_echo_zone_and_the_state_of_the_game_does_not_know`; the ring is measured in `tickora-audio/tests/echo.rs`: `an_echo_falls_by_sixty_decibels_in_the_time_the_zone_asks_for`. No level of the starter has one, and nobody has listened yet |
-| 74 | Music that reacts | Partly | No starter level has music, and no test plays a game with it. A text file of layers that the level names: `tickora-assets/tests/music.rs`: `a_text_file_sets_the_layers_the_tempo_and_the_times`; `tickora-audio/tests/music.rs`: `a_hunt_brings_its_layer_in_on_the_very_sample_of_the_next_beat`; `tickora-objects/tests/echoing.rs`: `the_mood_follows_the_creature_and_the_level_names_its_music`. The starter plays it and brings none, no test plays a whole game with one, and long pieces are held in memory |
+| 73 | Echo zones | Works | The kind `echo_zone`: `starter/tests/things.rs`: `steps_ring_inside_an_echo_zone_and_the_state_of_the_game_does_not_know`; the ring is measured in `tickora-audio/tests/echo.rs`: `an_echo_falls_by_sixty_decibels_in_the_time_the_zone_asks_for`. The starter's `stone_hall` has one: `starter/tests/stone_hall.rs`: `his_steps_ring_in_the_hall_and_not_in_the_small_room`. Nobody has listened yet |
+| 74 | Music that reacts | Works | A hunt in the starter's `hunting_room` is played and its music measured: `starter/tests/hunting_room.rs`: `the_music_has_another_layer_in_a_hunt_and_is_louder_the_nearer_the_danger`. A text file of layers that the level names: `tickora-assets/tests/music.rs`: `a_text_file_sets_the_layers_the_tempo_and_the_times`; `tickora-audio/tests/music.rs`: `a_hunt_brings_its_layer_in_on_the_very_sample_of_the_next_beat`; `tickora-objects/tests/echoing.rs`: `the_mood_follows_the_creature_and_the_level_names_its_music`. Its two layers are blows that were there already, no music was chosen, and nobody has listened yet. Long pieces are held in memory |
 | 75 | Mixer with sliders | Works | A player of a new game has Volume, Music, Effects and Voices (`starter/src/screens.rs`): `starter/tests/mix.rs`: `the_sliders_change_their_own_sounds_and_no_others`; music and its own slider in `tickora-audio/tests/levels.rs`; an agent hears a mix with `tickora_listen` (`tickora-mcp/tests/mixer.rs`). The starter brings no music and no voice |
 | 76 | 3D sound for headphones | Works | A setting of the player, off at first. `tickora-audio/tests/headphones.rs`: `a_sound_behind_differs_from_the_same_sound_in_front_only_with_headphones_on`, and above against below; the starter: `starter/tests/mix.rs`: `with_headphones_on_a_sound_overhead_changes_as_the_player_looks_up`. One model of a head for everybody, and nobody has listened yet (`docs/design/headphones.md`) |
 | 77 | Sounds put together in a settings panel | Partly | A placed sound has loop, loudness, reach and volume in Details. Variations and the choice among takes exist only in Rust (`tickora-audio/src/bank.rs`) |
@@ -175,7 +175,7 @@ Climbing is row 23, levers and wheels rows 31 and 32, breakables row 36.
 | 104 | TTF and OTF | Works | See 80 |
 | 105 | CSV tables | None | The one CSV reader is for a layout of pieces (`tickora-assets/src/layout.rs`) |
 | 106 | A website with a written guide | Partly | The guide is `docs/making-a-game.md`. The repository has no site |
-| 107 | A sample room per feature that is also a test | Partly | Eight levels in the starter with tests (`cellar`, `small_room`, `store_room`, `workshop`, `hanging_room`, `machine_room`, `graph_room`, `empty_room`), the sample `samples/fear` and the game `rooms`. Not one for each feature |
+| 107 | A sample room per feature that is also a test | Partly | Sixteen levels in the starter with tests (`cellar`, `small_room`, `store_room`, `workshop`, `hanging_room`, `machine_room`, `graph_room`, `empty_room`, `hiding_room`, `drop_room`, `breaking_room`, `dust_room`, `glass_room`, `mirror_room`, `stone_hall`, `hunting_room`), the sample `samples/fear` and the game `rooms`. Not one for each feature |
 | 108 | A timeline window for cutscenes | None | `tickora-play/src/timeline.rs` is a list of cues for Rust, not a window |
 | 109 | Simple shapes for building rooms, with holes cut in them | Works | `tickora-editor/tests/shapes.rs`, `tickora-shapes/tests/cutting.rs`, and the starter's `a_room_of_simple_shapes_is_walked_through_its_doorway_and_up_its_stairs` |
 
@@ -241,7 +241,6 @@ Each of these needs something run, which was not allowed while this was written.
 | Question | Command |
 | --- | --- |
 | Do the tests named above pass? | Read the last run of `ci` on `main`: `gh run list --workflow ci --branch main` |
-| Does a decal placed in a starter level show in the played game? | Place one in `small_room`, then `cargo run --release -- --start small_room` in a new game |
 | Does a package made on `main` run on a computer without Rust? | `gh workflow run package.yml --ref main` |
 | Is the list of tools really 45? | `cargo test -p tickora-mcp --test session tools_list_exposes_every_tool_with_object_schemas` |
 | Does a real controller work? | `cargo run --release -p coal-mine --features controllers`, with one plugged in |

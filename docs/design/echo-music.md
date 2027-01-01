@@ -146,6 +146,6 @@ Built as the first option of each. None is an ADR.
 
 - Nobody has listened yet. The numbers are right; whether a room sounds like a room is for ears.
 - The coal mine is unchanged: it names no zone and no music.
-- No level of the starter has a zone or music. A zone is an object with a state, so it would change the pinned hashes of `store_room` and `hanging_room`; and no music has been chosen.
+- The music of the starter's `hunting_room` is made of two blows that were there already, `thud_hard` and `wood_break`, because both are 0.8 seconds long. It shows how layers work; no music has been chosen. Its `stone_hall` has a zone. A zone is an object with a state, so one in `store_room` or `hanging_room` would change their pinned hashes.
 - Music is kept in memory as whole samples: 8 bytes for each sample in stereo, so one layer of 3 minutes takes about 70 MB. Reading it from the disk while it plays is the next step if long pieces are wanted.
 - MP3 files often begin and end with a little silence, which would be heard at the loop. It was not measured here; WAV or FLAC is the safe choice for a layer.

@@ -25,7 +25,7 @@ The menu's "Controls" page changes every key and button, except Esc and the cont
 
 You save at the lantern on the barrels of the first room, and the game saves by itself the first time you come to the key and the oil. Each of the two keeps its last save, in `saves/` of the folder below.
 
-Fourteen levels come with it. `cellar` is the game. `empty_room` is for building something of your own, and nothing hunts you there. The other twelve are small examples: `small_room`, won with a key, and `store_room` behind it, `workshop` with things to grab and throw, `hanging_room` with a model that moves, `machine_room` with a ladder, a lift, a lever and a wheel, `graph_room`, whose trigger runs a graph, `hiding_room`, where a creature walks its round and you hide with E, or slip into a passage it never enters, `drop_room` with a gap to jump over, a drop and a low passage, `breaking_room` with bottles, crates and boards that break, `dust_room` with dust under a lamp, smoke, steam, sparks, drips and embers, `glass_room` with a wall of glass, bottles and a dirty pane, and `mirror_room` with an old mirror, a clean one and a lamp opposite. `--start` opens one of them:
+Sixteen levels come with it. `cellar` is the game. `empty_room` is for building something of your own, and nothing hunts you there. The other fourteen are small examples: `small_room`, won with a key, and `store_room` behind it, `workshop` with things to grab and throw, `hanging_room` with a model that moves, `machine_room` with a ladder, a lift, a lever and a wheel, `graph_room`, whose trigger runs a graph, `hiding_room`, where a creature walks its round and you hide with E, or slip into a passage it never enters, `drop_room` with a gap to jump over, a drop and a low passage, `breaking_room` with bottles, crates and boards that break, `dust_room` with dust under a lamp, smoke, steam, sparks, drips and embers, `glass_room` with a wall of glass, bottles and a dirty pane, `mirror_room` with an old mirror, a clean one and a lamp opposite, `stone_hall`, whose walls are lit by baked light, with stains and an echo, and `hunting_room`, where a hunter walks its round and the music follows what it does. `--start` opens one of them:
 
 ```
 cargo run --release -- --start empty_room
@@ -143,7 +143,7 @@ Whether you push loose things by walking and weigh on them is `pushes_things` of
 
 Music that follows the creatures is a text file in `assets/music`, named by the `music` of the level's world. `docs/design/echo-music.md` of the engine shows one.
 
-The functions are in a file beside the level with the same name, such as `levels/small_room.rhai`, and those for every level in `scripts/`. A function that fails while you play is named in the terminal and in `log.txt`, once for each mistake, and the game goes on. The game draws the 12 nearest lights of each kind, two of them with shadows.
+The functions are in a file beside the level with the same name, such as `levels/small_room.rhai`, and those for every level in `scripts/`. A function that fails while you play is named in the terminal and in `log.txt`, once for each mistake, and the game goes on. What is wrong with a level, such as a missing model or a mistake in its script, is named in both as the level opens. The game draws the 12 nearest lights of each kind, two of them with shadows.
 
 ## How it looks
 
