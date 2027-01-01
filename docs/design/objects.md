@@ -659,6 +659,19 @@ Saves and recorded games: the lowest floor is written and hashed as before there
 
 One limit stays: where a stair or a ramp is open at its side, the squares at its edge may have no points, as next to any ledge. Make it at least 120 cm wide.
 
+| Points, on one floor | Search for them | Map built | First way | Ten steps of a known way | Tick of a simple creature | Tick of a hunter |
+| --- | --- | --- | --- | --- | --- | --- |
+| 918, before | 55 ms | 0.16 ms | 31 µs, 49 steps | 1.5 µs | 56 µs | 57 µs |
+| 918, now | 42 ms | 0.53 ms | 41 µs | 1.9 µs | 30 µs | 26 µs |
+| 8,667, before | 584 ms | 1.3 ms | 279 µs, 933 steps | 0.9 µs | 62 µs | 114 µs |
+| 8,667, now | 701 ms | 3.4 ms | 435 µs | 1.1 µs | 38 µs | 39 µs |
+| 33,337, before | 2,343 ms | 7.3 ms | 2.3 ms, 3,861 steps | 1.8 µs | 54 µs | 384 µs |
+| 33,337, now | 1,861 ms | 13.3 ms | 1.6 ms | 1.0 µs | 36 µs | 40 µs |
+
+One run of each on a computer that did other work too, so differences under a third say little. The map takes two to three times as long to build, once as a level opens, which is under 1% of the search before it. A hunter no longer floods the whole map every tick. `cargo test --release -p tickora-objects --test way_cost -- --ignored --nocapture` measures it again.
+
+`crates/tickora-objects/tests/two_floors.rs` has a house and a bridge with both minds; `templates/starter/tests/two_floors.rs` and `scenarios/two_floors.json` play the level `two_floors`.
+
 ### Item
 
 A thing for the pack: a fuse, a crowbar, a piece of cloth. What it is stands in its own file, `items/<name>.item.json`; see `levels.md`, "Items".

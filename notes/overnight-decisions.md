@@ -1831,3 +1831,13 @@ On `overnight/mirrors`, `docs/design/mirrors.md`. "Amnesia" is the public source
 | `clear` when it is left out | a. 0.95, as on glass (recommended: a thin film of dust). b. 1, a perfect one | a | Not applicable | `Material::mirror` in `surface.rs` |
 | The player's switch | a. On and off, off is dull metal (recommended, as `surfaces.md` planned). b. None until a card is measured | a | On and off: `WorldReflection` in `LuxConfigHandler.cpp` | `Field::Mirrors` |
 | A dirty mirror of the starter | a. Painted by `tools/mirror_dirt` (recommended: same bytes again). b. A scanned picture with CC0 | a | Not applicable | `mirror_dirt.png` |
+
+## Creatures on floors above each other (open, for Felipe)
+
+On `overnight/two-floors`, `docs/design/objects.md`, "Floors above each other". "Amnesia" is its public source.
+
+| Question | Options | Taken, and why | Amnesia | Undo |
+| --- | --- | --- | --- | --- |
+| A noise on the floor above | a. Its distance counts the height, the floor muffles nothing (recommended: simple, and as Amnesia does). b. A floor or wall between also makes it quieter, which changes every recorded game with a creature. c. Only the way on foot counts | a | a: `BroadcastEnemySoundMessage` in `LuxMap.cpp` takes the straight distance | `away` in `nav.rs` |
+| A player on a floor it cannot walk to, heard from below | a. It goes to the place under him and searches there, as before (recommended: he hears it below him). b. It ignores him | a | Not looked up | `tile_under` in `nav.rs` |
+| The edges of open stairs and ramps | a. They may have no points, so a maker builds them at least 120 cm wide (recommended for now: levels keep their hashes). b. Each joint is kept with the points, so narrow ones work too, and recordings in levels with ledges change | a | Joints are kept with each node | `walkable.rs` and `nav.rs` |
