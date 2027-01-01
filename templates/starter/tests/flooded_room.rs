@@ -174,18 +174,20 @@ impl Bot {
             self.says(Command::Lamp);
         }
         assert!(self.cellar().player::<Lamp>().on);
-        self.faces(1_100.0, 300.0);
+        self.faces(960.0, 300.0);
         self.says(FORWARD);
-        self.waits_until("the wall", 300, |bot| bot.feet()[0] > 1_090.0);
+        self.waits_until("the middle of the pool", 300, |bot| bot.feet()[1] > 290.0);
         self.says(STAND);
         self.faces(1_400.0, 300.0);
         self.says(Command::Crouch(true));
         self.wait(60);
+        self.shows("04_two_metres_before_the_opening");
+        self.says(FORWARD);
+        self.waits_until("the wall", 300, |bot| bot.feet()[0] > 1_090.0);
         self.shows("04_under_water");
         assert!(self.water().covers_his_eyes);
         assert!(!self.cellar().player::<Lamp>().on);
         assert!(self.breath() < 100.0);
-        self.says(FORWARD);
         self.waits_until("the other side", 400, |bot| bot.feet()[0] > 1_260.0);
         self.says(Command::Crouch(false));
         self.looks_at([1_450.0, 300.0, 40.0]);

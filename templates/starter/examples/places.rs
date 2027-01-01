@@ -18,6 +18,7 @@ const USUAL: (u32, u32) = (1920, 1080);
 const WARMING_FRAMES: usize = 40;
 const HELD_FRAMES: usize = 60;
 const EYES_CM: f64 = 165.0;
+const UNDER_WATER_CM: f64 = -150.0;
 const TICKS_OF_A_MINUTE: u32 = 3_600;
 
 struct View {
@@ -26,6 +27,7 @@ struct View {
     at: [f64; 2],
     yaw: f64,
     pitch: f64,
+    eye: f64,
 }
 
 const fn view(name: &'static str, level: &'static str, at: [f64; 2], yaw: f64, pitch: f64) -> View {
@@ -35,10 +37,18 @@ const fn view(name: &'static str, level: &'static str, at: [f64; 2], yaw: f64, p
         at,
         yaw,
         pitch,
+        eye: EYES_CM,
     }
 }
 
-const PLACES: [View; 34] = [
+const fn under_water(view: View) -> View {
+    View {
+        eye: UNDER_WATER_CM,
+        ..view
+    }
+}
+
+const PLACES: [View; 36] = [
     view("start", "cellar", [2_540.0, 260.0], 140.0, -8.0),
     view("hall", "cellar", [1_300.0, 1_120.0], 90.0, -4.0),
     view("way_out", "cellar", [300.0, 960.0], -90.0, 4.0),
@@ -79,6 +89,14 @@ const PLACES: [View; 34] = [
     ),
     view("hunt_left", "hunting_room", [100.0, 100.0], 40.0, 0.0),
     view("hunt_far", "hunting_room", [1_700.0, 1_300.0], -140.0, 0.0),
+    view("flooded", "flooded_room", [330.0, 300.0], 0.0, -14.0),
+    under_water(view(
+        "flooded_under",
+        "flooded_room",
+        [980.0, 300.0],
+        0.0,
+        0.0,
+    )),
 ];
 
 fn played(level: &str, lamp_is_lit: bool) -> Result<Runner<Cellar>, String> {
@@ -98,7 +116,7 @@ fn scenes(lamp_is_lit: bool) -> Result<Vec<(&'static str, Scene3)>, String> {
             let played = played(view.level, lamp_is_lit)?;
             let [x, y] = view.at;
             let eye = Eye {
-                at: [x, y, EYES_CM],
+                at: [x, y, view.eye],
                 yaw: view.yaw,
                 pitch: view.pitch,
                 movement: 1.0,

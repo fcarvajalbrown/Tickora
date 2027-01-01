@@ -282,6 +282,20 @@
       }
     },
     {
+      "id": "point_light-fr25",
+      "kind": "point_light",
+      "name": "Lamp beyond the passage",
+      "folder": "Lights",
+      "at": [1340, 300, -120],
+      "set": {
+        "attenuation_radius": 520,
+        "color": [1, 0.78, 0.5],
+        "hangs": true,
+        "intensity": 1.6,
+        "wire_length": 430
+      }
+    },
+    {
       "id": "spot_light-fr24",
       "kind": "spot_light",
       "name": "Lamp over the pool",
@@ -311,7 +325,7 @@
       "folder": "Water",
       "at": [950, 300, -140],
       "set": {
-        "clear_to": 320,
+        "clear_to": 700,
         "color": [0.045, 0.085, 0.075],
         "level": 65,
         "low_level": 65,
