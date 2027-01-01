@@ -15,6 +15,7 @@ const SAY: &str = "say";
 const MOST_ROWS_TOLD: u64 = 500;
 const USUAL_ROWS: u64 = 50;
 const ARRIVES_WITHIN: Duration = Duration::from_secs(2);
+const A_TICK_ARRIVES_WITHIN: Duration = Duration::from_secs(30);
 const LOOKS_EVERY: Duration = Duration::from_millis(50);
 const NO_EDITOR: &str = "no Tickora editor has this project open, so there is no running game to look into. Open it in the game's own editor (cargo editor in its folder) and start it with tickora_play";
 
@@ -88,6 +89,13 @@ fn asked(args: &Args) -> Result<Debug, String> {
     }
 }
 
+fn patience(what: &Debug) -> Duration {
+    match what {
+        Debug::Order(Order::NextTick) => A_TICK_ARRIVES_WITHIN,
+        _ => ARRIVES_WITHIN,
+    }
+}
+
 fn is_still_going(told: &Value, what: &Debug) -> bool {
     match what {
         Debug::Order(_) => told["on_its_way"] == true,
@@ -117,7 +125,7 @@ fn debug(desk: &mut Desk, args: &Args) -> Result<Value, String> {
         what: what.clone(),
         about: about.clone(),
     };
-    let until = Instant::now() + ARRIVES_WITHIN;
+    let until = Instant::now() + patience(&what);
     let mut told = from_json(&open.debug(&asked)?);
     asked.what = Debug::Look;
     while is_still_going(&told, &what) && told["stands"] == false && Instant::now() < until {
