@@ -45,7 +45,7 @@ fn said(command: &Command) -> Value {
     let mut said = Map::from_iter([("type".to_string(), json!(name))]);
     for (field, value) in form.unwrap().fields.iter().zip(values) {
         let name = match field {
-            Field::Whole { name, .. } | Field::Flag(name) => name,
+            Field::Whole { name, .. } | Field::Flag(name) | Field::Text { name, .. } => name,
         };
         said.insert(name.to_string(), json!(value));
     }

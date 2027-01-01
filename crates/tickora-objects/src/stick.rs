@@ -161,7 +161,7 @@ pub(crate) fn lay(world: &mut World, row: &Row, done: &ObjectProgress) {
 }
 
 impl Objects {
-    pub fn sticks_in<'a>(&self, world: &'a World, id: &str) -> Option<String> {
+    pub fn sticks_in(&self, world: &World, id: &str) -> Option<String> {
         let plan = self.plan();
         let mut areas = areas(&plan);
         let holds = |row: &Row| state_of(world, row)?.holds.clone();

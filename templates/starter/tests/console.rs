@@ -37,7 +37,9 @@ impl Typist {
     }
 
     fn frames(&mut self, count: u32) {
-        (0..count).for_each(|_| drop(self.running.frame(FRAME)));
+        for _ in 0..count {
+            self.running.frame(FRAME);
+        }
     }
 
     fn key(&mut self, code: KeyCode, pressed: bool) -> Action {

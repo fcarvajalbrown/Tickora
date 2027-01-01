@@ -62,7 +62,9 @@ impl Play {
     }
 
     fn wait(&mut self, ticks: u32) {
-        (0..ticks).for_each(|_| drop(self.runner.step(&self.log)));
+        for _ in 0..ticks {
+            self.runner.step(&self.log);
+        }
     }
 
     fn feet(&self) -> [f64; 3] {
