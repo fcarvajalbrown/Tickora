@@ -11,13 +11,14 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use support::schema::{output_schemas, validate_result};
 use support::{Client, Era, Folder};
+use tickora_core::debugging::{Caller, Cause, Mark, Moment, Ran, Values};
 use tickora_core::path::AssetPath;
 use tickora_link::{
-    Answered, Guard, LinkFile, Listener, ManyDeletes, Opened, PlayOrder, Playing, Question,
-    Questions, Request, Rule, Shared, answer,
+    Answered, Debug, Debugged, Debugging, Guard, LinkFile, Listener, ManyDeletes, Opened,
+    PlayOrder, Playing, Question, Questions, Request, Rule, Shared, answer,
 };
 use tickora_project::{
-    Author, Command, Edit, Field, Hundredths, Kinds, Named, ObjectId, Project, ProjectFolder,
+    Author, Command, Edit, Field, Hundredths, Json, Kinds, Named, ObjectId, Project, ProjectFolder,
     deletion, deletion_of_objects,
 };
 use tickora_script::renaming::renaming;
@@ -155,6 +156,7 @@ impl Stand {
                                 }
                                 stage.game.to_json()
                             }
+                            Request::Debug(asked) => debugged(asked),
                             request => {
                                 let mut guard = std::mem::take(&mut stage.guard);
                                 let reply = answer(&mut *stage, &mut guard, request).0;
@@ -237,6 +239,50 @@ impl Drop for Stand {
     fn drop(&mut self) {
         self.close();
     }
+}
+
+fn debugged(asked: &Debugging) -> Json {
+    let mark = Mark::line("levels/cellar.rhai", 3);
+    let named = vec![("knocks".to_string(), "2".to_string())];
+    let drawn = Mark::of_a_box("levels/cellar.graph.json", "drawn", "run-aaaa");
+    let now = Moment {
+        tick: 30,
+        mark: mark.clone(),
+        function: "knock".to_string(),
+        cause: Cause::default(),
+        callers: vec![Caller {
+            file: drawn.file.clone(),
+            function: "drawn".to_string(),
+            spot: Some(drawn.spot.clone()),
+        }],
+        locals: named.clone(),
+        kept: named.clone(),
+        is_marked: true,
+    };
+    let ran = [1, 2, 3].map(|tick| Ran {
+        object: "level".to_string(),
+        event: None,
+        function: Some("knock".to_string()),
+        what: "runs".to_string(),
+        is_mistake: false,
+        tick,
+        times: 1,
+    });
+    let stands = asked.what != Debug::Look;
+    Debugged {
+        is_playing: true,
+        stands,
+        ticks: 30,
+        now: Some(&now).filter(|_| stands),
+        ran: &ran,
+        marks: vec![mark, drawn],
+        values: Some(Values {
+            kept: named,
+            ..Values::default()
+        }),
+        ..Debugged::default()
+    }
+    .to_json()
 }
 
 struct Agent {
@@ -685,6 +731,35 @@ fn an_agent_starts_looks_at_and_stops_play_in_the_editor() {
     }
     let wrong = agent.refused("tickora_play", json!({ "do": "dance" }));
     assert!(wrong.contains("start, stop or look"), "{wrong}");
+}
+
+#[test]
+fn an_agent_looks_into_the_running_game_of_the_editor_and_only_there() {
+    let folder = Folder::new("debugs");
+    let mut agent = Agent::with_a_saved_project(&folder);
+    let alone = agent.refused("tickora_debug", json!({}));
+    assert!(alone.contains("tickora_play"), "{alone}");
+    let _stand = Stand::open(&folder.path());
+    let told = agent.done("tickora_debug", json!({ "rows": 2 }));
+    assert_eq!(told["now"], Value::Null);
+    let ticks: Vec<&Value> = told["ran"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| &row["tick"])
+        .collect();
+    assert_eq!(ticks, [&json!(3), &json!(2)]);
+    let told = agent.done(
+        "tickora_debug",
+        json!({ "do": "next_line", "object": "door-a" }),
+    );
+    assert_eq!(
+        (&told["now"]["line"], &told["ran"]),
+        (&json!(3), &json!([]))
+    );
+    assert_eq!(told["now"]["called_by"][0]["box"], "run-aaaa");
+    agent.refused("tickora_debug", json!({ "do": "mark", "line": 3 }));
+    agent.refused("tickora_debug", json!({ "rows": 0 }));
 }
 
 #[test]

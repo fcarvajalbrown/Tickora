@@ -315,6 +315,7 @@ fn tools_list_exposes_every_tool_with_object_schemas() {
             "tickora_set_project",
             "tickora_play",
             "tickora_package",
+            "tickora_debug",
         ]
     );
     for tool in tools {

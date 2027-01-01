@@ -39,6 +39,7 @@ pub fn output(tool: &str) -> Option<Value> {
         "tickora_new_project" => linkable(new_project()),
         "tickora_delete_file" | "tickora_set_project" | "tickora_bring_back" => linkable(asked()),
         "tickora_play" => linkable(playing()),
+        "tickora_debug" => linkable(debugged()),
         "tickora_package" => linkable(packing()),
         "tickora_undo" | "tickora_redo" => linkable(taken_step()),
         "tickora_save_project" => linkable(saved_project()),
@@ -908,6 +909,57 @@ fn playing() -> Value {
             "broke": nullable(text()),
         }),
         &["answer", "question"],
+    )
+}
+
+fn debugged() -> Value {
+    let named = || json!({ "type": "object", "additionalProperties": text() });
+    let place = || {
+        json!({
+            "file": text(),
+            "line": nullable(count()),
+            "function": nullable(text()),
+            "box": nullable(text()),
+        })
+    };
+    let mut now = place();
+    now["tick"] = count();
+    now["object"] = text();
+    now["event"] = nullable(text());
+    now["who"] = nullable(text());
+    now["called_by"] = list(object(place(), &[]));
+    now["locals"] = named();
+    now["kept"] = named();
+    let ran = object(
+        json!({
+            "tick": count(),
+            "object": text(),
+            "event": nullable(text()),
+            "function": nullable(text()),
+            "what": text(),
+            "mistake": flag(),
+            "times": count(),
+        }),
+        &[],
+    );
+    let values = object(
+        json!({ "kept": named(), "readings": named(), "items": named(), "meters": named() }),
+        &[],
+    );
+    object(
+        json!({
+            "playing": flag(),
+            "stands": flag(),
+            "on_its_way": flag(),
+            "ticks": count(),
+            "now": nullable(object(now, &[])),
+            "ran": list(ran),
+            "marks": list(object(place(), &[])),
+            "values": nullable(values),
+            "said": nullable(text()),
+            "refused": nullable(text()),
+        }),
+        &[],
     )
 }
 

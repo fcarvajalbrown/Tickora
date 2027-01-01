@@ -10,11 +10,11 @@ use tickora_level::{
     Added, NOTHING_ADDED, ProjectAssets, Source, add_placed_models, material_texts,
 };
 use tickora_link::{
-    Client, Content, Failed, Guard, LinkFile, ManyDeletes, PlayOrder, Playing, Question, Questions,
-    Reply, Rule, State, deletes, settings_of_the_person, without_mark,
+    Client, Content, Debugging, Failed, Guard, LinkFile, ManyDeletes, PlayOrder, Playing, Question,
+    Questions, Reply, Rule, State, deletes, settings_of_the_person, without_mark,
 };
 use tickora_project::{
-    Author, Backups, By, Command, Edit, GRAPH_ENDING, Hundredths, ITEM_ENDING, Kinds, Level,
+    Author, Backups, By, Command, Edit, GRAPH_ENDING, Hundredths, ITEM_ENDING, Json, Kinds, Level,
     MATERIAL_ENDING, METER_ENDING, Named, ObjectId, Project, ProjectFolder, SCRIPT_ENDING, Step,
     Why, check_takes_no_file_away, level_of, project_kinds, read_light_text,
 };
@@ -788,6 +788,17 @@ impl OpenProject {
                 }
                 Err(failed) => return Err(reason(failed)),
             }
+        }
+    }
+
+    pub fn debug(&mut self, asked: &Debugging) -> Result<Json, String> {
+        let linked = self.link.as_mut().ok_or(NO_EDITOR_NOW)?;
+        match linked.client.debug(asked) {
+            Err(Failed::Lost(_)) => {
+                self.lost();
+                Err(NO_EDITOR_NOW.to_string())
+            }
+            told => told.map_err(reason),
         }
     }
 

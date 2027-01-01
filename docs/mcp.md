@@ -1,6 +1,6 @@
 # The MCP server
 
-Tickora's MCP server is a program that talks JSON-RPC over stdin and stdout. A client starts it, calls its tools and stops it by closing stdin. There are two binaries with the same commands: `tickora-mine-mcp` serves the coal mine and the two built-in hosts, `tickora-mcp` only the built-in ones. Both have the same 46 tools: 15 play, look at, listen to and save a running game, and 31 work on a project: its files, its settings, Play in the editor and its package. The scenario commands are in `docs/scenarios.md` and the screenshot arguments in `docs/screenshots.md`.
+Tickora's MCP server is a program that talks JSON-RPC over stdin and stdout. A client starts it, calls its tools and stops it by closing stdin. There are two binaries with the same commands: `tickora-mine-mcp` serves the coal mine and the two built-in hosts, `tickora-mcp` only the built-in ones. Both have the same 47 tools: 15 play, look at, listen to and save a running game, and 32 work on a project: its files, its settings, Play in the editor and its package. The scenario commands are in `docs/scenarios.md` and the screenshot arguments in `docs/screenshots.md`.
 
 ## Build once, then register the binary
 
@@ -230,6 +230,7 @@ Every action of the editor, by where it is, beside the tool that does the same. 
 | *Creature Minds*, *Only the Chosen Creature* and their panel | `minds` of `tickora_screenshot`, and `tickora_creatures`, for the game the agent plays itself. It does not look into the game that a person plays |
 | *Icons* | `marks` in the answer: the pixel of each object without a model |
 | *Play*, *Stop* | `tickora_play` |
+| *Debugger*, and marks in the *Script* panel | `tickora_debug`, see [live-debugging.md](design/live-debugging.md) |
 | *Play in Window* | `tickora_play` with `"in": "window"`. The person is asked |
 
 ### On purpose only a person

@@ -158,7 +158,8 @@ pub fn validate_result(
     Ok(())
 }
 
-const NEEDS_A_GAME_OR_AN_EDITOR: [&str; 6] = [
+const NEEDS_A_GAME_OR_AN_EDITOR: [&str; 7] = [
+    "tickora_debug",
     "tickora_bring_back",
     "tickora_new_project",
     "tickora_delete_file",
