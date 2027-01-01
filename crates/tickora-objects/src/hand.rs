@@ -1,13 +1,13 @@
 use tickora_core::ecs::World;
-use tickora_physics::{GrabTuning, Way};
+use tickora_physics::Way;
 use tickora_play::interact::{Prompt, View, looked_at};
 
 use crate::plan::{Body, Plan, Row};
 use crate::stages::{Objects, Seen};
 use crate::volume::Volume;
 use crate::{
-    climb, crank, door, exit, hiding, hung, item, key, lamp, lift, loose, note, oil, saving,
-    trigger,
+    cart, climb, crank, door, exit, hiding, hung, item, key, lamp, lift, loose, note, oil, rope,
+    saving, trigger,
 };
 
 pub(crate) struct Offer {
@@ -35,9 +35,11 @@ fn offer(objects: &Objects, world: &World, plan: &Plan, row: &Row) -> Option<Off
         Body::Crank(crank) => crank::offer(world, row, crank),
         Body::Lift(lift) => lift::offer(world, row, lift),
         Body::Spot(spot) => hiding::offer(spot),
+        Body::Rope(it) => rope::offer(world, row, it),
+        Body::Cart(it) => cart::offer(world, row, it),
         Body::Loose(_) if objects.is_broken(&row.id) => None,
         Body::Loose(it) => {
-            let is_heavy = GrabTuning::default().way_to_move(it.weight) == Way::Drag;
+            let is_heavy = it.grab_tuning().way_to_move(it.weight) == Way::Drag;
             loose::offer(world, row, it, is_heavy)
         }
         Body::Sound(_)
@@ -47,6 +49,7 @@ fn offer(objects: &Objects, world: &World, plan: &Plan, row: &Row) -> Option<Off
         | Body::NoGo(_)
         | Body::Node(_)
         | Body::Water(_)
+        | Body::Rail
         | Body::Particles
         | Body::Other => None,
     }

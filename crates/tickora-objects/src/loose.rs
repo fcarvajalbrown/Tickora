@@ -4,8 +4,8 @@ use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
 use tickora_core::noise::Location;
 use tickora_physics::{
-    Body as Pose, BodySetup, PhysicalMaterial, PhysicsError, PhysicsWorld, Placed, Placement,
-    Rotation, Shape,
+    Body as Pose, BodySetup, GrabTuning, PhysicalMaterial, PhysicsError, PhysicsWorld, Placed,
+    Placement, Rotation, Shape, Wheels,
 };
 use tickora_play::Prompt;
 
@@ -17,6 +17,10 @@ use crate::volume::Volume;
 const FALLEN_OUT_CM: i32 = 3_000;
 const FALLING: Fx = Fx::from_int(500);
 const SLOW: Fx = Fx::from_int(300);
+const DECK_IS_THICK: Fx = Fx::from_int(5);
+const HANDLE_IS_THICK: Fx = Fx::from_int(4);
+const WHEELS_AT: Fx = Fx::from_raw(Fx::ONE.raw() / 10 * 7);
+const ROLLED_BY_HAND: Fx = Fx::from_int(200);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LooseState {
@@ -38,6 +42,7 @@ pub(crate) struct LoosePlan {
     pub hard_hit_sound: String,
     pub is_fixed: bool,
     pub breaking: Option<Box<BreakPlan>>,
+    pub wheels: Option<Wheels>,
 }
 
 impl Component for LooseState {
@@ -110,7 +115,77 @@ impl LoosePlan {
             hard_hit_sound: row.text("hard_hit_sound"),
             is_fixed,
             breaking: BreakPlan::new(row),
+            wheels: None,
         }
+    }
+
+    pub fn trolley(row: &Row) -> LoosePlan {
+        let two = Fx::from_int(2);
+        let [x, y, z] = row.size().map(|side| side.to_fx() / two);
+        let deck = row.number("deck_height").to_fx();
+        let thick = DECK_IS_THICK.min(deck / two);
+        let wheel = (row.number("wheel_size").to_fx() / two).min((deck - thick).max(Fx::ONE));
+        let none = Fx::ZERO;
+        let part = |half: Location, middle: Location| Placed {
+            shape: Shape::Box { half },
+            place: Placement::at(middle),
+        };
+        let bar = HANDLE_IS_THICK / two;
+        let mut shapes = vec![part(
+            Location::new(x, y, thick / two),
+            Location::new(none, none, deck - thick / two),
+        )];
+        let high = (z * two - deck) / two;
+        if high > HANDLE_IS_THICK {
+            shapes.extend([Fx::ONE, -Fx::ONE].map(|side| {
+                part(
+                    Location::new(bar, bar, high),
+                    Location::new(bar - x, (y - bar) * side, deck + high),
+                )
+            }));
+            shapes.push(part(
+                Location::new(bar, y, bar),
+                Location::new(bar - x, none, z * two - bar),
+            ));
+        }
+        let bare = LoosePlan::new(row);
+        LoosePlan {
+            setup: BodySetup {
+                material: bare.setup.material.clone(),
+                ..BodySetup::loose(shapes, bare.weight)
+            },
+            wheels: Some(Wheels {
+                ahead: x * WHEELS_AT,
+                aside: (y - wheel / two).max(Fx::ONE),
+                radius: wheel,
+                rolls: row.share("rolls"),
+                grips: row.share("grips"),
+            }),
+            ..bare
+        }
+    }
+
+    pub fn grab_tuning(&self) -> GrabTuning {
+        let usual = GrabTuning::default();
+        if self.wheels.is_none() {
+            return usual;
+        }
+        GrabTuning {
+            lifts_up_to: Fx::ZERO,
+            drag_speed: ROLLED_BY_HAND,
+            ..usual
+        }
+    }
+
+    pub fn top(&self, pose: &Pose) -> Location {
+        let axes = pose.place.turn.axes();
+        let up = axes.turn(Location::new(
+            Fx::ZERO,
+            Fx::ZERO,
+            self.half.z * Fx::from_int(2),
+        ));
+        let at = pose.place.at;
+        Location::new(at.x + up.x, at.y + up.y, at.z + up.z)
     }
 
     pub fn half(&self) -> Location {
@@ -155,7 +230,12 @@ impl LoosePlan {
     }
 
     fn put_down(&self, entity: Entity, physics: &mut PhysicsWorld) -> Result<(), PhysicsError> {
-        physics.spawn_body(entity, self.setup.clone(), self.place)?;
+        match &self.wheels {
+            Some(wheels) => {
+                physics.spawn_on_wheels(entity, self.setup.clone(), self.place, wheels)?;
+            }
+            None => physics.spawn_body(entity, self.setup.clone(), self.place)?,
+        }
         physics.listen_to(entity)
     }
 

@@ -9,6 +9,7 @@ use crate::light_kind::light_box;
 use crate::machine_kinds::{ladder, ledge, lever, lift, wheel};
 use crate::number::Hundredths;
 use crate::particle_kinds::{particles, presets};
+use crate::rope_kinds::{cart, rail, rope, trolley};
 use crate::text_file::MATERIAL_ENDING;
 use crate::water_kind::water;
 use tickora_core::limits::{
@@ -607,7 +608,7 @@ fn door() -> Result<Kind, String> {
     .map(Kind::upright)
 }
 
-fn held(kind: Kind) -> Result<Kind, String> {
+pub(crate) fn held(kind: Kind) -> Result<Kind, String> {
     kind.event("grabbed", "The player took hold of it")?
         .event(
             "let_go",
@@ -1600,6 +1601,10 @@ pub(crate) fn all() -> Result<Kinds, String> {
         lever()?,
         wheel()?,
         water()?,
+        rope()?,
+        rail()?,
+        cart()?,
+        trolley()?,
         Kind::new("prefab", "A ready-made group of objects; no game draws or plays it yet").needs(
             "file",
             Type::asset(&[".prefab.json"]),

@@ -223,7 +223,7 @@ fn a_kind_file_with_a_mistake_is_told_and_the_project_opens() {
         ),
         (
             kind("").replace("\"door\"", "\"dor\""),
-            "found \"dor\"; there are animated_mesh, area, arrival, box_shape, checkpoint, creature, cylinder_shape",
+            "found \"dor\"; there are animated_mesh, area, arrival, box_shape, cart, checkpoint, creature, cylinder_shape",
         ),
         (
             kind("").replace("\"door\"", "\"tiles\""),
@@ -358,6 +358,10 @@ fn an_object_of_a_name_the_engine_took_says_what_to_rename() {
         ("trigger", r#""size": 3"#, kind("trigger")),
         ("echo_zone", r#""ring": "long""#, kind("echo_zone")),
         ("water", r#""waves": "high""#, kind("water")),
+        ("rope", r#""length": "high""#, kind("rope")),
+        ("rail", r#""gauge": "high""#, kind("rail")),
+        ("cart", r#""weight": "high""#, kind("cart")),
+        ("trolley", r#""weight": "high""#, kind("trolley")),
         ("light_box", r#""bevel": "wide""#, kind("light_box")),
         ("dust", r#""amount": "thick""#, kind("dust")),
         ("particles", r#""life": "long""#, kind("particles")),

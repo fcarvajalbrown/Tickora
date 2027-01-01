@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::rc::Rc;
 
 use serde::{Deserialize, Serialize};
-use tickora_core::ecs::{Component, World};
+use tickora_core::ecs::{Component, Entity, World};
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
 use tickora_core::noise::{Location, Noise};
@@ -44,8 +44,8 @@ use crate::trigger::TriggerState;
 use crate::waiting::{Call, CalledBy, MOST_PUT_OFF, MOST_WAITING, ticks};
 use crate::way::Solids;
 use crate::{
-    animation, crank, creature, door, exit, hung, item, key, lamp, lift, note, oil, saving, sound,
-    trigger, water,
+    animation, cart, crank, creature, door, exit, hung, item, key, lamp, lift, note, oil, rail,
+    rope, saving, sound, trigger, water,
 };
 
 const CREATURE: &str = "creature";
@@ -183,6 +183,7 @@ pub struct Objects {
     items: Rc<Items>,
     pub(crate) absent: BTreeSet<String>,
     pub(crate) is_followed: bool,
+    pub(crate) rides: Option<Entity>,
     points: Points,
 }
 
@@ -277,6 +278,9 @@ impl Objects {
             | Body::NoGo(_)
             | Body::Node(_)
             | Body::Water(_)
+            | Body::Rope(_)
+            | Body::Cart(_)
+            | Body::Rail
             | Body::Particles
             | Body::Other => {
                 self.note(row, None, "cannot be used");
@@ -292,7 +296,10 @@ impl Objects {
     ) -> Result<Vec<Warning>, String> {
         let (points, warnings) = Points::find(&self.plan, solids, world, seed)?;
         self.points = points;
-        Ok(warnings)
+        Ok(warnings
+            .into_iter()
+            .chain(self.plan.about_the_tracks())
+            .collect())
     }
 
     pub(crate) fn points_mut(&mut self) -> &mut Points {
@@ -404,9 +411,11 @@ impl Objects {
                 }
                 Body::Loose(plan) => plan.stand(row, physics)?,
                 Body::Lift(plan) => plan.stand(row, physics)?,
+                Body::Cart(plan) => plan.stand(world, row, physics)?,
                 _ => {}
             }
         }
+        self.tie_the_ropes(world, physics)?;
         Ok(())
     }
 
@@ -551,6 +560,7 @@ impl Objects {
         self.plan.rows.iter().filter_map(|row| match &row.body {
             Body::Sound(plan) => sound::playing(world, row, plan),
             Body::Lift(plan) => lift::playing(world, row, plan),
+            Body::Cart(plan) => cart::playing(world, row, plan),
             _ => None,
         })
     }
@@ -1199,6 +1209,27 @@ impl Objects {
                     self.note(row, None, &what);
                 }
             },
+            Body::Rope(plan) => match rope::act(self, world, row, plan, action, who) {
+                Ok(changed) => self.note_action(row, action, changed),
+                Err(why) => {
+                    let what = format!("{action}: nothing happens, {why}");
+                    self.note(row, None, &what);
+                }
+            },
+            Body::Rail => match rail::act(self, world, row, action, who) {
+                Ok(changed) => self.note_action(row, action, changed),
+                Err(why) => {
+                    let what = format!("{action}: nothing happens, {why}");
+                    self.note(row, None, &what);
+                }
+            },
+            Body::Cart(plan) => match cart::act(world, row, plan, action, who) {
+                Ok(changed) => self.note_action(row, action, changed),
+                Err(why) => {
+                    let what = format!("{action}: nothing happens, {why}");
+                    self.note(row, None, &what);
+                }
+            },
             Body::Key(plan) => {
                 let changed = key::take(self, world, row, plan, who);
                 self.note_action(row, action, changed);
@@ -1315,6 +1346,16 @@ impl Objects {
         }
         if matches!(row.body, Body::Water(_)) && reading != "is_on" {
             return water::answer(world, row, reading).ok_or_else(lacks);
+        }
+        let own = match &row.body {
+            Body::Rope(plan) => rope::answer(world, row, plan, reading),
+            Body::Cart(_) if reading == "is_ridden" => Some(Kept::Flag(self.rides == row.entity)),
+            Body::Cart(plan) => cart::answer(world, row, plan, reading),
+            Body::Rail if reading == "is_aside" => rail::answer(world, row),
+            _ => None,
+        };
+        if let Some(answer) = own {
+            return Ok(answer);
         }
         let answer = match (reading, &row.body) {
             ("is_on", _) => Some(row.is_on(world)),

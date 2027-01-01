@@ -11,12 +11,13 @@ use tickora_core::noise::Location;
 use tickora_core::save::SaveError;
 use tickora_physics::PhysicsWorld;
 use tickora_project::{
-    ANIMATED_MESH, HIDING_SPOT, Hundredths, Kind, Line, NO_GO_AREA, Object, ObjectId, PARTICLES,
-    PATH_NODE, Type, Value, WATER,
+    ANIMATED_MESH, CART, HIDING_SPOT, Hundredths, Kind, Line, NO_GO_AREA, Object, ObjectId,
+    PARTICLES, PATH_NODE, RAIL, ROPE, TROLLEY, Type, Value, WATER,
 };
 use tickora_script::{Kept, Thing};
 
 use crate::animation::{AnimatedPlan, AnimationState};
+use crate::cart::{CartPlan, CartState};
 use crate::changing::{acts_at_once, came_later, moves_at_once};
 use crate::climb::ClimbPlan;
 use crate::crank::{CrankPlan, CrankState};
@@ -34,6 +35,8 @@ use crate::loose::{LoosePlan, LooseState};
 use crate::no_go::NoGoPlan;
 use crate::note::{NotePlan, NoteState};
 use crate::oil::{OilPlan, OilState};
+use crate::rail::{RailState, Track};
+use crate::rope::{RopePlan, RopeState};
 use crate::rounds::{NodePlan, RoundState, has_nodes};
 use crate::saving::{CheckpointPlan, CheckpointState, SavePlacePlan, SavePlaceState};
 use crate::sound::{SoundPlan, SoundState};
@@ -88,6 +91,9 @@ pub(crate) enum Body {
     NoGo(NoGoPlan),
     Node(NodePlan),
     Water(Box<WaterPlan>),
+    Rope(Box<RopePlan>),
+    Cart(Box<CartPlan>),
+    Rail,
     Particles,
     Other,
 }
@@ -112,6 +118,7 @@ pub(crate) struct Plan {
     level: Option<(Rc<Kind>, BTreeMap<String, Value>)>,
     level_lines: Vec<Run>,
     print: OnceCell<u64>,
+    pub track: Track,
 }
 
 impl Component for Placed {
@@ -228,12 +235,21 @@ impl Row {
             PATH_NODE => Body::Node(NodePlan::new(&row)),
             PARTICLES => Body::Particles,
             WATER => Body::Water(Box::new(WaterPlan::new(&row))),
+            ROPE => Body::Rope(Box::new(RopePlan::new(&row))),
+            CART => Body::Cart(Box::new(CartPlan::new(&row))),
+            TROLLEY => Body::Loose(LoosePlan::trolley(&row)),
+            RAIL => Body::Rail,
             _ => Body::Other,
         };
         row
     }
 
-    fn spawn(&mut self, world: &mut World) -> Result<(), EcsError> {
+    fn spawn(
+        &mut self,
+        world: &mut World,
+        track: &Track,
+        rope: Option<RopeState>,
+    ) -> Result<(), EcsError> {
         let entity = world.spawn();
         let kind = self.kind.base().to_string();
         let id = self.id.clone();
@@ -252,6 +268,19 @@ impl Row {
             Body::Hung(hung) => drop(world.insert(entity, hung.at_start())?),
             Body::Crank(crank) => drop(world.insert(entity, crank.at_start(self))?),
             Body::Water(water) => drop(world.insert(entity, water.at_start())?),
+            Body::Rope(_) => {
+                if let Some(rope) = rope {
+                    world.insert(entity, rope)?;
+                }
+            }
+            Body::Rail => {
+                let is_aside = self.flag("starts_aside");
+                world.insert(entity, RailState { is_aside })?;
+            }
+            Body::Cart(cart) => {
+                world.insert(entity, cart.at_start())?;
+                world.insert(entity, cart.pose_at_start(track, self))?;
+            }
             Body::Lift(lift) => {
                 world.insert(entity, lift.at_start())?;
                 world.insert(entity, LiftState::default())?;
@@ -425,6 +454,16 @@ fn join_the_wheels(rows: &mut [Row]) {
     }
 }
 
+fn lay_the_track(rows: &mut [Row]) -> Track {
+    let track = Track::of_rows(rows);
+    for row in rows.iter_mut() {
+        if let Body::Cart(cart) = &mut row.body {
+            cart.stand_on(&track, (row.at, row.turn));
+        }
+    }
+    track
+}
+
 fn tell_the_creatures_apart(rows: &[Row], world: &mut World) -> Result<(), EcsError> {
     let (spots, nodes) = (has_spots(rows), has_nodes(rows));
     if spots {
@@ -471,6 +510,7 @@ impl Plan {
             rows.push(Row::new(object, kind, setup));
         }
         join_the_wheels(&mut rows);
+        let track = lay_the_track(&mut rows);
         try_the_loose_things(&rows)?;
         if rows.iter().any(|row| matches!(row.body, Body::Creature(_))) {
             world.register::<CreatureState>();
@@ -515,6 +555,16 @@ impl Plan {
         if rows.iter().any(|row| matches!(row.body, Body::Water(_))) {
             world.register::<WaterState>();
         }
+        if rows.iter().any(|row| matches!(row.body, Body::Rope(_))) {
+            world.register::<RopeState>();
+        }
+        if rows.iter().any(|row| matches!(row.body, Body::Rail)) {
+            world.register::<RailState>();
+        }
+        if rows.iter().any(|row| matches!(row.body, Body::Cart(_))) {
+            world.register::<CartState>();
+            world.register::<tickora_physics::Body>();
+        }
         let hangs = |row: &Row| match &row.body {
             Body::Door(door) => door.hung.is_some(),
             body => matches!(body, Body::Hung(_)),
@@ -528,8 +578,15 @@ impl Plan {
                 "the level holds {working} working objects; it plays with up to {MOST_WORKING_OBJECTS}"
             ));
         }
-        for row in rows.iter_mut().filter(|row| row.kind.is_working()) {
-            row.spawn(world).map_err(|error| error.to_string())?;
+        let ropes = rows.iter().map(|row| match &row.body {
+            Body::Rope(rope) => Some(rope.at_start(&rows)),
+            _ => None,
+        });
+        let ropes: Vec<Option<RopeState>> = ropes.collect();
+        let working = rows.iter_mut().zip(ropes);
+        for (row, rope) in working.filter(|(row, _)| row.kind.is_working()) {
+            row.spawn(world, &track, rope)
+                .map_err(|error| error.to_string())?;
         }
         tell_the_creatures_apart(&rows, world).map_err(|error| error.to_string())?;
         let world_kind = kinds.world();
@@ -543,6 +600,7 @@ impl Plan {
             level: Some((Rc::new(world_kind.clone()), settings.collect())),
             level_lines: level.on().iter().map(|line| run(line, false)).collect(),
             print: OnceCell::new(),
+            track,
         })
     }
 
@@ -559,12 +617,14 @@ impl Plan {
         let rows = rows.map(|row| new(row).unwrap_or_else(|| row.clone()));
         let mut rows: Vec<Row> = rows.collect();
         join_the_wheels(&mut rows);
+        let track = lay_the_track(&mut rows);
         Plan {
             named: by_name(&rows),
             rows,
             level: self.level.clone(),
             level_lines: setup.level.on().iter().map(|it| run(it, false)).collect(),
             print: OnceCell::new(),
+            track,
         }
     }
 

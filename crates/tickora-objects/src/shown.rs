@@ -24,6 +24,7 @@ pub const SHOWN: &[&str] = &[
     "save the game",
     "shut the door",
     "start the lift",
+    "take hold",
     "take the {1}",
     "turn",
     "unlock the door",

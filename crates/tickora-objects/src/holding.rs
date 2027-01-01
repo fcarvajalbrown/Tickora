@@ -6,18 +6,20 @@ use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
 use tickora_core::noise::Location;
 use tickora_physics::{
-    Axes, Body as Pose, Channel, CharacterTuning, Eye, GrabTuning, Hold, Impact, Joint,
+    Axes, Body as Pose, Channel, CharacterTuning, Eye, GrabTuning, Hold, Impact, Joint, Passerby,
     PhysicalMaterial, PhysicsError, PhysicsWorld, QueryParams, Size, Steps, Struck, Way,
 };
 use tickora_play::mover::distance;
 use tickora_script::Thing;
 
+use crate::cart::FASTEST_BY_HAND;
 use crate::crank::{self, CrankState, Move};
 use crate::door;
 use crate::events::hash_text;
 use crate::hung::{HungPlan, HungState};
 use crate::loose::LooseState;
 use crate::plan::{Body, Row};
+use crate::rope::{self, RopeGrip};
 use crate::stages::Objects;
 
 const HOLD: &str = "hold";
@@ -40,6 +42,7 @@ const MOST_SOUNDS: usize = 6;
 const QUIETEST: Fx = Fx::from_raw(Fx::ONE.raw() / 50);
 const HARD: Fx = Fx::from_raw(Fx::ONE.raw() / 2);
 const LOUDEST: Fx = Fx::from_raw(Fx::ONE.raw() / 2 * 3);
+const STEPS_BEFORE_THE_CART: Fx = Fx::from_int(30);
 const HEARD_FROM: Fx = Fx::from_int(100);
 const HEARD_IN_FULL: Fx = Fx::from_int(500);
 const WEIGHT_IN_FULL: Fx = Fx::from_int(3);
@@ -56,6 +59,8 @@ pub(crate) enum Grip {
         farthest: Fx,
         moves: Vec<Move>,
     },
+    Rope(RopeGrip),
+    Cart,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -235,7 +240,7 @@ impl Objects {
                 );
                 return true;
             }
-            Body::Loose(_) => {
+            Body::Loose(loose) => {
                 let far = times(gaze_of(eye), Fx::from_int(REACH_CM));
                 let far = Location::new(eye.at.x + far.x, eye.at.y + far.y, eye.at.z + far.z);
                 let hit = physics.line_trace(eye.at, far, &QueryParams::on(Channel::Characters));
@@ -244,13 +249,28 @@ impl Objects {
                 let Some(focus) = hit.map(|it| it.at).or(middle) else {
                     return false;
                 };
-                let tuning = GrabTuning::default();
+                let tuning = loose.grab_tuning();
                 let hold = physics.take_hold(entity, focus, eye, feet, &tuning);
                 let Some(hold) = hold else {
                     return false;
                 };
                 Grip::Loose(hold)
             }
+            Body::Rope(it) => {
+                let Some(grip) = rope::take_hold(world, row, it, eye) else {
+                    return false;
+                };
+                Grip::Rope(grip)
+            }
+            Body::Cart(_) if stands_on == Some(entity) => {
+                self.note(
+                    row,
+                    None,
+                    "cannot be taken hold of: the player stands on it",
+                );
+                return true;
+            }
+            Body::Cart(_) => Grip::Cart,
             Body::Crank(crank) => {
                 if !crank::may_be_moved(self, world, row, crank) {
                     return true;
@@ -362,9 +382,9 @@ impl Objects {
                     physics.fling(entity, speed);
                 }
             }
-            (Grip::Hung { .. }, None) | (Grip::Round { .. }, _) => {}
+            (Grip::Hung { .. }, None) | (Grip::Round { .. } | Grip::Rope(_) | Grip::Cart, _) => {}
         }
-        let is_turned = matches!(row.body, Body::Crank(_));
+        let is_turned = matches!(row.body, Body::Crank(_) | Body::Rope(_) | Body::Cart(_));
         let event = if thrown.is_some() && !is_turned {
             "thrown"
         } else {
@@ -387,17 +407,22 @@ impl Objects {
         walk: &Walk,
     ) {
         let hand = std::mem::take(self.hand_mut());
+        self.lean_on_the_carts(world, walk);
         let Some((plan, place)) = self.held_row() else {
             return;
         };
         let row = &plan.rows[place];
         let may_be_held = !matches!(&row.body, Body::Loose(loose) if !loose.can_be_held);
         let is_there = may_be_held && row.is_on(world) && !self.has_ended();
-        let tuning = GrabTuning::default();
+        let tuning = match &row.body {
+            Body::Loose(loose) => loose.grab_tuning(),
+            _ => GrabTuning::default(),
+        };
         let steps = Steps {
             feet: walk.feet,
             wanted: walk.wanted,
         };
+        let pulls_the_cart = is_there && self.pull_the_cart(world, row, walk);
         let Some(mut held) = self.held_mut().take() else {
             return;
         };
@@ -447,7 +472,9 @@ impl Objects {
                     }
                     turned.is_some() && distance(walk.feet, crank.middle()) <= *farthest
                 }
-                (Grip::Round { .. }, _) => false,
+                (Grip::Rope(grip), Body::Rope(it)) => rope::hold_on(world, row, it, grip, eye),
+                (Grip::Cart, _) => pulls_the_cart,
+                (Grip::Round { .. } | Grip::Rope(_), _) => false,
                 (Grip::Hung { speed, farthest }, _) => match hung_of(row).zip(state) {
                     Some((hung, state)) => {
                         let at = match hung.hang.joint {
@@ -477,12 +504,31 @@ impl Objects {
         }
     }
 
+    pub(crate) fn rope_in_his_hand(&self, row: &Row) -> Option<&RopeGrip> {
+        match self.held()? {
+            Held {
+                id,
+                grip: Grip::Rope(grip),
+            } if *id == row.id => Some(grip),
+            _ => None,
+        }
+    }
+
     pub fn slowed(
         &self,
         physics: &PhysicsWorld,
         body: CharacterTuning,
         wanted: Location,
     ) -> CharacterTuning {
+        if matches!(self.held().map(|it| &it.grip), Some(Grip::Cart)) {
+            let most = self.cart_moves_at(physics, wanted);
+            return CharacterTuning {
+                walk_speed: body.walk_speed.min(most),
+                run_speed: body.run_speed.min(most),
+                crouched_speed: body.crouched_speed.min(most),
+                ..body
+            };
+        }
         let Some(Held {
             grip: Grip::Loose(hold),
             ..
@@ -521,6 +567,38 @@ impl Objects {
         lifted.into_iter().chain(left).collect()
     }
 
+    fn cart_moves_at(&self, physics: &PhysicsWorld, wanted: Location) -> Fx {
+        let held = self.in_his_hand().map(str::to_string);
+        let plan = self.plan();
+        let row = held.and_then(|id| plan.row(&id));
+        let cart = row.and_then(|row| physics.body(row.entity?));
+        let speed = cart.map_or(Fx::ZERO, |it| dot(it.velocity, unit(wanted)));
+        (speed.max(Fx::ZERO) + STEPS_BEFORE_THE_CART).min(FASTEST_BY_HAND)
+    }
+
+    fn move_what_hangs(
+        &mut self,
+        world: &mut World,
+        physics: &mut PhysicsWorld,
+        body: &CharacterTuning,
+        feet: Location,
+    ) -> Result<(), PhysicsError> {
+        if !self.has_ropes() {
+            return Ok(());
+        }
+        let him = Passerby {
+            feet,
+            radius: body.radius,
+            height: body.standing_height,
+        };
+        let others = self.creatures_standing(world).into_iter();
+        let near: Vec<Passerby> = [him]
+            .into_iter()
+            .chain(others.map(|(_, who)| who))
+            .collect();
+        self.move_the_ropes(world, physics, &near)
+    }
+
     pub fn after_physics(
         &mut self,
         world: &mut World,
@@ -529,6 +607,7 @@ impl Objects {
         feet: Location,
     ) -> Result<(), PhysicsError> {
         self.follow_the_lifts(world, physics);
+        self.move_what_hangs(world, physics, body, feet)?;
         let plan = self.plan();
         if !plan
             .rows
@@ -635,6 +714,11 @@ impl Objects {
                 hasher.write_u8(0);
                 hold.hash_into(hasher);
             }
+            Grip::Rope(grip) => {
+                hasher.write_u8(3);
+                grip.hash_into(hasher);
+            }
+            Grip::Cart => hasher.write_u8(4),
             Grip::Hung { speed, farthest } => {
                 hasher.write_u8(1);
                 speed.hash_into(hasher);

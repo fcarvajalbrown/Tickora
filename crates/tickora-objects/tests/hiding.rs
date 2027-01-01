@@ -4,7 +4,7 @@ use support::{Closures, Game, at, four_rooms, read};
 use tickora_core::fx::Fx;
 use tickora_core::noise::{Location, Noise};
 use tickora_objects::{
-    CreatureMind, CreatureState, Hidden, Prey, RoundState, SeekerState, Switched,
+    CartState, CreatureMind, CreatureState, Hidden, Prey, RoundState, SeekerState, Switched,
 };
 use tickora_physics::{CharacterInput, CharacterMovement, CharacterTuning};
 
@@ -102,6 +102,60 @@ fn no_creature_enters_a_no_go_area_though_it_hunts_through_it() {
         }
         assert!(hunted, "it never hunted {mind}");
     }
+}
+
+#[test]
+fn a_creature_walks_round_a_cart_and_hears_it_roll() {
+    let rail = |id: &str, y: i32, next: &str| {
+        format!(
+            r#"{{"id": "rail-{id}", "kind": "rail", "at": [200, {y}, 0], "set": {{"next": "{next}"}}}}"#
+        )
+    };
+    let cart = r#"{"id": "cart-a", "kind": "cart", "at": [200, 0, 0], "turn": [0, 90, 0], "set": {"loudness": 100}}"#;
+    let objects = [
+        creature([-200, 0], ""),
+        rail("a", -380, "rail-b"),
+        rail("b", 380, ""),
+        cart.to_string(),
+    ];
+    let mut game = open(&objects).among(four_rooms());
+    game.is_lit = true;
+    let mut came_near = false;
+    for tick in 0..3_000 {
+        calls(&mut game, at(330, 0, 0));
+        let it = game.creature().at;
+        let beside = [it.x - Fx::from_int(200), it.y].map(Fx::abs);
+        assert!(
+            beside[0] > Fx::from_int(60) || beside[1] > Fx::from_int(85),
+            "tick {tick}: {it:?}"
+        );
+        came_near |= it.x > Fx::from_int(260);
+    }
+    assert!(came_near, "{:?}", game.creature().at);
+
+    let mut game = open(&objects).among(four_rooms());
+    game.is_dark = true;
+    let player = at(1_300, 300, 0);
+    let mut hears = |ticks: u32, speed: Fx| {
+        for _ in 0..ticks {
+            let carts = game.world.query::<CartState>();
+            let entity = carts[0].0;
+            if let Some(cart) = game.world.get_mut::<CartState>(entity) {
+                cart.speed = speed;
+            }
+            game.objects.begin_tick(game.tick);
+            game.objects
+                .drive_lifts(&mut game.world, &mut game.physics, None)
+                .unwrap();
+            let heard: Vec<Noise> = game.objects.noises().to_vec();
+            game.step(player, None);
+            game.noises.extend(heard);
+        }
+        game.creature().at
+    };
+    let waits = hears(60, Fx::ZERO);
+    let comes = hears(240, Fx::from_int(60));
+    assert!(comes.x > waits.x + Fx::from_int(40), "{waits:?} {comes:?}");
 }
 
 #[test]

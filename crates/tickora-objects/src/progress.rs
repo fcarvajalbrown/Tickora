@@ -17,15 +17,15 @@ use crate::events::Event;
 use crate::journal::{Journal, PageRead};
 use crate::meter::{MeterProgress, MeterStates};
 use crate::pack::{Held, MOST_PLACES, Pack};
-use crate::plan::{Body, Row, Switched};
+use crate::plan::{Body, Plan, Row, Switched};
 use crate::shelf::{OpenLevel, Shelf};
 use crate::stages::{Ending, Objects};
 use crate::table::Table;
 use crate::waiting::Call;
 use crate::way::Solids;
 use crate::{
-    animation, crank, creature, door, exit, hung, item, key, lamp, lift, note, oil, saving, sound,
-    trigger, water,
+    animation, cart, crank, creature, door, exit, hung, item, key, lamp, lift, note, oil, rail,
+    rope, saving, sound, trigger, water,
 };
 
 pub const PROGRESS_VERSION: u32 = 1;
@@ -88,6 +88,8 @@ pub struct ObjectProgress {
     pub animation: Option<u8>,
     #[serde(skip_serializing_if = "is_usual")]
     pub asleep: Option<bool>,
+    #[serde(skip_serializing_if = "is_usual")]
+    pub rails: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -182,7 +184,7 @@ fn or_usual<T: Default>(read: Result<Option<T>, SaveError>, told: &mut Vec<Strin
     read.unwrap_or_default()
 }
 
-fn done_with(world: &World, row: &Row) -> Option<ObjectProgress> {
+fn done_with(plan: &Plan, world: &World, row: &Row) -> Option<ObjectProgress> {
     let on = world.get::<Switched>(row.entity?)?.on;
     let mut done = ObjectProgress {
         on: changed(on, &row.flag("enabled")),
@@ -206,6 +208,9 @@ fn done_with(world: &World, row: &Row) -> Option<ObjectProgress> {
         Body::Crank(plan) => crank::keep(world, row, plan, &mut done),
         Body::Lift(plan) => lift::keep(world, row, plan, &mut done),
         Body::Water(plan) => water::keep(world, row, plan, &mut done),
+        Body::Rope(_) => rope::keep(world, row, &mut done),
+        Body::Rail => rail::keep(world, row, &mut done),
+        Body::Cart(cart) => cart::keep(plan, world, row, cart, &mut done),
         Body::Loose(_)
         | Body::Climb(_)
         | Body::Spot(_)
@@ -243,6 +248,9 @@ fn lay_one(world: &mut World, physics: &mut PhysicsWorld, row: &Row, done: &Obje
         Body::Crank(plan) => crank::lay(world, row, plan, done),
         Body::Lift(plan) => lift::lay(world, physics, row, plan, done),
         Body::Water(plan) => water::lay(world, row, plan, done),
+        Body::Rope(plan) => rope::lay(world, row, plan, done),
+        Body::Rail => rail::lay(world, row, done),
+        Body::Cart(_) => {}
         Body::Loose(_)
         | Body::Climb(_)
         | Body::Spot(_)
@@ -257,7 +265,7 @@ impl Objects {
     pub fn progress(&self, world: &World) -> LevelProgress {
         let plan = self.plan();
         let rows = plan.rows.iter();
-        let objects = rows.filter_map(|row| Some((row.id.clone(), done_with(world, row)?)));
+        let objects = rows.filter_map(|row| Some((row.id.clone(), done_with(&plan, world, row)?)));
         let mut progress = LevelProgress {
             objects: objects.collect(),
             ..LevelProgress::default()
@@ -287,6 +295,10 @@ impl Objects {
                 Body::Door(door) => door::follow_the_wheel(world, &plan, row, door, &laid),
                 Body::Lift(lift) => {
                     lift::follow_the_wheel(world, physics, &plan, row, lift, &laid);
+                }
+                Body::Cart(cart) if laid.contains(row.id.as_str()) => {
+                    let done = &done.objects[&row.id];
+                    cart::lay(&plan, (&mut *world, &mut *physics), row, cart, done);
                 }
                 _ => {}
             }

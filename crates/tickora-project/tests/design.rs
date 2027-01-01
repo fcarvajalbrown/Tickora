@@ -121,6 +121,10 @@ fn every_setting_and_its_default_is_in_the_design() {
         ("### Lever\n", vec!["lever"]),
         ("### Wheel\n", vec!["wheel"]),
         ("### Water\n", vec!["water"]),
+        ("#### Rope\n", vec!["rope"]),
+        ("#### Rail\n", vec!["rail"]),
+        ("#### Cart\n", vec!["cart"]),
+        ("#### Trolley\n", vec!["trolley"]),
         ("### Save place\n", vec!["save_place"]),
         ("### Checkpoint\n", vec!["checkpoint"]),
     ] {

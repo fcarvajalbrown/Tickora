@@ -7,7 +7,7 @@ use tickora_core::hash::StateHasher;
 use tickora_core::noise::Location;
 use tickora_physics::{
     Body as Pose, BodySetup, Lift, Mobility, Passenger, PhysicalMaterial, PhysicsError,
-    PhysicsWorld, Placed, Placement, Rotation, Shape,
+    PhysicsWorld, Placed, Placement, Rotation, Shape, Struck,
 };
 use tickora_play::Prompt;
 use tickora_play::mover::distance;
@@ -317,12 +317,24 @@ impl Objects {
                 drive(self, open, &plan, row, lift, passenger)?;
             }
         }
+        for row in &plan.rows {
+            if let (Body::Loose(loose), Some(entity)) = (&row.body, row.entity)
+                && let Some(wheels) = &loose.wheels
+            {
+                physics.roll(entity, wheels);
+            }
+        }
+        self.rides = passenger.and_then(|him| match him.movement.floor?.struck {
+            Struck::Body(entity) => Some(entity),
+            Struck::Level => None,
+        });
+        self.drive_carts(world, physics, passenger)?;
         Ok(())
     }
 
     pub(crate) fn follow_the_lifts(&self, world: &mut World, physics: &PhysicsWorld) {
         for row in &self.plan().rows {
-            if let (Body::Lift(_), Some(entity)) = (&row.body, row.entity)
+            if let (Body::Lift(_) | Body::Cart(_), Some(entity)) = (&row.body, row.entity)
                 && let Some(pose) = physics.body(entity)
                 && let Some(kept) = world.get_mut::<Pose>(entity)
             {

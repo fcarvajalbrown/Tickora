@@ -37,6 +37,7 @@ pub mod outside;
 mod particle_kinds;
 pub mod project;
 mod read;
+mod rope_kinds;
 pub mod script;
 pub mod settings;
 mod taken;
@@ -94,6 +95,7 @@ pub use number::Hundredths;
 pub use outside::{Copied, Outside, Plan};
 pub use particle_kinds::{PARTICLE_LOOKS, PARTICLE_PRESETS, PARTICLES};
 pub use project::{Author, Change, Project, Step};
+pub use rope_kinds::{CART, RAIL, ROPE, TROLLEY};
 pub use script::{
     SCRIPT_ENDING, SCRIPT_FOLDER, graph_of, is_graph, is_shared, level_of, script_of,
 };

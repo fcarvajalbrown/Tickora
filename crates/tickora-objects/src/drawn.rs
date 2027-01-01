@@ -97,7 +97,7 @@ fn parts(world: &World, row: &Row, tick: u64) -> Option<Vec<Drawn>> {
             };
             return Some(vec![standing(row, "frame"), handle]);
         }
-        Body::Loose(_) | Body::Lift(_) => {
+        Body::Loose(_) | Body::Lift(_) | Body::Cart(_) => {
             let place = world.get::<tickora_physics::Body>(entity)?.place;
             return Some(vec![Drawn {
                 at: place.at,

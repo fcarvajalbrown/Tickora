@@ -868,6 +868,108 @@ A box full of water. Its top is where it stands when it is full. [water.md](wate
 | Meters | `"while": "under_water"` with his eyes, `"in_water"` with his feet |
 | Switched off | It is no water: nobody swims in it, and it is not drawn |
 
+### Ropes, rails and carts
+
+[ropes-and-carts.md](ropes-and-carts.md) says how they move.
+
+#### Rope
+
+Hangs from its place. It turns only about the upright axis.
+
+| Setting | Takes | Default | Meaning |
+| --- | --- | --- | --- |
+| `look` | `rope`, `chain` | `rope` | Round, or links |
+| `length` | cm, 20 to 3,000 | 200 | Longer than the way between its ends, it sags |
+| `thickness` | cm, 0.5 to 20 | 3 | Of the rope, or the width of a link |
+| `ends_at` | along, right, up in cm | 0, 0, -200 | Where its far end is at the start |
+| `far_end` | `hangs`, `fixed` | `hangs` | `fixed`: fastened where it is |
+| `holds` | a loose thing or a trolley | none | Hangs on the far end by the middle of its top. Comes before `ends_at` |
+| `by_hand` | yes or no | yes | |
+| `gives` | cm, 0 to 100 | 20 | How far it comes down at its place when it is pulled. 0 and it never tells `pulled` |
+| `slows` | percent, 0.1 to 20 | 1 | Of its speed, each tick |
+| `cuts_at` | percent, 0 to 100 | 30 | Where `cut` goes through it |
+| `color` | colour | 0.3, 0.22, 0.13 | Where it has no material |
+| `material` | material file | none | |
+| `pull_sound`, `cut_sound` | sound file | none | `cut_sound` also when it lets go |
+| `loudness` | percent, 0 to 100 | 20 | |
+
+| | |
+| --- | --- |
+| Events | `grabbed`, `let_go`, `pulled`, `cut`, `dropped` |
+| Actions | `cut`, `drop`, common |
+| Readings | `is_held`, `is_pulled`, `is_cut`, `is_loaded` |
+| State | Its points, where it is cut, whether it let go, how far it is pulled |
+| Switched off | It is not there: not drawn, and what it held falls |
+
+#### Rail
+
+A point of a track, on the floor. The rails go from it to `next`.
+
+| Setting | Takes | Default | Meaning |
+| --- | --- | --- | --- |
+| `next` | a rail | none | None ends the track |
+| `other_way` | a rail | none | Makes it a switch |
+| `starts_aside` | yes or no | no | |
+| `gauge` | cm, 20 to 300 | 60 | Between the two rails |
+| `drawn` | yes or no | yes | |
+| `rail_material`, `sleeper_material` | material file | none | |
+| `switch_sound` | sound file | none | |
+| `loudness` | percent, 0 to 100 | 30 | |
+
+| | |
+| --- | --- |
+| Events | `passed`, `switched` |
+| Actions | `switch_over`, `set_straight`, `set_aside`, common. They do nothing while a cart stands on the switch, and say so |
+| Readings | `is_aside` |
+| State | The side it is set to |
+
+#### Cart
+
+Stands on the nearest track within 100 cm of its place.
+
+| Setting | Takes | Default | Meaning |
+| --- | --- | --- | --- |
+| `model` | model file | none | None draws a plain one |
+| `shape` | `tub`, `flat` | `tub` | |
+| `size` | length, width, height in cm, from 20 | 130, 80, 90 | With its wheels, above the rails |
+| `weight` | kg, 20 to 5,000 | 200 | |
+| `by_hand` | yes or no | yes | |
+| `starts_braked` | yes or no | no | |
+| `slows` | cm a second, 1 to 500 | 15 | Lost in a second as it rolls. Holds it on one degree for each 17 |
+| `brakes` | cm a second, 10 to 3,000 | 500 | Lost besides with the brake on |
+| `fastest` | cm a second, 20 to 1,500 | 500 | |
+| `shove` | cm a second, 5 to 1,000 | 150 | |
+| `start_sound`, `moving_sound`, `stop_sound`, `bump_sound` | sound file | none | |
+| `loudness` | percent, 0 to 100 | 60 | At its fastest, and when it bumps |
+
+| | |
+| --- | --- |
+| Events | `grabbed`, `let_go`, `started`, `stopped`, `bumped`, `reached_end` |
+| Actions | `brake`, `release`, `shove_ahead`, `shove_back`, common |
+| Readings | `is_held`, `is_moving`, `is_braked`, `is_ridden`, `speed`, a number |
+| State | Where on the track, speed, brake |
+| Switched off | It stands still |
+
+#### Trolley
+
+A loose thing with four wheels: the front ones turn, the back ones do not.
+
+| Setting | Takes | Default | Meaning |
+| --- | --- | --- | --- |
+| `model` | model file | none | None draws a plain one |
+| `size` | length, width, height in cm, from 20 | 90, 55, 90 | Its handle is at its back |
+| `deck_height` | cm, 12 to 200 | 24 | |
+| `wheel_size` | cm, 6 to 80 | 14 | |
+| `weight` | kg, 5 to 1,000 | 40 | It is never lifted, only pulled |
+| `rolls` | percent, 0.1 to 100 | 2 | Of its weight, holds it back ahead |
+| `grips` | percent, 0 to 200 | 70 | Of its weight, holds its back wheels against a push from the side |
+| `physical_material` | as for a loose thing | `metal` | |
+| `can_be_held` | yes or no | yes | |
+| `hit_sound`, `hard_hit_sound` | sound file | none | |
+| `loudness` | percent, 0 to 100 | 100 | Of its blows |
+
+Events `grabbed`, `let_go`, `thrown`, `hit_hard`. Actions common. Reading `is_held`. State: as a loose thing.
+
 ### Lamp oil
 
 | Setting | Takes | Default | Meaning |
@@ -1064,6 +1166,10 @@ This is one table in `Kinds`. The editor's lists, the script's words, the boxes 
 | `lever` | `grabbed`, `let_go`, `tried_locked`, `pulled`, `pushed_back` | `lock`, `unlock`, `pull`, `push_back` | `is_held`, `is_locked`, `is_pulled` |
 | `wheel` | `grabbed`, `let_go`, `tried_locked`, `turned`, `fully_open`, `fully_shut` | `lock`, `unlock`, `open`, `shut` | `is_held`, `is_locked`, `is_open`, `is_shut`, `percent_open` |
 | `water` | `entered`, `left`, `went_under`, `came_up`, `full`, `low` | `rise`, `sink`, `stop` | `percent_full`, `is_rising`, `is_sinking`, `is_occupied`, `is_under` |
+| `rope` | `grabbed`, `let_go`, `pulled`, `cut`, `dropped` | `cut`, `drop` | `is_held`, `is_pulled`, `is_cut`, `is_loaded` |
+| `rail` | `passed`, `switched` | `switch_over`, `set_straight`, `set_aside` | `is_aside` |
+| `cart` | `grabbed`, `let_go`, `started`, `stopped`, `bumped`, `reached_end` | `brake`, `release`, `shove_ahead`, `shove_back` | `is_held`, `is_moving`, `is_braked`, `is_ridden`, `speed` |
+| `trolley` | `grabbed`, `let_go`, `thrown`, `hit_hard` | common | `is_held` |
 | `item` | `taken`, `not_taken` | `take`, `give` (one more like it), `take_away` (one like it) | `is_taken` |
 | `save_place` | `saved` | none | `times_used` |
 | `checkpoint` | `reached` | `save_now` | `is_reached` |

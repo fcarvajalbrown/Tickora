@@ -124,7 +124,7 @@ impl Objects {
         let pushes = self.plan().setting(&Thing::Level, PUSHES_THINGS);
         if pushes == Ok(Kept::Flag(true)) {
             body.among_loose_things()
-        } else if self.has_lifts() {
+        } else if self.has_lifts() || self.has_carts() {
             CharacterTuning {
                 rides: true,
                 ..body

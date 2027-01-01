@@ -7,8 +7,8 @@ use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
 use tickora_core::noise::{Location, Noise};
 use tickora_core::rng::Rng;
-use tickora_physics::PhysicsWorld;
 use tickora_physics::turn::sin_cos;
+use tickora_physics::{Passerby, PhysicsWorld};
 use tickora_play::mover::{approach, distance, footfall, heading};
 use tickora_play::stalker::{Heard, Mode, Quarry, Senses, StalkerTuning, Temper};
 use tickora_play::{
@@ -954,6 +954,29 @@ pub(crate) fn act(
         objects.raise(row, "lost", Some(Thing::Player));
     }
     true
+}
+
+impl Objects {
+    pub(crate) fn creatures_standing(&self, world: &World) -> Vec<(String, Passerby)> {
+        let Some(person) = self.points_now().person else {
+            return Vec::new();
+        };
+        let plan = self.plan();
+        let here = plan
+            .rows
+            .iter()
+            .filter(|row| matches!(row.body, Body::Creature(_)) && self.is_here(world, row));
+        let standing = here.filter_map(|row| {
+            let it = stands(world, row, &person)?;
+            let who = Passerby {
+                feet: it.feet,
+                radius: it.radius,
+                height: it.height,
+            };
+            Some((row.id.clone(), who))
+        });
+        standing.collect()
+    }
 }
 
 pub(crate) fn stands(world: &World, row: &Row, person: &Person) -> Option<Standing> {

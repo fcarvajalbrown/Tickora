@@ -6,8 +6,10 @@ use tickora_core::noise::Location;
 use tickora_play::{Nodes, Tile};
 use tickora_project::{Object, Warning};
 
+use crate::cart;
 use crate::plan::{Body, Plan, Row};
 use crate::points::{Points, Region};
+use crate::rail::Cell;
 use crate::volume::Volume;
 use crate::water::TooDeep;
 use crate::way::Person;
@@ -59,10 +61,14 @@ pub(crate) struct Closed<'a> {
     pub row: &'a Row,
     pub area: &'a NoGoPlan,
     water: Option<&'a TooDeep>,
+    under_carts: Option<(&'a Plan, &'a Cell)>,
 }
 
 impl Closed<'_> {
     pub fn is_shut(&self, world: &World, creature: &str) -> bool {
+        if let Some((plan, cell)) = self.under_carts {
+            return cart::covers(plan, world, cell);
+        }
         match self.water {
             Some(water) => water.is_shut(world, self.row),
             None => self.row.is_on(world) && self.area.keeps_out(creature),
@@ -70,6 +76,9 @@ impl Closed<'_> {
     }
 
     fn is_shut_at_the_start(&self, creature: &str) -> bool {
+        if self.under_carts.is_some() {
+            return false;
+        }
         match self.water {
             Some(water) => water.is_shut_at_the_start(self.row),
             None => self.row.flag("enabled") && self.area.keeps_out(creature),
@@ -78,7 +87,7 @@ impl Closed<'_> {
 }
 
 pub(crate) fn areas(plan: &Plan) -> impl Iterator<Item = Closed<'_>> {
-    plan.rows.iter().flat_map(|row| {
+    let of_rows = plan.rows.iter().flat_map(|row| {
         let (own, water) = match &row.body {
             Body::NoGo(area) => (Some(area), &[][..]),
             Body::Water(water) => (None, water.too_deep.as_slice()),
@@ -88,14 +97,25 @@ pub(crate) fn areas(plan: &Plan) -> impl Iterator<Item = Closed<'_>> {
             row,
             area,
             water: None,
+            under_carts: None,
         });
         let water = water.iter().map(move |water| Closed {
             row,
             area: &water.area,
             water: Some(water),
+            under_carts: None,
         });
         own.into_iter().chain(water)
-    })
+    });
+    let under_carts = plan.track.cells.iter().filter_map(|cell| {
+        Some(Closed {
+            row: plan.row(&cell.row)?,
+            area: &cell.area,
+            water: None,
+            under_carts: Some((plan, cell)),
+        })
+    });
+    of_rows.chain(under_carts)
 }
 
 pub(crate) fn holds_a_place(

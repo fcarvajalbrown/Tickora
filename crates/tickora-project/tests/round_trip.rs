@@ -181,6 +181,9 @@ fn a_thousand_levels_with_lines_come_back_with_the_same_bytes() {
                 "no_go_area",
                 "trigger",
                 "water",
+                "rope",
+                "rail",
+                "cart",
             ];
             if stand_upright.contains(&kind.name()) {
                 object.turn = Default::default();

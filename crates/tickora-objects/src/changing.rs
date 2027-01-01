@@ -112,6 +112,28 @@ pub(crate) fn acts_at_once(kind: &str, setting: &str) -> bool {
         "lever" => &["locked_text", "loudness", "springs_back", "sticks"],
         "lift" => &["called_by", "gain", "loudness", "speed"],
         "water" => &OF_EVERY_WATER,
+        "rope" => &[
+            "by_hand",
+            "color",
+            "cuts_at",
+            "gives",
+            "look",
+            "loudness",
+            "material",
+            "slows",
+            "thickness",
+        ],
+        "rail" => &[
+            "drawn",
+            "gauge",
+            "loudness",
+            "rail_material",
+            "sleeper_material",
+        ],
+        "cart" => &[
+            "brakes", "by_hand", "fastest", "loudness", "shove", "slows", "weight",
+        ],
+        "trolley" => &["can_be_held", "grips", "loudness", "rolls"],
         "wheel" => &["locked_text", "loudness"],
         "echo_zone" => &[
             "amount", "delay", "dullness", "fade", "priority", "ring", "size",

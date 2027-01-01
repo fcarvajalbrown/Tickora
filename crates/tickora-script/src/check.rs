@@ -11,13 +11,17 @@ use crate::uses::{self, Function, Thing, Use, What};
 use crate::words::{CANCELS, IS_CREATURE, IS_PLAYER, SETTING, WORDS};
 use crate::{Language, graph_uses};
 
-const PLAYS_WITHOUT_AN_END: [&str; 6] = [
+const PLAYS_WITHOUT_AN_END: [&str; 10] = [
     "point_light",
     "spot_light",
     "save_place",
     "checkpoint",
     "echo_zone",
     "water",
+    "rope",
+    "rail",
+    "cart",
+    "trolley",
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]

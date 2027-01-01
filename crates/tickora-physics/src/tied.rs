@@ -3,7 +3,8 @@ use tickora_core::ecs::Entity;
 use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
 use tickora_solver::body::{
-    body_set_angular_damping, body_set_linear_damping, create_body, destroy_body,
+    body_set_angular_damping, body_set_linear_damping, body_set_sleep_threshold, create_body,
+    destroy_body,
 };
 use tickora_solver::id::{BodyId, JointId};
 use tickora_solver::joint::{create_distance_joint, destroy_joint};
@@ -18,6 +19,8 @@ use crate::world::PhysicsWorld;
 
 const SWING_SLOWS: Real = Real::from_raw(Real::ONE.raw() / 4);
 const SPIN_SLOWS: Real = Real::from_raw(Real::ONE.raw());
+const RESTS_BELOW: Real = Real::from_raw(Real::ONE.raw() / 100);
+const OTHERS_REST_BELOW: Real = Real::from_raw(Real::ONE.raw() / 20);
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct Tied {
@@ -63,6 +66,7 @@ impl PhysicsWorld {
         let joint = create_distance_joint(&mut self.solver, &def);
         body_set_linear_damping(&mut self.solver, body, SWING_SLOWS);
         body_set_angular_damping(&mut self.solver, body, SPIN_SLOWS);
+        body_set_sleep_threshold(&mut self.solver, body, RESTS_BELOW);
         let tied = Tied {
             thing,
             joint,
@@ -83,6 +87,7 @@ impl PhysicsWorld {
         if let Some(entry) = self.bodies.get(&tied.thing).filter(|_| is_free) {
             body_set_linear_damping(&mut self.solver, entry.id, Real::ZERO);
             body_set_angular_damping(&mut self.solver, entry.id, Real::ZERO);
+            body_set_sleep_threshold(&mut self.solver, entry.id, OTHERS_REST_BELOW);
         }
         true
     }
