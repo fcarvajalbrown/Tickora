@@ -105,14 +105,7 @@ impl Things {
     pub fn open(plan: &Plan, world: &mut World, physics: &mut PhysicsWorld, seed: u64) -> Things {
         let mut objects = Objects::open(&plan.setup(), world)
             .expect("the objects of a level are tried when it is read");
-        match objects.place_creatures(world, &plan.solids, seed) {
-            Ok(warnings) => {
-                for warning in warnings {
-                    eprintln!("{}: {warning}", plan.level().name);
-                }
-            }
-            Err(reason) => eprintln!("{}: no creature moves: {reason}", plan.level().name),
-        }
+        let _ = objects.place_creatures(world, &plan.solids, seed);
         let things = Things {
             objects,
             scripts: Scripts::read(plan.project(), plan.file()),

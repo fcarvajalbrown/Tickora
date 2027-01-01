@@ -273,6 +273,8 @@ impl Game for Window {
     fn new(seed: u64, options: &Options) -> Self {
         let start = options.start.as_deref();
         let cellar = Cellar::at(seed, options.place()).unwrap_or_else(|error| panic!("{error}"));
+        level::tell_everything_anew();
+        cellar.plan().tell_what_is_wrong();
         let mut stage = Stage::new(cellar, seed);
         if let Some(start) = start {
             stage = stage.started_at(start);
@@ -614,6 +616,7 @@ impl Game for Window {
         let leaves = self.is_loading();
         self.stage.step(commands);
         if leaves {
+            self.stage.sim().plan().tell_what_is_wrong();
             self.look.take();
             self.arrived = Some(self.stage.ticks());
         }

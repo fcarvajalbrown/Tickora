@@ -2,6 +2,7 @@ use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock};
 
+use tickora_app::report::tell;
 use tickora_assets::{AssetPath, AssetSet, Folder};
 use tickora_objects::ticks_of_seconds;
 
@@ -20,7 +21,7 @@ pub static ASSETS: LazyLock<Arc<AssetSet>> = LazyLock::new(|| {
     let folder = Folder::open(own_folder()).unwrap_or_else(|error| panic!("{error}"));
     let set = AssetSet::load_what_works(&folder).with_normal_maps();
     for warning in set.warnings() {
-        eprintln!("{warning}");
+        tell(warning);
     }
     Arc::new(set)
 });

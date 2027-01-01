@@ -1,8 +1,10 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Display;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
+use tickora_app::report::tell;
 use tickora_app::words::letters_without_a_picture;
 use tickora_app::{Font, Place};
 use tickora_assets::{AssetSet, Folder};
@@ -11,7 +13,7 @@ use tickora_collision::ENDING;
 use tickora_core::ecs::World;
 use tickora_core::noise::Location;
 use tickora_core::path::AssetPath;
-use tickora_level::{BakedLight, NOTHING_ADDED, Parts, Source};
+use tickora_level::{Added, BakedLight, NOTHING_ADDED, Parts, Source, add_placed_models};
 use tickora_objects::way::Solids;
 use tickora_objects::{Ground, Objects, Setup, Words, check, taken_while_playing, words_of_a_note};
 use tickora_physics::CollisionLevel;
@@ -36,6 +38,10 @@ const FLOOR: &str = "meshes/floor.glb";
 const UNNAMED: &str = "unnamed";
 const NO_FLOOR: &str = "there is no floor to walk on: a level needs floor meshes, and their \"collision\" may not be \"none\"";
 
+thread_local! {
+    static TOLD: RefCell<BTreeSet<String>> = const { RefCell::new(BTreeSet::new()) };
+}
+
 static NOTHING_HIDDEN: BTreeSet<ObjectId> = BTreeSet::new();
 
 #[derive(Clone)]
@@ -53,6 +59,7 @@ pub struct Plan {
     project: Project,
     file: AssetPath,
     parts: PartsShown,
+    about_solids: Vec<String>,
     pub rules: Rules,
 }
 
@@ -156,10 +163,17 @@ impl Plan {
         }
         let folder = Folder::open(assets::folder()).map_err(|error| error.to_string())?;
         let opened = tickora_collision::open(solids, &level, &kinds, &folder);
-        for note in &opened.notes {
-            eprintln!("{}: {note}", level.name);
+        let name = level.name.clone();
+        match Plan::new(level, kinds, Some(opened.level)) {
+            Ok(plan) => Ok(Plan {
+                about_solids: opened.notes,
+                ..plan
+            }),
+            Err(reason) => {
+                tell_once(&name, &opened.notes);
+                Err(reason)
+            }
         }
-        Plan::new(level, kinds, Some(opened.level))
     }
 
     fn new(level: Level, kinds: Kinds, solid: Option<CollisionLevel>) -> Result<Plan, String> {
@@ -192,6 +206,7 @@ impl Plan {
                 Vec::new(),
             )?,
             parts: PartsShown::default(),
+            about_solids: Vec::new(),
             rules,
         };
         Objects::open(&plan.setup(), &mut World::new())?;
@@ -233,13 +248,16 @@ impl Plan {
         }
     }
 
-    fn find_the_ways_of_the_creatures(&self) -> Result<(), String> {
+    fn find_the_ways_of_the_creatures(&self) -> Result<Vec<Warning>, String> {
         let mut world = World::new();
         let mut objects = Objects::open(&self.setup(), &mut world)?;
-        if let Err(reason) = objects.place_creatures(&mut world, &self.solids, 0) {
-            eprintln!("{}: no creature moves: {reason}", self.level().name);
-        }
-        Ok(())
+        let placed = objects.place_creatures(&mut world, &self.solids, 0);
+        Ok(placed.unwrap_or_else(|reason| {
+            vec![Warning {
+                object: None,
+                reason: format!("no creature moves: {reason}"),
+            }]
+        }))
     }
 
     pub fn about_the_ways_of_the_creatures(&self) -> Vec<Warning> {
@@ -295,12 +313,31 @@ impl Plan {
         let (_, parts) = shown.insert(known.unwrap_or_else(|| {
             let mut parts = self.source(&assets).parts();
             parts.warnings.extend(self.warnings.iter().cloned());
-            for warning in &parts.warnings {
-                eprintln!("{}: {warning}", self.level().name);
-            }
+            parts.warnings.extend(self.about_missing_models(&assets));
+            tell_once(self.name(), &self.about_solids);
+            tell_once(self.name(), &parts.warnings);
             (assets, Arc::new(parts))
         }));
         parts.clone()
+    }
+
+    fn name(&self) -> &str {
+        let name = self.level().name.as_str();
+        if name.is_empty() {
+            self.file.as_str()
+        } else {
+            name
+        }
+    }
+
+    pub fn tell_what_is_wrong(&self) {
+        self.parts();
+    }
+
+    fn about_missing_models(&self, assets: &AssetSet) -> Vec<Warning> {
+        let mut placed = Added::default();
+        add_placed_models(self.source(assets), &mut placed);
+        placed.warnings
     }
 
     pub fn empty_scene(&self, camera: PerspectiveCamera) -> Scene3 {
@@ -316,6 +353,19 @@ impl Plan {
             added: &NOTHING_ADDED,
         }
     }
+}
+
+fn tell_once(level: &str, warnings: &[impl Display]) {
+    for warning in warnings {
+        let words = format!("{level}: {warning}");
+        if TOLD.with_borrow_mut(|told| told.insert(words.clone())) {
+            tell(words);
+        }
+    }
+}
+
+pub fn tell_everything_anew() {
+    TOLD.with_borrow_mut(BTreeSet::clear);
 }
 
 fn of_kind<'a>(level: &'a Level, kind: &'a str) -> impl Iterator<Item = &'a Object> {
@@ -617,8 +667,9 @@ pub fn open_all(place: Place) -> Result<Levels, String> {
         )
     })?;
     know_where_the_exits_lead(&mut plans, &torn);
-    for plan in plans.values() {
-        plan.find_the_ways_of_the_creatures()?;
+    for plan in plans.values_mut() {
+        let about_the_ways = plan.find_the_ways_of_the_creatures()?;
+        plan.warnings.extend(about_the_ways);
     }
     let first = plans.remove(&first).ok_or("the first level is gone")?;
     let others = plans.into_iter();
