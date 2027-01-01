@@ -1,0 +1,15 @@
+{
+  "name": "out of the small room, through the ringing hall and out at its end",
+  "host": "starter-game",
+  "seed": 1,
+  "start": "stone_hall",
+  "inputs": [
+    {"at": 10, "inputs": [{"type": "move", "forward": 1, "right": 0}]},
+    {"at": 420, "inputs": [{"type": "move", "forward": 0, "right": 0}]},
+    {"at": 430, "inputs": [{"type": "use"}]}
+  ],
+  "run_to": 440,
+  "expect": [
+    {"at": 440, "entity": {"index": 0, "generation": 0}, "field": "player.outcome", "value": {"eq": "escaped"}}
+  ]
+}

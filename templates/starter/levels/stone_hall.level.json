@@ -1,0 +1,359 @@
+{
+  "format": "tickora-level 0",
+  "name": "Stone hall",
+  "world": {
+    "bloom_strength": 1.2,
+    "bloom_threshold": 1.95,
+    "bloom_tint": [1, 0.95, 0.86],
+    "bloom_width": 1.5,
+    "exposure": 0.9,
+    "fog_density": 0.6,
+    "fog_end": 3000,
+    "fog_start": 400,
+    "grain": 0.06,
+    "saturation": 0.85,
+    "vignette": 0.3,
+    "white_point": 1.137
+  },
+  "objects": [
+    {
+      "id": "box_shape-sh01",
+      "kind": "box_shape",
+      "name": "Floor",
+      "folder": "Room",
+      "at": [820, 450, -20],
+      "set": {
+        "material": "materials/slate.material.json",
+        "size": [1680, 940, 20]
+      }
+    },
+    {
+      "id": "box_shape-sh02",
+      "kind": "box_shape",
+      "name": "Ceiling of the small room",
+      "folder": "Room",
+      "at": [190, 400, 240],
+      "set": {
+        "material": "materials/timber.material.json",
+        "size": [420, 340, 20]
+      }
+    },
+    {
+      "id": "box_shape-sh03",
+      "kind": "box_shape",
+      "name": "Left wall of the small room",
+      "folder": "Room",
+      "at": [190, 240, 0],
+      "set": {
+        "material": "materials/timber.material.json",
+        "size": [420, 20, 240]
+      }
+    },
+    {
+      "id": "box_shape-sh04",
+      "kind": "box_shape",
+      "name": "Right wall of the small room",
+      "folder": "Room",
+      "at": [190, 560, 0],
+      "set": {
+        "material": "materials/timber.material.json",
+        "size": [420, 20, 240]
+      }
+    },
+    {
+      "id": "box_shape-sh05",
+      "kind": "box_shape",
+      "name": "Wall behind the start",
+      "folder": "Room",
+      "at": [-10, 400, 0],
+      "set": {
+        "material": "materials/timber.material.json",
+        "size": [20, 300, 240]
+      }
+    },
+    {
+      "id": "box_shape-sh06",
+      "kind": "box_shape",
+      "name": "Wall between the rooms",
+      "folder": "Room",
+      "at": [420, 450, 0],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [40, 940, 420]
+      }
+    },
+    {
+      "id": "box_shape-sh07",
+      "kind": "box_shape",
+      "name": "Opening",
+      "folder": "Room",
+      "at": [420, 400, 0],
+      "set": {
+        "hole": true,
+        "size": [60, 120, 210]
+      }
+    },
+    {
+      "id": "box_shape-sh08",
+      "kind": "box_shape",
+      "name": "Left wall of the hall",
+      "folder": "Room",
+      "at": [1040, -10, 0],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [1200, 20, 420]
+      }
+    },
+    {
+      "id": "box_shape-sh09",
+      "kind": "box_shape",
+      "name": "Right wall of the hall",
+      "folder": "Room",
+      "at": [1040, 910, 0],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [1200, 20, 420]
+      }
+    },
+    {
+      "id": "box_shape-sh10",
+      "kind": "box_shape",
+      "name": "End wall of the hall",
+      "folder": "Room",
+      "at": [1650, 450, 0],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [20, 940, 420]
+      }
+    },
+    {
+      "id": "box_shape-sh11",
+      "kind": "box_shape",
+      "name": "Ceiling of the hall",
+      "folder": "Room",
+      "at": [1030, 450, 420],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [1260, 940, 20]
+      }
+    },
+    {
+      "id": "box_shape-sh12",
+      "kind": "box_shape",
+      "name": "Pillar 1",
+      "folder": "Room",
+      "at": [800, 250, 0],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [70, 70, 420]
+      }
+    },
+    {
+      "id": "box_shape-sh13",
+      "kind": "box_shape",
+      "name": "Pillar 2",
+      "folder": "Room",
+      "at": [800, 650, 0],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [70, 70, 420]
+      }
+    },
+    {
+      "id": "box_shape-sh14",
+      "kind": "box_shape",
+      "name": "Pillar 3",
+      "folder": "Room",
+      "at": [1250, 250, 0],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [70, 70, 420]
+      }
+    },
+    {
+      "id": "box_shape-sh15",
+      "kind": "box_shape",
+      "name": "Pillar 4",
+      "folder": "Room",
+      "at": [1250, 650, 0],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [70, 70, 420]
+      }
+    },
+    {
+      "id": "box_shape-sh16",
+      "kind": "box_shape",
+      "name": "Stove",
+      "folder": "Things",
+      "at": [690, 835, 0],
+      "set": {
+        "material": "materials/iron.material.json",
+        "size": [100, 90, 80]
+      }
+    },
+    {
+      "id": "decal-sh18",
+      "kind": "decal",
+      "name": "Soot over the stove",
+      "folder": "Stains",
+      "at": [690, 900, 185],
+      "turn": [90, 90, 0],
+      "set": {
+        "cell": 4,
+        "material": "marks/soot",
+        "size": [130, 250, 40]
+      }
+    },
+    {
+      "id": "decal-sh19",
+      "kind": "decal",
+      "name": "More soot",
+      "folder": "Stains",
+      "at": [650, 900, 150],
+      "turn": [90, 90, 0],
+      "set": {
+        "cell": 6,
+        "material": "marks/soot",
+        "size": [120, 200, 40]
+      }
+    },
+    {
+      "id": "decal-sh20",
+      "kind": "decal",
+      "name": "Hand on the boards",
+      "folder": "Stains",
+      "at": [290, 550, 135],
+      "turn": [90, 90, 0],
+      "set": {
+        "material": "marks/hand",
+        "size": [24, 24, 20]
+      }
+    },
+    {
+      "id": "decal-sh21",
+      "kind": "decal",
+      "name": "Another hand",
+      "folder": "Stains",
+      "at": [325, 550, 118],
+      "turn": [90, 90, 15],
+      "set": {
+        "cell": 4,
+        "material": "marks/hand",
+        "size": [24, 24, 20]
+      }
+    },
+    {
+      "id": "echo_zone-sh22",
+      "kind": "echo_zone",
+      "name": "Echo of the hall",
+      "folder": "Sound",
+      "at": [1040, 450, 210],
+      "set": {
+        "amount": 70,
+        "delay": 0.02,
+        "dullness": 20,
+        "fade": 0.6,
+        "ring": 2.4,
+        "size": [1200, 900, 420]
+      }
+    },
+    {
+      "id": "exit-sh29",
+      "kind": "exit",
+      "name": "Way out",
+      "at": [1625, 450, 105],
+      "set": {
+        "size": [40, 172, 210]
+      }
+    },
+    {
+      "id": "light_box-sh23",
+      "kind": "light_box",
+      "name": "Light of the small room",
+      "folder": "Lights",
+      "at": [200, 400, 120],
+      "set": {
+        "size": [400, 300, 240]
+      }
+    },
+    {
+      "id": "light_box-sh24",
+      "kind": "light_box",
+      "name": "Light of the hall",
+      "folder": "Lights",
+      "at": [1040, 450, 210],
+      "set": {
+        "size": [1200, 900, 420]
+      }
+    },
+    {
+      "id": "loose_thing-sh17",
+      "kind": "loose_thing",
+      "name": "Stone to throw",
+      "folder": "Things",
+      "at": [330, 470, 0],
+      "turn": [0, 70, 0],
+      "set": {
+        "hit_sound": "audio/thud_stone.wav",
+        "model": "meshes/stone.glb",
+        "physical_material": "stone",
+        "size": [20, 11, 9],
+        "weight": 3
+      }
+    },
+    {
+      "id": "point_light-sh25",
+      "kind": "point_light",
+      "name": "Lamp of the small room",
+      "folder": "Lights",
+      "at": [200, 400, 180],
+      "set": {
+        "attenuation_radius": 900,
+        "color": [1, 0.86, 0.68],
+        "falloff_pow": 2.5,
+        "glow": "meshes/things/hanging_lamp_glow.glb",
+        "intensity": 3,
+        "model": "meshes/things/hanging_lamp.glb"
+      }
+    },
+    {
+      "id": "spot_light-sh26",
+      "kind": "spot_light",
+      "name": "First lamp of the hall",
+      "folder": "Lights",
+      "at": [740, 450, 416],
+      "turn": [-90, 0, 0],
+      "set": {
+        "attenuation_radius": 1100,
+        "cast_shadows": true,
+        "color": [1, 0.86, 0.68],
+        "fov": 90,
+        "hangs": true,
+        "intensity": 26
+      }
+    },
+    {
+      "id": "spot_light-sh27",
+      "kind": "spot_light",
+      "name": "Second lamp of the hall",
+      "folder": "Lights",
+      "at": [1330, 450, 416],
+      "turn": [-90, 0, 0],
+      "set": {
+        "attenuation_radius": 1100,
+        "cast_shadows": true,
+        "color": [1, 0.86, 0.68],
+        "fov": 90,
+        "hangs": true,
+        "intensity": 26
+      }
+    },
+    {
+      "id": "start-sh28",
+      "kind": "start",
+      "name": "Start",
+      "at": [60, 400, 0]
+    }
+  ]
+}
