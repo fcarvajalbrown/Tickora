@@ -4,6 +4,7 @@ use crate::font::{Face, Letters};
 pub const TEXT: [u8; 4] = [204, 198, 184, 255];
 pub const DIM: [u8; 4] = [152, 145, 130, 255];
 pub const PLATE: [u8; 4] = [0, 0, 0, 170];
+pub const BEHIND_WORDS: [u8; 4] = [0, 0, 0, 190];
 
 #[derive(Clone, Copy, Debug)]
 pub struct Metrics {
@@ -113,4 +114,65 @@ pub fn centred(
 ) {
     let x = (canvas.width as i32 - face.width(text, tracking) as i32) / 2;
     shadowed(canvas, face, text, (x, y), tracking, color);
+}
+
+pub fn plate(
+    canvas: &mut Canvas,
+    face: &Face,
+    (x, y): (i32, i32),
+    (width, rows): (u32, usize),
+    opacity: f64,
+) {
+    let [above, beside, below] = plate_margins(face);
+    let rows_after = rows.saturating_sub(1) as i32 * face.line as i32;
+    let bottom = y + rows_after + face.cap as i32 + below;
+    canvas.fill(
+        ((x - beside).max(0), (y - above).max(0)),
+        (
+            (x + width as i32 + beside).min(canvas.width as i32),
+            bottom.min(canvas.height as i32),
+        ),
+        faded(BEHIND_WORDS, opacity),
+    );
+}
+
+pub fn plate_margins(face: &Face) -> [i32; 3] {
+    let size = face.size as i32;
+    [size * 2 / 5, size / 3, size * 2 / 5]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const LEAST_FOR_WORDS: f64 = 4.5;
+    const LEAST_FOR_DIM_WORDS: f64 = 3.0;
+
+    fn light_of([red, green, blue]: [f64; 3]) -> f64 {
+        let linear = |part: f64| {
+            let part = part / 255.0;
+            if part <= 0.04045 {
+                part / 12.92
+            } else {
+                ((part + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
+    }
+
+    fn contrast(words: [u8; 4], ground: f64) -> f64 {
+        let behind = ground * (1.0 - f64::from(BEHIND_WORDS[3]) / 255.0);
+        let words = light_of([words[0], words[1], words[2]].map(f64::from)) + 0.05;
+        let behind = light_of([behind; 3]) + 0.05;
+        words.max(behind) / words.min(behind)
+    }
+
+    #[test]
+    fn words_on_a_plate_can_be_read_over_any_ground() {
+        for ground in 0..=255 {
+            let ground = f64::from(ground);
+            assert!(contrast(TEXT, ground) >= LEAST_FOR_WORDS, "{ground}");
+            assert!(contrast(DIM, ground) >= LEAST_FOR_DIM_WORDS, "{ground}");
+        }
+    }
 }

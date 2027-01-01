@@ -1262,7 +1262,6 @@ impl Window {
                     face: body,
                     y: height / 10,
                     color: faded(TEXT, left),
-                    has_a_plate: false,
                 };
                 stacked(canvas, &[block], height / 2);
             }
@@ -1339,7 +1338,6 @@ struct Told {
     text: String,
     y: i32,
     color: [u8; 4],
-    is_a_subtitle: bool,
 }
 
 impl Told {
@@ -1348,7 +1346,6 @@ impl Told {
             text: text.into(),
             y,
             color,
-            is_a_subtitle: false,
         }
     }
 }
@@ -1360,7 +1357,6 @@ fn draw_all(canvas: &mut Canvas, said: &[Told]) {
         face: metrics.face(metrics.body),
         y: said.y,
         color: said.color,
-        has_a_plate: said.is_a_subtitle,
     });
     let blocks: Vec<Block> = blocks.collect();
     stacked(canvas, &blocks, canvas.height as i32 * 24 / 25);
@@ -1374,10 +1370,7 @@ fn read_out(cellar: &Cellar, hints: &Hints, height: i32) -> Vec<Told> {
     wanted.dedup();
     let shown = wanted.iter().take(MOST_SUBTITLES);
     shown
-        .map(|it| Told {
-            is_a_subtitle: true,
-            ..Told::at(height, hints.words.of(&it.text), TEXT)
-        })
+        .map(|it| Told::at(height, hints.words.of(&it.text), TEXT))
         .collect()
 }
 

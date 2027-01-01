@@ -1884,3 +1884,12 @@ On `overnight/console`, `docs/design/console.md` and `docs/design/stick-and-zoom
 | What stuck things are | a. Solid and fixed in place (recommended: nothing shakes, others can stand on them). b. Held by a joint that gives a little | a | Without weight, set to its place | `setup_held_fast` in `loose.rs` |
 | Using things while the view is near | a. Not yet, only going back (taken: a small start). b. As the next piece: levers and buttons near the area, for keypads and dials (recommended as the next step) | a | SOMA draws screens to touch on such areas | `in_hand` in `hand.rs` |
 | Where the two stand in the *Add* menu | a. Under *Stick and Zoom* (recommended: two more lines push the last ones off the screen). b. All areas under *Areas*, which moves seven known ones | a | Not looked up | `AREAS` in `menus.rs` of the editor |
+
+## Plates, zoom and winch (open, for Felipe)
+
+On `overnight/loose-ends`, `docs/design/fonts.md`, `docs/design/stick-and-zoom.md` and `docs/design/ropes-and-carts.md`. "Amnesia" is its public source.
+
+| Question | Options | Taken, and why | Amnesia | Undo |
+| --- | --- | --- | --- | --- |
+| How dark the plate behind words is | a. Three quarters black (recommended: white letters keep 4.5 to 1 over a white wall). b. As subtitles had it, 59 percent, about 3 to 1 there. c. A setting for the player | a, for every prompt, message and subtitle | No plate: white letters with a shadow | `BEHIND_WORDS` in `paint.rs` of `tickora-app` |
+| The coal mine's prompts, hints and can count | a. The same plate (recommended: you asked for every game). b. As they were, with a plate under the prompt only | a | Not applicable | `plate` in `hud.rs` of the mine |

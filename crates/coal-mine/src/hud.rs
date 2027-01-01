@@ -1,6 +1,6 @@
 use tickora_app::canvas::Canvas;
 use tickora_app::font;
-use tickora_app::paint::{DIM, Metrics, TEXT, faded, shadowed};
+use tickora_app::paint::{BEHIND_WORDS, DIM, Metrics, TEXT, faded, plate, shadowed};
 use tickora_app::{Device, Names, PadButton};
 use tickora_mine::component::Player;
 use tickora_mine::{Language, Mine, Outcome, Words};
@@ -172,8 +172,10 @@ impl Hud {
                 let line = line.within(self.language);
                 let wanted = [metrics.body, metrics.small][index];
                 let face = font::fitted(wanted, line, 0, canvas.width * 9 / 10);
-                let x = (width - face.width(line, 0) as i32) / 2;
+                let long = face.width(line, 0);
+                let x = (width - long as i32) / 2;
                 let y = top + index as i32 * metrics.body as i32 * 3 / 2;
+                plate(canvas, face, (x, y), (long, 1), card);
                 shadowed(canvas, face, line, (x, y), 0, faded(color, card));
             }
         }
@@ -191,6 +193,7 @@ impl Hud {
                     line,
                     (self.language, self.device),
                     faded(DIM, left),
+                    true,
                 );
             }
         }
@@ -211,8 +214,10 @@ impl Hud {
             let alpha = remaining(age, CANS_TICKS, CANS_FADE);
             let text = format!("{}  {}", FUEL_CANS.within(self.language), self.cans);
             let face = font::face(metrics.small);
-            let x = width - metrics.margin - face.width(&text, 0) as i32;
+            let long = face.width(&text, 0);
+            let x = width - metrics.margin - long as i32;
             let y = height * 82 / 100;
+            plate(canvas, face, (x, y), (long, 1), alpha);
             shadowed(canvas, face, &text, (x, y), 0, faded(TEXT, alpha));
         }
     }
@@ -225,7 +230,7 @@ pub fn hint_lines(
     color: [u8; 4],
 ) {
     for index in 0..KEY_HINTS.len() {
-        hint_line(canvas, metrics, index, read, color);
+        hint_line(canvas, metrics, index, read, color, false);
     }
 }
 
@@ -248,6 +253,7 @@ fn hint_line(
     index: usize,
     (language, device): (Language, Device),
     color: [u8; 4],
+    has_a_plate: bool,
 ) {
     let line = &hint(index, language, device);
     let room = canvas.width * 19 / 20;
@@ -258,10 +264,15 @@ fn hint_line(
         let room = canvas.width - 2 * face.size / 5;
         face = font::fitted(metrics.small, &line, 0, room);
     }
-    let x = (canvas.width as i32 - face.width(&line, 0) as i32) / 2;
+    let long = face.width(&line, 0);
+    let x = (canvas.width as i32 - long as i32) / 2;
     let size = face.size as i32;
     let first = (canvas.height as i32 * 89 / 100).min(canvas.height as i32 - size * 3);
     let y = first + index as i32 * size * 3 / 2;
+    if has_a_plate {
+        let opacity = f64::from(color[3]) / 255.0;
+        plate(canvas, face, (x, y), (long, 1), opacity);
+    }
     shadowed(canvas, face, &line, (x, y), 0, color);
 }
 
@@ -298,7 +309,7 @@ fn draw_prompt(canvas: &mut Canvas, metrics: &Metrics, (shown, prompt): (&str, &
     canvas.fill(
         (x - pad, y - 2 * pad),
         (x + total + pad, y + face.cap as i32 + 2 * pad),
-        faded([0, 0, 0, 150], alpha),
+        faded(BEHIND_WORDS, alpha),
     );
     if let Some(key) = key {
         let line = (metrics.height / 540).max(1) as i32;

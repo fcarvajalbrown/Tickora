@@ -48,6 +48,7 @@ Not covered: the `voice` of a note is not heard yet, and the sounds of doors, it
 
 - A page that would no longer fit takes the largest size that does, never smaller than 100%.
 - The settings, the controls and long lists scroll, with a bar at the left. The mouse wheel moves them too.
+- Every prompt, notice, message and subtitle has the same dark plate behind it, which grows with the text. White letters on it keep a contrast of at least 4.5 to 1 over any ground, and the dim ones of a notice 3 to 1.
 - A note gets a wider sheet and scrolls. A long prompt or message takes several rows, and texts that would meet move apart.
 - The title and other texts of one row still become smaller when they do not fit, as before.
 
@@ -124,7 +125,7 @@ Each is built as recommended.
 | What *Subtitles* is at first | Speech; off | Speech | On, and off for sounds | `Subtitles::default` |
 | How the setting looks | One with three values; two switches | One | Two switches | `Field::Subtitles` |
 | What a loop shows | 5 seconds; all the time; nothing | 5 seconds, so no text stays on the screen | Loops carry no text | `TICKS_A_LOOP_IS_READ` in `sound.rs` of `tickora-objects` |
-| What is behind a subtitle | A dark strip; only a shadow | A strip, readable on a bright wall | Plain white letters | `is_a_subtitle` in the game's `src/game.rs` |
+| What is behind words over the picture | A dark plate; only a shadow | A plate, for subtitles, prompts and messages alike, readable on a bright wall | Plain white letters | `BEHIND_WORDS` in `tickora-app/src/paint.rs` |
 | The largest text | 160%; 200% | 160%: at 1280x720 larger letters leave three or four rows on a page | None found | `TEXT_SIZES` in `settings.rs` |
 | Whether the mine gets it | Not now; now | Not now: its pictures must stay as they are | | |
 

@@ -2,7 +2,7 @@ use std::path::Path;
 
 use tickora_app::canvas::Canvas;
 use tickora_app::input::{Held, MouseLook, bound};
-use tickora_app::paint::{Metrics, TEXT, centred, faded};
+use tickora_app::paint::{Metrics, TEXT, centred, faded, plate};
 use tickora_app::{Action, Game, KeyCode, KeyInput, Options, Picture, Place, Sound, Stage, font};
 use tickora_mcp::Playable;
 
@@ -224,8 +224,12 @@ pub fn words(canvas: &mut Canvas, rooms: &Rooms, tick: u64, began: u64) {
     };
     if since < OPENING_TICKS {
         let left = (OPENING_TICKS - since) as f64 / TICKS_PER_SECOND as f64;
+        let widths = opening.iter().map(|text| body.width(text, 0));
+        let width = widths.max().unwrap_or(0);
+        let at = ((canvas.width as i32 - width as i32) / 2, height * 3 / 4);
+        plate(canvas, body, at, (width, opening.len()), left);
         for (row, text) in (0..).zip(opening) {
-            let y = height * 3 / 4 + row * body.line as i32;
+            let y = at.1 + row * body.line as i32;
             centred(canvas, body, text, y, 0, faded(TEXT, left));
         }
     }
