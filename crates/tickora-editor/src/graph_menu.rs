@@ -1,4 +1,4 @@
-use tickora_project::graph::{Given, Is, Number, Step};
+use tickora_project::graph::{Given, Is, Number, Sort, Step};
 use tickora_project::{Answers, Kind, Kinds, Level, ObjectId, Reading, Word};
 use tickora_script::wiring;
 
@@ -10,6 +10,8 @@ pub const LEVEL: &str = "level";
 
 const OF_WHO: [&str; 2] = ["is_player", "is_creature"];
 const ASKS_WHO: &str = "Asks who made this happen";
+const GIVES_AND_ENDS: &str = "Gives a value to the box that ran this function, and ends it";
+const COMPARES: &str = "Goes one way or the other by a value that a function takes or gives";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Offer {
@@ -73,6 +75,8 @@ fn title_with(name: &str, step: &Step) -> String {
         Step::Say(_) => "Show Words".to_string(),
         Step::Run(_) => "Run a Function".to_string(),
         Step::Cancel(_) | Step::CancelAll(_) => "Cancel the Waits of a Function".to_string(),
+        Step::Give(_) => "Give a Value".to_string(),
+        Step::Compare { .. } => "Compare a Value".to_string(),
         Step::Unknown => "A box this version does not know".to_string(),
     }
 }
@@ -220,7 +224,7 @@ fn plain(functions: &[String]) -> Vec<Offer> {
         offers.push(Offer {
             title: format!("Run {function}"),
             about: text("Runs that function, then goes on"),
-            step: Step::Run(function.clone()),
+            step: Step::Run(function.clone().into()),
         });
         offers.push(Offer {
             title: format!("Cancel the Waits of {function}"),
@@ -229,6 +233,22 @@ fn plain(functions: &[String]) -> Vec<Offer> {
         });
     }
     offers
+}
+
+pub fn about_values(gives: Option<Sort>) -> Vec<Offer> {
+    let compare = Step::Compare {
+        value: Given::Flag(true),
+        is: Is::Equal,
+        to: Given::Flag(true),
+    };
+    let give = gives.map(|sort| (Step::Give(sort.first_value()), GIVES_AND_ENDS));
+    let steps = give.into_iter().chain([(compare, COMPARES)]);
+    let offer = |(step, about): (Step, &str)| Offer {
+        title: title_with("", &step),
+        about: about.to_string(),
+        step,
+    };
+    steps.map(offer).collect()
 }
 
 pub fn offers(actors: &[Actor], first: Option<&str>, functions: &[String]) -> Vec<Offer> {

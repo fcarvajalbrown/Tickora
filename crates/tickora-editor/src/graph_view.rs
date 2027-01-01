@@ -15,7 +15,7 @@ use egui_snarl::{InPin, InPinId, NodeId, OutPin, OutPinId, Snarl};
 use tickora_project::graph::{Function, Step};
 
 use crate::graph_edits;
-use crate::graph_fields::Pen;
+use crate::graph_fields::{Changed, Pen};
 use crate::look::Look;
 
 pub(crate) const WIDE: f32 = 180.0;
@@ -68,6 +68,8 @@ pub(crate) enum Deed {
     Double,
     Delete,
     ShowTheObject,
+    OpenTheFunction,
+    MakeAFunction,
     Mark,
 }
 
@@ -105,7 +107,7 @@ pub(crate) struct Viewer<'a> {
     pub spots: Spots,
     pub rects: Vec<(NodeId, Rect)>,
     pub scope: Option<Id>,
-    pub put: Option<(String, Step)>,
+    pub changed: Option<(String, Changed)>,
     pub deed: Option<(String, Deed)>,
 }
 
@@ -464,9 +466,9 @@ impl SnarlViewer<Shown> for Viewer<'_> {
             return;
         };
         if self.is_seen(node, snarl)
-            && let Some(step) = self.pen.fields(ui, place, &shown.id, &shown.title, step)
+            && let Some(changed) = self.pen.fields(ui, place, &shown.id, &shown.title, step)
         {
-            self.put = Some((shown.id.clone(), step));
+            self.changed = Some((shown.id.clone(), changed));
         }
     }
 
@@ -534,6 +536,10 @@ impl SnarlViewer<Shown> for Viewer<'_> {
         offer(ui, "Cut", Deed::Cut);
         offer(ui, "Double", Deed::Double);
         offer(ui, "Delete", Deed::Delete);
+        offer(ui, "Make a Function", Deed::MakeAFunction);
+        if matches!(shown.step, Some(Step::Run(_))) {
+            offer(ui, "Open the Function", Deed::OpenTheFunction);
+        }
         if self.stopping.marked.contains(&shown.id) {
             offer(ui, "Take Its Mark Away", Deed::Mark);
         } else {

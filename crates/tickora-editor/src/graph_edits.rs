@@ -4,14 +4,17 @@ use tickora_core::rng::Rng;
 use tickora_project::ObjectId;
 use tickora_project::graph::{
     EXITS, FARTHEST_PLACE, Function, Given, GraphBox, GraphFile, Is, LONGEST_NAME, LONGEST_SAID,
-    MOST_BOXES, Number, START, Step,
+    MOST_BOXES, Number, START, Step, name_of_an_input,
 };
+use tickora_script::graph_functions::Reshape;
 
 pub const COLUMN: i64 = 220;
 pub const ROW: i64 = 120;
 pub const COPIED: &str = "copied";
 const OF_ME: &str = "this object";
 const OF_ALL: &str = "all objects";
+const AT_ONCE: &str = "at once";
+const WHEN_DONE: &str = "when it is done";
 
 const WAYS: [(Is, &str); 6] = [
     (Is::Equal, "is"),
@@ -47,6 +50,14 @@ pub enum Act {
         text: String,
         at: [i64; 2],
     },
+    Feed {
+        id: String,
+        entry: String,
+        from: Option<String>,
+    },
+    MakeFunction(Vec<String>),
+    RenameFunction(String),
+    Reshape(Reshape),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -63,6 +74,10 @@ pub enum Slot {
     To,
     Missing,
     Add,
+    Gives,
+    Compared,
+    With(usize),
+    GoesOn,
 }
 
 impl Act {
@@ -80,6 +95,10 @@ impl Act {
             Act::Delete(_) => format!("Delete Boxes of {function}"),
             Act::Put { .. } => format!("Change a Box of {function}"),
             Act::Paste { .. } => format!("Paste Boxes Into {function}"),
+            Act::Feed { .. } => format!("Lead a Value Into a Box of {function}"),
+            Act::MakeFunction(_) => format!("Make a Function of Boxes of {function}"),
+            Act::RenameFunction(name) => format!("Rename {function} to {name}"),
+            Act::Reshape(_) => format!("Change the Values of {function}"),
         }
     }
 }
@@ -99,12 +118,53 @@ impl Slot {
             Slot::To => "value",
             Slot::Missing => "if never set",
             Slot::Add => "add",
+            Slot::Gives | Slot::Compared | Slot::With(_) => "value",
+            Slot::GoesOn => "goes on",
+        }
+    }
+
+    pub fn entry(self, step: &Step) -> Option<&str> {
+        match self {
+            Slot::Object => Some("object"),
+            Slot::Seconds => Some("wait"),
+            Slot::Said => Some("say"),
+            Slot::To => Some("to"),
+            Slot::Missing => Some("missing"),
+            Slot::Add => Some("add"),
+            Slot::Gives => Some("give"),
+            Slot::Compared => Some("compare"),
+            Slot::With(at) => input_at(step, at),
+            Slot::Does
+            | Slot::Asks
+            | Slot::Function
+            | Slot::Of
+            | Slot::Name
+            | Slot::Is
+            | Slot::GoesOn => None,
         }
     }
 }
 
 pub fn whose_waits() -> [&'static str; 2] {
     [OF_ME, OF_ALL]
+}
+
+pub fn when_it_goes_on() -> [&'static str; 2] {
+    [AT_ONCE, WHEN_DONE]
+}
+
+fn input_at(step: &Step, at: usize) -> Option<&str> {
+    match step {
+        Step::Run(run) => run.with.keys().nth(at).map(String::as_str),
+        _ => None,
+    }
+}
+
+pub fn label_of(step: &Step, slot: Slot) -> &str {
+    match slot {
+        Slot::With(at) => input_at(step, at).unwrap_or(slot.label()),
+        slot => slot.label(),
+    }
 }
 
 pub fn ways() -> &'static [(Is, &'static str)] {
@@ -130,6 +190,8 @@ pub fn key(id: &str, exit: Option<&str>) -> String {
 pub fn exits(step: Option<&Step>) -> Vec<Option<&'static str>> {
     if step.is_some_and(Step::has_two_exits) {
         EXITS.iter().map(|exit| Some(*exit)).collect()
+    } else if matches!(step, Some(Step::Give(_))) {
+        Vec::new()
     } else {
         vec![None]
     }
@@ -194,7 +256,14 @@ pub fn slots(step: &Step) -> Vec<Slot> {
         Step::Add { .. } => vec![Slot::Name, Slot::Add],
         Step::Wait(_) => vec![Slot::Seconds],
         Step::Say(_) => vec![Slot::Said],
-        Step::Run(_) => vec![Slot::Function],
+        Step::Run(run) => {
+            let mut slots = vec![Slot::Function];
+            slots.extend((0..run.with.len()).map(Slot::With));
+            slots.push(Slot::GoesOn);
+            slots
+        }
+        Step::Give(_) => vec![Slot::Gives],
+        Step::Compare { .. } => vec![Slot::Compared, Slot::Is, Slot::To],
         Step::Cancel(_) | Step::CancelAll(_) => vec![Slot::Function, Slot::Of],
     }
 }
@@ -208,15 +277,22 @@ pub fn shown(step: &Step, slot: Slot) -> String {
         (Step::Ask { reading, .. }, Slot::Asks) => reading.clone(),
         (Step::Cancel(_), Slot::Of) => OF_ME.to_string(),
         (Step::CancelAll(_), Slot::Of) => OF_ALL.to_string(),
-        (
-            Step::Run(function) | Step::Cancel(function) | Step::CancelAll(function),
-            Slot::Function,
-        ) => function.clone(),
+        (Step::Run(run), Slot::Function) => run.function.clone(),
+        (Step::Run(run), Slot::With(at)) => {
+            let given = run.with.values().nth(at);
+            given.map(shown_value).unwrap_or_default()
+        }
+        (Step::Run(run), Slot::GoesOn) => {
+            (if run.until_done { WHEN_DONE } else { AT_ONCE }).to_string()
+        }
+        (Step::Give(given), Slot::Gives) => shown_value(given),
+        (Step::Compare { value, .. }, Slot::Compared) => shown_value(value),
+        (Step::Cancel(function) | Step::CancelAll(function), Slot::Function) => function.clone(),
         (
             Step::Check { name, .. } | Step::Set { name, .. } | Step::Add { name, .. },
             Slot::Name,
         ) => name.clone(),
-        (Step::Check { is, .. }, Slot::Is) => way(*is).to_string(),
+        (Step::Check { is, .. } | Step::Compare { is, .. }, Slot::Is) => way(*is).to_string(),
         (
             Step::Ask {
                 compared: Some((is, _)),
@@ -224,7 +300,10 @@ pub fn shown(step: &Step, slot: Slot) -> String {
             },
             Slot::Is,
         ) => way(*is).to_string(),
-        (Step::Check { to, .. } | Step::Set { to, .. }, Slot::To) => shown_value(to),
+        (
+            Step::Check { to, .. } | Step::Set { to, .. } | Step::Compare { to, .. },
+            Slot::To,
+        ) => shown_value(to),
         (
             Step::Ask {
                 compared: Some((_, to)),
@@ -235,6 +314,29 @@ pub fn shown(step: &Step, slot: Slot) -> String {
         (Step::Check { missing, .. }, Slot::Missing) => shown_value(missing),
         (Step::Add { add, .. }, Slot::Add) => add.to_string(),
         _ => String::new(),
+    }
+}
+
+fn function_named(text: &str) -> Result<String, String> {
+    if !is_a_name(text.trim()) {
+        return Err(format!(
+            "{text:?} is no name of a function: letters, digits and _"
+        ));
+    }
+    Ok(text.trim().to_string())
+}
+
+fn of_the_same_sort(before: &Given, text: &str) -> Result<Given, String> {
+    match before {
+        Given::Number(_) => number(text).map(Given::Number),
+        Given::Flag(_) => match value(text)? {
+            Given::Flag(flag) => Ok(Given::Flag(flag)),
+            _ => Err("Write yes or no".to_string()),
+        },
+        Given::Text(_) if text.chars().count() > LONGEST_NAME => {
+            Err(format!("A text has up to {LONGEST_NAME} letters"))
+        }
+        Given::Text(_) => Ok(Given::Text(text.to_string())),
     }
 }
 
@@ -268,24 +370,25 @@ pub fn put(step: &Step, slot: Slot, text: &str) -> Result<Step, String> {
                 _ => Err(format!("{text:?} does not say whose waits stop")),
             };
         }
-        (
-            Step::Run(function) | Step::Cancel(function) | Step::CancelAll(function),
-            Slot::Function,
-        ) => {
-            if !is_a_name(text.trim()) {
-                return Err(format!(
-                    "{text:?} is no name of a function: letters, digits and _"
-                ));
-            }
-            *function = text.trim().to_string();
+        (Step::Run(run), Slot::Function) => run.function = function_named(text)?,
+        (Step::Cancel(function) | Step::CancelAll(function), Slot::Function) => {
+            *function = function_named(text)?;
         }
+        (Step::Run(run), Slot::With(at)) => {
+            let given = run.with.values_mut().nth(at);
+            let given = given.ok_or("The function takes no such value any more")?;
+            *given = of_the_same_sort(given, text)?;
+        }
+        (Step::Run(run), Slot::GoesOn) => run.until_done = text == WHEN_DONE,
+        (Step::Give(given), Slot::Gives) => *given = of_the_same_sort(given, text)?,
+        (Step::Compare { value: given, .. }, Slot::Compared) => *given = value(text)?,
         (
             Step::Check { name, .. } | Step::Set { name, .. } | Step::Add { name, .. },
             Slot::Name,
         ) => {
             *name = kept_name(text)?;
         }
-        (Step::Check { is, to, .. }, Slot::Is) => {
+        (Step::Check { is, to, .. } | Step::Compare { is, to, .. }, Slot::Is) => {
             let wanted = way_named(text)?;
             if wanted.is_an_order() && !matches!(to, Given::Number(_)) {
                 *to = Given::Number(Number::Whole(0));
@@ -299,7 +402,7 @@ pub fn put(step: &Step, slot: Slot, text: &str) -> Result<Step, String> {
             },
             Slot::Is,
         ) => *is = way_named(text)?,
-        (Step::Check { to, is, .. }, Slot::To) => {
+        (Step::Check { to, is, .. } | Step::Compare { to, is, .. }, Slot::To) => {
             let wanted = value(text)?;
             if is.is_an_order() && !matches!(wanted, Given::Number(_)) {
                 return Err(format!(
@@ -442,6 +545,15 @@ fn drop_stale_wires(function: &mut Function, id: &str) {
     });
 }
 
+fn drop_stale_values(function: &mut Function, id: &str) {
+    let step = function.boxes.get(id).map(|it| it.step.clone());
+    let entries = step.as_ref().map(Step::entries).unwrap_or_default();
+    function.values.retain(|to, _| {
+        let entry = to.split_once('.').map_or("", |(_, entry)| entry);
+        source(to) != id || entries.contains(&entry)
+    });
+}
+
 pub fn copy(file: &GraphFile, name: &str, ids: &BTreeSet<String>) -> Option<String> {
     let function = file.functions.get(name)?;
     let places = placed(file, name);
@@ -462,6 +574,12 @@ pub fn copy(file: &GraphFile, name: &str, ids: &BTreeSet<String>) -> Option<Stri
     for (from, to) in &function.wires {
         if copied.boxes.contains_key(source(from)) && copied.boxes.contains_key(to) {
             copied.wires.insert(from.clone(), to.clone());
+        }
+    }
+    for (to, from) in &function.values {
+        let is_known = name_of_an_input(from).is_some() || copied.boxes.contains_key(from);
+        if is_known && copied.boxes.contains_key(source(to)) {
+            copied.values.insert(to.clone(), from.clone());
         }
     }
     let mut out = GraphFile::default();
@@ -521,6 +639,15 @@ fn paste(
         let exit = from.split_once('.').map(|(_, exit)| exit);
         function.wires.insert(key(new_from, exit), new_to.clone());
     }
+    for (to, from) in &copied.values {
+        let Some((id, entry)) = to.split_once('.') else {
+            continue;
+        };
+        if let Some(new) = names.get(id) {
+            let from = names.get(from).unwrap_or(from);
+            function.values.insert(key(new, Some(entry)), from.clone());
+        }
+    }
     let places = file.places.entry(name.to_string()).or_default();
     places.extend(where_to);
     Ok(names.into_values().collect())
@@ -579,8 +706,8 @@ pub fn apply(
                 check_wire(function, from, &id)?;
                 function.wires.insert(from.clone(), id.clone());
             }
-            if let Some(to) = to {
-                let from = key(&id, exits(Some(step))[0]);
+            if let (Some(to), Some(exit)) = (to, exits(Some(step)).first()) {
+                let from = key(&id, *exit);
                 check_wire(function, &from, to)?;
                 function.wires.insert(from, to.clone());
             }
@@ -618,16 +745,43 @@ pub fn apply(
             function
                 .wires
                 .retain(|from, to| !gone.iter().any(|id| id == source(from) || id == to));
+            function
+                .values
+                .retain(|to, from| !gone.iter().any(|id| id == source(to) || id == from));
         }
         Act::Put { id, step } => {
             let one = function
                 .boxes
                 .get_mut(id)
                 .ok_or("The box is no longer there")?;
+            let runs_the_same = match (&one.step, step) {
+                (Step::Run(before), Step::Run(after)) => before.function == after.function,
+                _ => false,
+            };
             one.step = step.clone();
             drop_stale_wires(function, id);
+            if !runs_the_same {
+                drop_stale_values(function, id);
+            }
         }
-        Act::NewFunction(_) | Act::RemoveFunction | Act::Paste { .. } => {}
+        Act::Feed { id, entry, from } => {
+            let one = function.boxes.get(id).ok_or("The box is no longer there")?;
+            let entry = entry.as_str();
+            if !one.step.entries().contains(&entry) {
+                return Err("No value can lead into that field".to_string());
+            }
+            let to = key(id, Some(entry));
+            match from {
+                Some(from) => function.values.insert(to, from.clone()),
+                None => function.values.remove(&to),
+            };
+        }
+        Act::NewFunction(_)
+        | Act::RemoveFunction
+        | Act::Paste { .. }
+        | Act::MakeFunction(_)
+        | Act::RenameFunction(_)
+        | Act::Reshape(_) => {}
     }
     let places = file.places.entry(name.to_string()).or_default();
     if !moved.is_empty() {
@@ -801,6 +955,37 @@ mod tests {
         assert_eq!(other, Step::CancelAll("scare".to_string()));
         assert_eq!(put(&all, Slot::Of, "this object").unwrap(), one);
         assert!(put(&all, Slot::Of, "nobody").is_err());
+    }
+
+    #[test]
+    fn a_value_led_into_a_box_goes_with_the_box_and_is_copied_with_it() {
+        let text = r#"{"format": "tickora-graph 0", "functions": {"door_scare": {
+            "takes": [{"name": "lamp", "kind": "object"}],
+            "boxes": {"do-aaaa": {"do": "put_out", "object": "me"}, "wait-bbbb": {"wait": 1}},
+            "wires": {"start": "do-aaaa", "do-aaaa": "wait-bbbb"}}}}"#;
+        let (file, _) = GraphFile::read(text).unwrap();
+        let mut rng = Rng::from_seed(2);
+        let feed = |entry: &str| Act::Feed {
+            id: "do-aaaa".to_string(),
+            entry: entry.to_string(),
+            from: Some("start.lamp".to_string()),
+        };
+        assert!(apply(&file, NAME, &feed("seconds"), &mut rng).is_err());
+        let (fed, _) = done(&file, feed("object"), &mut rng);
+        assert_eq!(fed.functions[NAME].values["do-aaaa.object"], "start.lamp");
+        let text = copy(&fed, NAME, &ids(&["do-aaaa"])).unwrap();
+        let (twice, made) = done(&fed, Act::Paste { text, at: [0, 0] }, &mut rng);
+        let copied = format!("{}.object", made[0]);
+        assert_eq!(twice.functions[NAME].values[&copied], "start.lamp");
+        let (without, _) = done(&twice, Act::Delete(vec!["do-aaaa".to_string()]), &mut rng);
+        let left: Vec<&String> = without.functions[NAME].values.keys().collect();
+        assert_eq!(left, [&copied]);
+        let changed = Act::Put {
+            id: made[0].clone(),
+            step: Step::Say("x".to_string()),
+        };
+        let (changed, _) = done(&without, changed, &mut rng);
+        assert!(changed.functions[NAME].values.is_empty());
     }
 
     #[test]

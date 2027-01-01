@@ -24,7 +24,7 @@ use tickora_editor::layout::{Area, Layout, LayoutFile, Split};
 use tickora_editor::open::OpenProject;
 use tickora_editor::panel::Panel;
 use tickora_editor::picture::Screenless;
-use tickora_project::graph::{GraphFile, Number, Step};
+use tickora_project::graph::{GraphFile, Number, Sort, Step};
 use tickora_project::{
     Author, Command, Edit, Hundredths, Kinds, Level, Object, ObjectId, Value, script_of,
 };
@@ -594,6 +594,109 @@ fn a_box_with_a_wire_behind_it_is_chosen_and_its_wire_is_not_cut() {
     assert!(desk.wires().is_empty());
 }
 
+const WITH_VALUES: &str = r#"{"format": "tickora-graph 0", "functions": {
+    "door_scare": {
+        "takes": [{"name": "lamp", "kind": "object"}, {"name": "seconds", "kind": "number"}],
+        "boxes": {
+            "do-aaaa": {"do": "put_out", "object": "me"},
+            "run-bbbb": {"run": "enough", "until": "done", "with": {"lamp": "me", "times": 2}},
+            "compare-cccc": {"compare": true, "is": "equal", "to": true}
+        },
+        "wires": {"start": "do-aaaa", "do-aaaa": "run-bbbb", "run-bbbb": "compare-cccc"},
+        "values": {"do-aaaa.object": "start.lamp", "run-bbbb.lamp": "start.lamp", "compare-cccc.compare": "run-bbbb"}
+    },
+    "enough": {
+        "takes": [{"name": "lamp", "kind": "object"}, {"name": "times", "kind": "number"}],
+        "gives": "yes_or_no",
+        "boxes": {"give-dddd": {"give": true}},
+        "wires": {"start": "give-dddd"}
+    }
+}}"#;
+const THREE_BOXES: &str = r#"{"format": "tickora-graph 0", "functions": {"door_scare": {
+    "boxes": {
+        "say-aaaa": {"say": "A"},
+        "wait-bbbb": {"wait": 1},
+        "do-cccc": {"do": "shut", "object": "door-n7qe"}
+    },
+    "wires": {"start": "say-aaaa", "say-aaaa": "wait-bbbb", "wait-bbbb": "do-cccc"}
+}}}"#;
+
+#[test]
+fn chosen_boxes_become_a_function_that_is_opened_and_renamed_with_its_caller() {
+    let mut desk = Desk::with_the_panel("function", Some(THREE_BOXES));
+    let run = |desk: &Desk| {
+        let graph = desk.graph();
+        let boxes = graph.functions[SCARE].boxes.values();
+        let mut runs = boxes.filter_map(|one| match &one.step {
+            Step::Run(run) => Some(run.clone()),
+            _ => None,
+        });
+        runs.next()
+    };
+    let first = desk.head("Show Words");
+    desk.click_at(first, Modifiers::NONE);
+    let second = desk.head("Wait");
+    desk.click_at(second, Modifiers::COMMAND);
+    desk.right_click(second);
+    desk.press(&["Make a Function"]);
+    assert_eq!(desk.panel().refused(), None);
+    assert_eq!(desk.steps(), ["Make a Function of Boxes of door_scare"]);
+    let made = run(&desk).unwrap();
+    assert_eq!((made.function.as_str(), made.until_done), ("function_1", true));
+    assert_eq!(desk.graph().functions["function_1"].boxes.len(), 2);
+    desk.undo();
+    assert_eq!(desk.text().as_deref(), Some(THREE_BOXES));
+    desk.key(Modifiers::COMMAND, Key::Y);
+    assert!(run(&desk).is_some());
+
+    let head = desk.head("Run a Function");
+    desk.right_click(head);
+    desk.press(&["Open the Function"]);
+    assert_eq!(desk.panel().shown(), Some("function_1"));
+    desk.find(Role::TextInput, "New name of this function")
+        .scroll_to_me();
+    desk.window.run_steps(6);
+    desk.write("New name of this function", "hush");
+    desk.find(Role::Button, "Rename This Function")
+        .scroll_to_me();
+    desk.window.run_steps(6);
+    desk.press(&["Rename This Function"]);
+    assert_eq!(desk.panel().refused(), None);
+    assert_eq!(desk.panel().shown(), Some("hush"));
+    assert_eq!(run(&desk).unwrap().function, "hush");
+    assert!(!desk.graph().functions.contains_key("function_1"));
+    desk.press(&["Back to door_scare"]);
+    assert_eq!(desk.panel().shown(), Some(SCARE));
+}
+
+#[test]
+fn a_function_gets_a_value_and_a_box_takes_it_instead_of_what_is_written_there() {
+    let mut desk = Desk::with_the_panel("value", Some(THREE_BOXES));
+    for (role, label) in [
+        (Role::TextInput, "Name of the new value"),
+        (Role::Button, "Add a Value"),
+    ] {
+        desk.find(role, label).scroll_to_me();
+        desk.window.run_steps(6);
+        if role == Role::TextInput {
+            desk.write(label, "way");
+        } else {
+            desk.click(role, label);
+        }
+    }
+    assert_eq!(desk.panel().refused(), None);
+    let takes = desk.graph().functions[SCARE].takes.clone();
+    assert_eq!(takes.len(), 1);
+    assert_eq!((takes[0].name.as_str(), takes[0].sort), ("way", Sort::Object));
+    desk.choose("Cellar door: Shut: object, where from", "way");
+    let fed = |desk: &Desk| desk.graph().functions[SCARE].values.clone();
+    assert_eq!(fed(&desk)["do-cccc.object"], "start.way");
+    desk.choose("Cellar door: Shut: object, where from", "Written here");
+    assert!(fed(&desk).is_empty());
+    desk.undo();
+    assert_eq!(fed(&desk).len(), 1);
+}
+
 #[test]
 fn a_wire_is_moved_to_another_box_with_ctrl_held() {
     let mut desk = Desk::with_the_panel("rewire", Some(SAMPLE));
@@ -871,6 +974,10 @@ fn three_hundred_boxes_cost_no_more_than_twenty_eight_empty_frames_and_pictures_
     }
     let picture = editor.picture().unwrap().to_png().unwrap();
     std::fs::write(kept().join("graph-panel-door-scare.png"), picture).unwrap();
+    let values = folder("picture-of-values", Some(WITH_VALUES));
+    let mut editor = screenless(&values, &graphics, SCARE);
+    let picture = editor.picture().unwrap().to_png().unwrap();
+    std::fs::write(kept().join("graph-panel-values.png"), picture).unwrap();
     let large = folder("many", Some(&many(300)));
     let mut empty = screenless(&large, &graphics, "none");
     let without = median(&mut empty);

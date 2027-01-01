@@ -4,23 +4,25 @@ use std::hash::{BuildHasher, Hasher};
 use std::rc::Rc;
 
 use egui::{
-    Area, Context, Event, Frame, Id, Key, LayerId, Modifiers, Order, PointerButton, Popup, Pos2,
-    Rect, ScrollArea, Sense, Stroke, StrokeKind, TextEdit, Ui, UiBuilder, Vec2, ViewportCommand,
-    emath::TSTransform, vec2,
+    Area, ComboBox, Context, Event, Frame, Id, Key, LayerId, Modifiers, Order, PointerButton, Popup,
+    Pos2, Rect, ScrollArea, Sense, Stroke, StrokeKind, TextEdit, Ui, UiBuilder, Vec2,
+    ViewportCommand, emath::TSTransform, vec2,
 };
 use egui_snarl::ui::SnarlWidget;
 use tickora_app::BoxesRun;
 use tickora_core::debugging::{Mark, Spot};
 use tickora_core::path::AssetPath;
 use tickora_core::rng::Rng;
-use tickora_project::graph::{Function, GraphFile, START, Step};
+use tickora_project::graph::{Function, GRAPH_FOLDER, GraphFile, Input, START, Sort, Step};
 use tickora_project::{Author, Command, Edit, ObjectId, Value, graph_of, is_shared};
 use tickora_script::check;
+use tickora_script::graph_functions::{self, Reshape};
+use tickora_script::renaming::Followed;
 
 use crate::details::{Details, call};
 use crate::fields::{BoxSpot, Target, part_text};
 use crate::graph_edits::{self, Act};
-use crate::graph_fields::{Cast, Pen};
+use crate::graph_fields::{Cast, Changed, Pen, Signature};
 use crate::graph_menu;
 use crate::graph_view::{self, Deed, Drawing, End, Shown, Stopping, Viewer};
 use crate::look;
@@ -43,6 +45,15 @@ const MENU_WIDE: f32 = 300.0;
 const MENU_HIGH: f32 = 320.0;
 const MOST_OFFERED: usize = 200;
 const COPY_APART: i64 = 40;
+const FOR_EVERY_LEVEL: &str = "functions.graph.json";
+const NOTHING: &str = "nothing";
+
+#[derive(Default)]
+struct Made {
+    boxes: Vec<String>,
+    shows: Option<String>,
+    by_hand: Vec<String>,
+}
 
 struct Wish {
     file: AssetPath,
@@ -107,6 +118,12 @@ pub struct GraphPanel {
     is_stopped: bool,
     menu: Option<Menu>,
     naming: String,
+    is_for_every_level: bool,
+    renaming: String,
+    naming_a_value: String,
+    sort_of_a_value: Option<Sort>,
+    came_from: Vec<(AssetPath, String)>,
+    enters: Option<(AssetPath, String)>,
     form: Details,
     copied: Option<String>,
     wishes: Vec<Wish>,
@@ -152,21 +169,102 @@ fn read(text: Option<&str>) -> Result<GraphFile, String> {
     }
 }
 
+fn run(project: &mut OpenProject, step: &str, commands: Vec<Command>) -> Result<(), String> {
+    let done = project.run(Author::Person, step, commands);
+    done.map(drop).map_err(|refusal| refusal.to_string())
+}
+
+fn follow(
+    project: &mut OpenProject,
+    step: &str,
+    Followed { commands, by_hand }: Followed,
+) -> Result<Made, String> {
+    run(project, step, commands)?;
+    Ok(Made {
+        by_hand,
+        ..Made::default()
+    })
+}
+
+fn make_a_function(
+    project: &mut OpenProject,
+    file: &AssetPath,
+    function: &str,
+    act: &Act,
+    ids: &[String],
+) -> Result<Made, String> {
+    let taken = graph_functions::names_beside(project.project(), file);
+    let mut names = (1..).map(|at| format!("function_{at}"));
+    let new = names.find(|name| !taken.contains(name)).unwrap_or_default();
+    let mut graph = read(project.project().script(file))?;
+    let places = graph_edits::placed(&graph, function);
+    graph.places.insert(function.to_string(), places);
+    let chosen: BTreeSet<String> = ids.iter().cloned().collect();
+    let gives = |name: &str| graph_functions::what_it_gives(project.project(), file, name);
+    let made = graph_functions::made_of(&graph, function, &chosen, &new, gives, &mut chance())?;
+    let edit = Edit::Script(Some(made.graph.write()));
+    let commands = vec![Command::new(file, edit)];
+    run(project, &act.name(function), commands)?;
+    Ok(Made {
+        boxes: vec![made.run],
+        ..Made::default()
+    })
+}
+
 fn change(
     project: &mut OpenProject,
     file: &AssetPath,
     function: &str,
     act: &Act,
-) -> Result<Vec<String>, String> {
+) -> Result<Made, String> {
+    let step = act.name(function);
+    match act {
+        Act::MakeFunction(ids) => return make_a_function(project, file, function, act, ids),
+        Act::RenameFunction(new) => {
+            let followed = graph_functions::renaming(project.project(), file, function, new)?;
+            let made = follow(project, &step, followed)?;
+            return Ok(Made {
+                shows: Some(new.clone()),
+                ..made
+            });
+        }
+        Act::Reshape(change) => {
+            let followed = graph_functions::reshaped(project.project(), file, function, change)?;
+            return follow(project, &step, followed);
+        }
+        _ => {}
+    }
     let graph = read(project.project().script(file))?;
-    let (after, made) = graph_edits::apply(&graph, function, act, &mut chance())?;
+    let (after, boxes) = graph_edits::apply(&graph, function, act, &mut chance())?;
     if after != graph {
         let commands = vec![Command::new(file, Edit::Script(Some(after.write())))];
-        project
-            .run(Author::Person, &act.name(function), commands)
-            .map_err(|refusal| refusal.to_string())?;
+        run(project, &step, commands)?;
     }
-    Ok(made)
+    let shows = match act {
+        Act::NewFunction(name) => Some(name.clone()),
+        _ => None,
+    };
+    Ok(Made {
+        boxes,
+        shows,
+        by_hand: Vec::new(),
+    })
+}
+
+fn signatures(project: &OpenProject, own: &AssetPath) -> BTreeMap<String, Signature> {
+    let graphs = project.project().graphs();
+    let seen = graphs.filter(|(file, _)| *file == own || is_shared(file.as_str()));
+    let read = seen.filter_map(|(_, text)| read(Some(text)).ok());
+    let functions = read.flat_map(|graph| graph.functions.into_iter());
+    functions
+        .map(|(name, function)| {
+            let signature = Signature {
+                takes: function.takes,
+                gives: function.gives,
+            };
+            (name, signature)
+        })
+        .collect()
 }
 
 pub(crate) fn write_box(
@@ -321,11 +419,18 @@ impl GraphPanel {
             match change(project, &wish.file, &wish.function, &wish.act) {
                 Ok(made) => {
                     self.refused = None;
-                    if !made.is_empty() {
-                        self.chosen = made.into_iter().collect();
+                    if !made.by_hand.is_empty() {
+                        let files = made.by_hand.join(", ");
+                        let words = "These still name the function and were not changed";
+                        self.refused = Some(format!("{words}: {files}"));
+                    }
+                    if !made.boxes.is_empty() {
+                        self.chosen = made.boxes.into_iter().collect();
+                    }
+                    if let Some(name) = made.shows {
+                        self.show_function(Some(wish.file), &name);
                     }
                     match wish.act {
-                        Act::NewFunction(name) => self.show_function(Some(wish.file), &name),
                         Act::RemoveFunction => self.function = None,
                         Act::Delete(_) => self.chosen.clear(),
                         _ => {}
@@ -386,6 +491,26 @@ impl GraphPanel {
         self.wrong = Some((at, path.clone(), wrong.collect()));
     }
 
+    fn file_of(&self, function: &str) -> Option<AssetPath> {
+        let (_, _, files) = self.names.as_ref()?;
+        let mut files = files.iter();
+        let found = files.find(|(_, names)| names.iter().any(|name| name == function));
+        found.map(|(file, _)| file.clone())
+    }
+
+    fn go_into(&mut self, sheet: &Sheet, id: &str) -> bool {
+        let Some(Step::Run(run)) = sheet.function.boxes.get(id).map(|one| &one.step) else {
+            return false;
+        };
+        let file = self.file_of(&run.function);
+        self.enters = file.map(|file| (file, run.function.clone()));
+        if self.enters.is_some() {
+            let here = (sheet.path.clone(), sheet.name.to_string());
+            self.came_from.push(here);
+        }
+        true
+    }
+
     fn told(&self, name: &str, id: &str) -> Vec<&str> {
         let here = self
             .wrong()
@@ -437,7 +562,9 @@ impl GraphPanel {
         let full = ui.available_rect_before_wrap();
         let (list, ground) = full.split_left_right_at_x(full.left() + LIST_WIDE);
         ui.scope_builder(UiBuilder::new().max_rect(list.shrink(6.0)), |ui| {
-            self.list(ui, &own, &path, &files);
+            let shown = self.function.as_ref().zip(graph.as_ref().ok());
+            let shown = shown.and_then(|(name, graph)| graph.functions.get(name));
+            self.list(ui, (&own, &path), &files, shown);
         });
         let known = |name: &String| {
             graph
@@ -482,15 +609,90 @@ impl GraphPanel {
             }
         });
         self.read = Some((at, path, graph));
+        if let Some((file, function)) = self.enters.take() {
+            self.show_function(Some(file), &function);
+            ui.ctx().request_repaint();
+        }
+    }
+
+    fn list_of_values(&mut self, ui: &mut Ui, path: &AssetPath, name: &str, shown: &Function) {
+        let mut wanted = None;
+        ui.separator();
+        ui.strong("Values It Takes");
+        for input in &shown.takes {
+            ui.label(format!("{}: {}", input.name, input.sort.what()));
+            if ui.small_button(format!("Take {} Away", input.name)).clicked() {
+                wanted = Some(Reshape::TakeNoMore(input.name.clone()));
+            }
+        }
+        let field = TextEdit::singleline(&mut self.naming_a_value)
+            .hint_text("lamp")
+            .desired_width(f32::INFINITY);
+        let field = ui.add(field);
+        call(ui, &field, "Name of the new value");
+        let sort = self.sort_of_a_value.get_or_insert(Sort::Object);
+        let kinds = ComboBox::from_id_salt("kind of the new value")
+            .selected_text(sort.what())
+            .show_ui(ui, |ui| {
+                for one in Sort::ALL {
+                    ui.selectable_value(sort, one, one.what());
+                }
+            });
+        call(ui, &kinds.response, "Kind of the new value");
+        let sort = *sort;
+        if ui.button("Add a Value").clicked() {
+            let name = std::mem::take(&mut self.naming_a_value);
+            let name = name.trim().to_string();
+            wanted = Some(Reshape::Take(Input { name, sort }));
+        }
+        ui.strong("Value It Gives");
+        let mut gives = shown.gives;
+        let given = ComboBox::from_id_salt("value it gives")
+            .selected_text(gives.map_or(NOTHING, Sort::what))
+            .show_ui(ui, |ui| {
+                ui.selectable_value(&mut gives, None, NOTHING);
+                for one in Sort::ALL {
+                    ui.selectable_value(&mut gives, Some(one), one.what());
+                }
+            });
+        call(ui, &given.response, "Value it gives");
+        if gives != shown.gives {
+            wanted = Some(Reshape::Give(gives));
+        }
+        if let Some(change) = wanted {
+            self.ask(path, name, Act::Reshape(change));
+        }
+    }
+
+    fn list_of_names(&mut self, ui: &mut Ui, path: &AssetPath, name: &str) {
+        let field = TextEdit::singleline(&mut self.renaming)
+            .hint_text(name)
+            .desired_width(f32::INFINITY);
+        let field = ui.add(field);
+        call(ui, &field, "New name of this function");
+        let about = "Renames the function that is shown, and all that runs it";
+        let button = ui.small_button("Rename This Function");
+        if button.on_hover_text(about).clicked() {
+            let typed = std::mem::take(&mut self.renaming);
+            let new = typed.trim().to_string();
+            self.ask(path, name, Act::RenameFunction(new));
+        }
     }
 
     fn list(
         &mut self,
         ui: &mut Ui,
-        own: &AssetPath,
-        path: &AssetPath,
+        (own, path): (&AssetPath, &AssetPath),
         files: &[(AssetPath, Vec<String>)],
+        shown: Option<&Function>,
     ) {
+        if let Some((file, name)) = self.came_from.last().cloned() {
+            if ui.button(format!("Back to {name}")).clicked() {
+                self.came_from.pop();
+                self.show_function(Some(file), &name);
+            }
+            ui.separator();
+        }
         ui.strong("New function");
         let field = TextEdit::singleline(&mut self.naming)
             .hint_text("door_scare")
@@ -505,8 +707,16 @@ impl GraphPanel {
                 "" => free_name(files),
                 name => name.to_string(),
             };
-            self.ask(own, "", Act::NewFunction(name));
+            let shared = AssetPath::new(&format!("{GRAPH_FOLDER}{FOR_EVERY_LEVEL}"));
+            let file = match shared {
+                Ok(shared) if self.is_for_every_level => shared,
+                _ => own.clone(),
+            };
+            self.ask(&file, "", Act::NewFunction(name));
         }
+        let about = "Keeps the new function in graphs/, where every level can run it";
+        ui.checkbox(&mut self.is_for_every_level, "For every level")
+            .on_hover_text(about);
         ui.separator();
         let mut removes = false;
         ScrollArea::vertical()
@@ -528,6 +738,7 @@ impl GraphPanel {
                             words
                         };
                         if ui.selectable_label(is_shown, words).clicked() && !is_shown {
+                            self.came_from.clear();
                             self.show_function(Some(file.clone()), name);
                         }
                     }
@@ -543,6 +754,10 @@ impl GraphPanel {
                     let about = "Removes the function that is shown, with all its boxes";
                     let button = ui.small_button("Remove This Function");
                     removes = button.on_hover_text(about).clicked();
+                }
+                if let (Some(shown), Some(name)) = (shown, self.function.clone()) {
+                    self.list_of_names(ui, path, &name);
+                    self.list_of_values(ui, path, &name, shown);
                 }
             });
         if let (true, Some(name)) = (removes, self.function.clone()) {
@@ -625,6 +840,9 @@ impl GraphPanel {
         self.cast = Cast {
             actors: graph_menu::actors(project.project().kinds(), level),
             functions: functions.to_vec(),
+            signatures: graph_of(project.file())
+                .map(|own| signatures(project, &own))
+                .unwrap_or_default(),
         };
         self.drawn = Some(stamp);
     }
@@ -706,6 +924,7 @@ impl GraphPanel {
                 form: &mut self.form,
                 file: path,
                 function: name,
+                drawn: function,
                 cast: &self.cast,
             },
             is_stopped: self.is_stopped,
@@ -713,7 +932,7 @@ impl GraphPanel {
             spots: Rc::default(),
             rects: Vec::new(),
             scope: None,
-            put: None,
+            changed: None,
             deed: None,
         };
         let back = SnarlWidget::new()
@@ -725,13 +944,17 @@ impl GraphPanel {
             spots,
             rects,
             scope,
-            put,
+            changed,
             deed,
             ..
         } = viewer;
         let spots = spots.take();
-        if let Some((id, step)) = put {
-            self.ask(path, name, Act::Put { id, step });
+        if let Some((id, changed)) = changed {
+            let act = match changed {
+                Changed::Step(step) => Act::Put { id, step },
+                Changed::Fed { entry, from } => Act::Feed { id, entry, from },
+            };
+            self.ask(path, name, act);
         }
         let pointer = ui.input(|input| input.pointer.latest_pos());
         let pointer = pointer.map(|at| self.lens.inverse() * at);
@@ -853,7 +1076,7 @@ impl GraphPanel {
                     self.chosen.insert(id.clone());
                 }
             }
-            if around.double_clicked() {
+            if around.double_clicked() && !self.go_into(sheet, &id) {
                 self.goes_to = object_at(sheet, &id);
             }
             if around.drag_started_by(PointerButton::Primary) {
@@ -1090,6 +1313,15 @@ impl GraphPanel {
                 let at = snapped(corner + Vec2::splat(COPY_APART as f32));
                 self.ask(sheet.path, sheet.name, Act::Paste { text, at });
             }
+            (Deed::MakeAFunction, _) => {
+                let act = Act::MakeFunction(boxes.into_iter().collect());
+                self.ask(sheet.path, sheet.name, act);
+            }
+            (Deed::OpenTheFunction, _) => {
+                if let Some(id) = boxes.first() {
+                    self.go_into(sheet, id);
+                }
+            }
             (Deed::ShowTheObject, _) => {
                 self.goes_to = boxes.first().and_then(|id| object_at(sheet, id));
             }
@@ -1156,7 +1388,13 @@ impl GraphPanel {
         });
         let others = self.cast.functions.iter();
         let others: Vec<String> = others.filter(|it| *it != sheet.name).cloned().collect();
-        let offers = graph_menu::offers(&self.cast.actors, first, &others);
+        let mut offers = graph_menu::offers(&self.cast.actors, first, &others);
+        for offer in &mut offers {
+            if let Step::Run(run) = &mut offer.step {
+                self.cast.fill(run);
+            }
+        }
+        offers.extend(graph_menu::about_values(sheet.function.gives));
         let (mut picked, mut pastes) = (None, false);
         let area = Area::new(Id::unique("graph list of boxes"))
             .order(Order::Foreground)

@@ -1,6 +1,8 @@
+use std::collections::BTreeMap;
+
 use egui::{Rect, RichText, Ui, vec2};
 use tickora_core::path::AssetPath;
-use tickora_project::graph::Step;
+use tickora_project::graph::{Function, Given, Input, Run, Sort, Step, of_an_input};
 use tickora_project::{Hundredths, Type, Unit, Value};
 
 use crate::details::{Details, words};
@@ -13,17 +15,47 @@ use crate::when::{LONGEST_WAIT, Listable, combo, searched};
 
 const SHARE_OF_A_LABEL: f32 = 0.38;
 const BETWEEN: f32 = 2.0;
+const PICKER: f32 = 30.0;
+const WRITTEN_HERE: &str = "Written here";
+
+#[derive(Default)]
+pub(crate) struct Signature {
+    pub takes: Vec<Input>,
+    pub gives: Option<Sort>,
+}
 
 #[derive(Default)]
 pub(crate) struct Cast {
     pub actors: Vec<Actor>,
     pub functions: Vec<String>,
+    pub signatures: BTreeMap<String, Signature>,
+}
+
+pub(crate) enum Changed {
+    Step(Step),
+    Fed { entry: String, from: Option<String> },
+}
+
+impl Cast {
+    pub fn fill(&self, run: &mut Run) {
+        let mut before = std::mem::take(&mut run.with);
+        let known = self.signatures.get(&run.function);
+        for input in known.iter().flat_map(|known| &known.takes) {
+            let first = input.sort.first_value();
+            let sort = std::mem::discriminant(&first);
+            let is_of_the_sort = |given: &Given| std::mem::discriminant(given) == sort;
+            let given = before.remove(&input.name).filter(is_of_the_sort);
+            run.with
+                .insert(input.name.clone(), given.unwrap_or(first));
+        }
+    }
 }
 
 pub(crate) struct Pen<'a> {
     pub form: &'a mut Details,
     pub file: &'a AssetPath,
     pub function: &'a str,
+    pub drawn: &'a Function,
     pub cast: &'a Cast,
 }
 
@@ -166,7 +198,118 @@ fn listed(
     new.filter(|new| new != now)
 }
 
+fn whom(ui: &mut Ui, place: Rect, label: &str, cast: &Cast, now: &str) -> Option<String> {
+    let known = cast.actors.iter().find(|actor| actor.id == now);
+    let shown = match known {
+        Some(actor) => RichText::new(&actor.label),
+        None => told_wrong(ui, now),
+    };
+    let mut new = None;
+    combo(ui, place, label, shown, |ui| {
+        for actor in searched(ui, &cast.actors) {
+            let entry = ui.selectable_label(actor.id == now, &actor.label);
+            if entry.on_hover_text(title(&actor.kind)).clicked() {
+                new = Some(actor.id.clone());
+                ui.close();
+            }
+        }
+    });
+    new.filter(|new| new != now)
+}
+
 impl Pen<'_> {
+    fn sort_of_an_input(&self, step: &Step, part: Part) -> Option<Sort> {
+        let Step::Run(run) = step else {
+            return None;
+        };
+        let name = part.entry(step)?;
+        let known = self.cast.signatures.get(&run.function)?;
+        let mut takes = known.takes.iter();
+        takes.find(|input| input.name == name).map(|it| it.sort)
+    }
+
+    fn wanted(&self, step: &Step, part: Part) -> Option<Sort> {
+        match part {
+            Part::Object => Some(Sort::Object),
+            Part::Seconds | Part::Add => Some(Sort::Number),
+            Part::Said => Some(Sort::Text),
+            Part::Gives => self.drawn.gives,
+            Part::With(_) => self.sort_of_an_input(step, part),
+            _ => None,
+        }
+    }
+
+    fn sources(&self, id: &str, wanted: Option<Sort>) -> Vec<(String, String)> {
+        let fits = |sort: Sort| wanted.is_none_or(|wanted| wanted == sort);
+        let inputs = self.drawn.takes.iter().filter(|input| fits(input.sort));
+        let inputs = inputs.map(|input| (of_an_input(&input.name), input.name.clone()));
+        let boxes = self.drawn.boxes.iter().filter(|(other, _)| *other != id);
+        let given = boxes.filter_map(|(other, one)| {
+            let Step::Run(run) = &one.step else {
+                return None;
+            };
+            let gives = self.cast.signatures.get(&run.function)?.gives?;
+            fits(gives).then(|| (other.clone(), format!("what {} gives", run.function)))
+        });
+        inputs.chain(given).collect()
+    }
+
+    fn led_into(
+        &self,
+        ui: &mut Ui,
+        line: Rect,
+        label: &str,
+        (id, step, part): (&str, &Step, Part),
+    ) -> (Option<Rect>, Option<Changed>) {
+        let Some(entry) = part.entry(step) else {
+            return (Some(line), None);
+        };
+        let now = self.drawn.fed(id, entry);
+        let sources = self.sources(id, self.wanted(step, part));
+        if sources.is_empty() && now.is_none() {
+            return (Some(line), None);
+        }
+        let (left, right) = line.split_left_right_at_x(line.right() - PICKER);
+        let mut new = None;
+        let picker = format!("{label}, where from");
+        combo(ui, right, &picker, RichText::new(""), |ui| {
+            if ui.selectable_label(now.is_none(), WRITTEN_HERE).clicked() {
+                new = Some(None);
+                ui.close();
+            }
+            for (source, shown) in &sources {
+                let is_it = now == Some(source.as_str());
+                if ui.selectable_label(is_it, shown).clicked() {
+                    new = Some(Some(source.clone()));
+                    ui.close();
+                }
+            }
+        });
+        let changed = new.map(|from| Changed::Fed {
+            entry: entry.to_string(),
+            from,
+        });
+        let Some(now) = now else {
+            return (Some(left), changed);
+        };
+        let split = left.left() + left.width() * SHARE_OF_A_LABEL;
+        let (name, place) = left.split_left_right_at_x(split);
+        let look = look::of(ui.ctx());
+        let colors = &look.colors;
+        words(
+            ui,
+            name,
+            graph_edits::label_of(step, part),
+            colors.quiet_text,
+        );
+        let known = sources.iter().find(|(source, _)| source == now);
+        match known {
+            Some((_, shown)) => words(ui, place, shown, colors.bright_text),
+            None => words(ui, place, now, colors.warning),
+        };
+        (None, changed)
+    }
+
     pub fn fields(
         &mut self,
         ui: &mut Ui,
@@ -174,16 +317,20 @@ impl Pen<'_> {
         id: &str,
         name: &str,
         step: &Step,
-    ) -> Option<Step> {
+    ) -> Option<Changed> {
         let mut new = None;
         ui.push_id(id, |ui| {
             for (row, part) in graph_edits::slots(step).into_iter().enumerate() {
                 let top = room.top() + row as f32 * LINE;
                 let size = vec2(room.width(), LINE - BETWEEN);
                 let line = Rect::from_min_size(egui::pos2(room.left(), top), size);
-                let label = format!("{name}: {}", part.label());
-                let changed = self.field(ui, line, id, &label, (step, part));
-                new = changed.or(new.take());
+                let label = format!("{name}: {}", graph_edits::label_of(step, part));
+                let (line, led) = self.led_into(ui, line, &label, (id, step, part));
+                let changed = line.and_then(|line| {
+                    let changed = self.field(ui, line, id, &label, (step, part));
+                    changed.map(Changed::Step)
+                });
+                new = led.or(changed).or(new.take());
             }
         });
         new
@@ -207,9 +354,16 @@ impl Pen<'_> {
         let split = line.left() + line.width() * SHARE_OF_A_LABEL;
         let (left, place) = line.split_left_right_at_x(split);
         let quiet = look::of(ui.ctx()).colors.quiet_text;
-        words(ui, left, part.label(), quiet);
+        words(ui, left, graph_edits::label_of(step, part), quiet);
         let picked = match part {
             Part::Function => listed(ui, place, label, &now, cast.functions.iter().cloned()),
+            Part::With(_) if self.sort_of_an_input(step, part) == Some(Sort::Object) => {
+                whom(ui, place, label, cast, &now)
+            }
+            Part::GoesOn => {
+                let all = graph_edits::when_it_goes_on().map(str::to_string);
+                listed(ui, place, label, &now, all)
+            }
             Part::Of => {
                 let all = graph_edits::whose_waits().map(str::to_string);
                 listed(ui, place, label, &now, all)
@@ -226,7 +380,11 @@ impl Pen<'_> {
             }
         };
         let changed = graph_edits::put(step, part, &picked?);
-        changed.map_err(|reason| self.form.refuse(reason)).ok()
+        let mut changed = changed.map_err(|reason| self.form.refuse(reason)).ok()?;
+        if let (Part::Function, Step::Run(run)) = (part, &mut changed) {
+            cast.fill(run);
+        }
+        Some(changed)
     }
 
     fn entry(&self, id: &str, label: &str, (step, part): (&Step, Part), now: String) -> Entry {
